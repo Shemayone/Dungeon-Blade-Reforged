@@ -434,7 +434,12 @@ impl World {
         }
     }
 
-    fn take_the_tent(&mut self, name: &str, character: Character, background: Option<Background>) {
+    pub(crate) fn take_the_tent(
+        &mut self,
+        name: &str,
+        character: Character,
+        background: Option<Background>,
+    ) {
         // The new looter, in the bed the last one left.
         let bed = self.camp_bed.unwrap_or(self.player().pos);
         let mut looter = Actor::new(ActorKind::Looter, bed, self.time);
@@ -464,8 +469,7 @@ impl World {
         self.lore.weak_until = 0;
         self.lore.weak_pool = 0;
         self.lore.blessed = false;
-        self.camp.points = 0;
-        self.camp.fun = 0;
+        self.training = Default::default();
         self.camp.debt = 0;
         self.camp.lessons.clear();
         self.camp.legend = false;

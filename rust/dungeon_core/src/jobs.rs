@@ -27,6 +27,7 @@ use crate::field::CRYPTS;
 use crate::gen::MoundState;
 use crate::leads::{Lead, LeadPin, Place};
 use crate::loot::Find;
+use crate::rules::Skill;
 use crate::talk::{Does, If, Who};
 use crate::world::{Event, World};
 use crate::StructureId;
@@ -175,7 +176,8 @@ pub struct Rules {
     bands: (i8, i8, i8),
     prices: BTreeMap<Regard, u32>,
     ends: BTreeMap<Job, Ends>,
-    points: u32,
+    /// The skill each job teaches something of.
+    teaches: BTreeMap<Job, Skill>,
     news: BTreeMap<News, Weight>,
     quiet: u32,
     leaves: u32,
@@ -192,6 +194,7 @@ pub fn rules() -> &'static Rules {
         let (shut, known, own) = r.bands;
         assert!(shut < 0 && 0 < known && known < own && own <= 10);
         assert!(r.prices.len() == 4 && r.ends.len() == Job::ALL.len());
+        assert!(r.teaches.len() == Job::ALL.len());
         assert!(r.news.len() == 8 && r.quiet > 0 && r.leaves > 0 && r.candles > 0);
         r
     })
@@ -721,8 +724,7 @@ impl World {
             };
             self.village_thinks(by, events);
             if step != Step::Ill {
-                self.camp.points += rules().points;
-                events.push(Event::Message(line("points").into()));
+                self.learned_in_the_field(rules().teaches[&job], events);
             }
         }
         if matches!(does, Does::CormHome | Does::CormStay) {
@@ -1026,12 +1028,12 @@ mod tests {
         assert_eq!(w.job_step(Job::Glove), Step::Found);
         assert!(w.job_pins().is_empty());
         // Back to whoever asked.
-        let points = w.camp.points;
+        assert!(w.camp.lessons.is_empty());
         down(&mut w, &mut shelf);
         beside(&mut w, "nan");
         say(&mut w, "nan_pair");
         assert_eq!(w.job_step(Job::Glove), Step::Well);
-        assert_eq!(w.camp.points, points + 1);
+        assert_eq!(w.camp.lessons, [Skill::Detection]);
         assert_eq!(w.jobs.word, 2);
         assert!(w.leads().iter().all(|l| !l.open));
         let e = w.perform(Action::Say(Key::of("nan_liked")));
@@ -1156,9 +1158,9 @@ mod tests {
         let mut shelf = MemoryShelf::default();
         down(&mut w, &mut shelf);
         beside(&mut w, "sele");
-        let points = w.camp.points;
+        let lessons = w.camp.lessons.clone();
         say(&mut w, "sele_shirt_back");
-        assert_eq!((w.camp.points, w.jobs.word), (points, -1));
+        assert_eq!((&w.camp.lessons, w.jobs.word), (&lessons, -1));
         assert!(["Five.", "You'll be wanting the smith. He's along there."]
             .contains(&first_line(&w, Who::Sele).as_str()));
         assert!(w.villagers().iter().all(|v| v.id != "corm"));

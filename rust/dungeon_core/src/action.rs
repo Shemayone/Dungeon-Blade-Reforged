@@ -123,6 +123,8 @@ pub enum Action {
     Dig(GridPos),
     Spell(crate::spells::Spell, crate::spells::Aim, Option<ItemId>),
     StudySpell(ItemId, crate::spells::Spell),
+    /// Only in replays from before trainers were paid in silver, as
+    /// [`crate::Deal::Raise`] is.
     TrainSchool(crate::spells::School),
     Liquid(crate::liquids::LiquidAction),
     Undead(crate::necro::Command),
@@ -145,6 +147,8 @@ pub enum Action {
     Bivouac,
     /// Look for herbs on the hexagon the looter stands on in the country.
     Forage,
+    /// Pay a trainer for one step of a rating.
+    Learn(crate::trainer::Teacher, crate::Rating),
 }
 
 /// Costs in hundredths of a turn.
@@ -486,7 +490,8 @@ impl World {
             Action::Dig(at) => self.start_dig(at, events),
             Action::Spell(s, a, scroll) => self.perform_spell(s, a, scroll, events),
             Action::StudySpell(item, s) => self.study_spell(item, s, events),
-            Action::TrainSchool(s) => self.train_school(s, events),
+            Action::TrainSchool(_) => 0,
+            Action::Learn(who, rating) => self.learn(who, rating, events),
             Action::Liquid(a) => self.resolve_liquid(a, events),
             Action::Blade(a) => self.blade_act(a, events),
             Action::Undead(cmd) => self.resolve_undead(cmd, events),

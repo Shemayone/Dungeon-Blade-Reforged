@@ -232,7 +232,7 @@
                     list: [
                         "The fence buys anything, starting at half its worth. The collector, the goldsmith and the witch pay more for what they want: see [[bargain|Bargain]].",
                         "The bonesetter treats wounds for silver. A bed, a meal and a bath take off dread.",
-                        "Silver spent at the alehouse earns the points that raise [[skills|skills]] and [[attributes|attributes]].",
+                        "Trainers raise [[skills|skills]] and [[attributes|attributes]] for silver: see [[lessons|Lessons]].",
                         "While the looter is at [camp] the field moves on. Rival gangs dig, and rooms that were cleared may fill again: see [[restocking]].",
                     ],
                 ),
@@ -737,7 +737,7 @@
                 ),
                 (
                     heading: "School ratings",
-                    text: ["Each school has a rating from 1 to 6. The matching trade starts at 4 and everyone else at 1. In [camp] the magic list has a line for training each one, paid with development points at the same cost as a [[skills|skill]]. The four advanced spells of each school need rating 3."],
+                    text: ["Each school has a rating from 1 to 6. The matching trade starts at 4 and everyone else at 1. They are raised by [[lessons|lessons]] at the same prices as a [[skills|skill]]. The four advanced spells of each school need rating 3."],
                 ),
                 (
                     heading: "Miscasts",
@@ -2765,7 +2765,7 @@
             group: "About ratings",
             lead: [
                 "A looter has six attributes, each rated from 1 to 6. An attribute is added to every [[checks|check]] made with one of the three [[skills|skills]] it governs, and most of them also set a number on the character sheet, such as the stamina pool or the carry limit.",
-                "Every attribute starts at 2. At creation a looter has 40 points to spend on attributes and skills together, and no rating may start above 5. Lowering an attribute to 1 gives 2 points back. Later steps cost development points; see [[skills|Skills]] for how they are earned.",
+                "Every attribute starts at 2. At creation a looter has 40 points to spend on attributes and skills together, and no rating may start above 5. Lowering an attribute to 1 gives 2 points back. Later steps are paid for in silver, to whoever teaches one of its skills; see [[lessons|Lessons]].",
             ],
             sections: [
                 (
@@ -2781,7 +2781,7 @@
             title: "Skills",
             group: "About ratings",
             lead: [
-                "There are eighteen skills, three under each [[attributes|attribute]]. A check adds the skill's rating to its attribute's. Skills start at 1 and go up to 6. Each step costs more than the one before it: 2 points for rating 2, then 4, 6, 8 and 10.",
+                "There are eighteen skills, three under each [[attributes|attribute]]. A check adds the skill's rating to its attribute's. Skills start at 1 and go up to 6. At creation each step costs more than the one before it: 2 points for rating 2, then 4, 6 and 8. After that they are raised by [[lessons]].",
                 "Several skills change what a looter can do once they reach 4 or 6, beyond making the rolls easier. These are listed in each article under Perks.",
             ],
             sections: [
@@ -2792,8 +2792,7 @@
                 (
                     heading: "Raising a rating",
                     text: [
-                        "Development points are earned at the alehouse in [camp]. Every 100 silver spent on a night out there buys one point, and a night that becomes a legend adds one more. The keeper raises a rating one step for its cost in points, at most one skill and one attribute each visit.",
-                        "A critical success on a skill check made away from camp is a lesson: the next step in that skill costs 2 points less.",
+                        "The people of [camp], [village] and the barrows teach for silver. Most of them can take a skill to 3, and a few masters to 6. See [[lessons|Lessons]] for who teaches what and at what price.",
                     ],
                 ),
                 (
@@ -2802,7 +2801,37 @@
                     table: "ratings",
                 ),
             ],
-            see_also: ["attributes", "checks"],
+            see_also: ["attributes", "lessons", "checks"],
+        ),
+        (
+            id: "lessons",
+            kind: Page,
+            title: "Lessons",
+            group: "About ratings",
+            lead: [
+                "[[skills|Skills]], [[attributes|attributes]] and the schools of [[magic|magic]] are raised by paying somebody to teach them. Ask a trainer on the first page of a conversation. The silver can be in the purse or, at [camp], with the fence.",
+                "A looter can learn one skill and raise one attribute on each visit to [camp]. A school of magic counts as the skill, and a lesson in [village] or under the barrows counts toward the same visit.",
+            ],
+            sections: [
+                (
+                    heading: "Prices",
+                    text: ["What one step costs in silver. A school of magic costs as much as a skill."],
+                    table: "lesson_prices",
+                ),
+                (
+                    heading: "Who teaches",
+                    text: ["Whoever teaches a skill also teaches the attribute it belongs to: ordinary trainers to 4, masters to 6. Some masters want to be found, freed or won over first, and a trainer who dies or leaves teaches nobody."],
+                    table: "trainers",
+                ),
+                (
+                    heading: "Cheaper lessons",
+                    list: [
+                        "A critical success on a skill check made away from [camp] takes a quarter off the next step in that skill.",
+                        "A night of drink and dice that becomes a legend halves the price of the next lesson, whatever it is.",
+                    ],
+                ),
+            ],
+            see_also: ["skills", "attributes", "arcane_magic"],
         ),
 
         // Attributes
@@ -4837,7 +4866,7 @@
                     text: ["Six things in [village] can be put right, or made worse. Nobody hands them out: they come up in talk. They are on the Leads page once taken on, and do not count among the three promises a looter may have open."],
                     list: [
                         "Where a job leads into the barrows, somebody in camp knows the mound: the old diggers or the clerk at the hiring post. It is then marked on the map of the field the camp is pitched by.",
-                        "Each job can end in more than one way, and it is told in the village which it was. An ending that is not a bad one gives one development point.",
+                        "Each job can end in more than one way, and it is told in the village which it was. An ending that is not a bad one teaches something of a skill, as a critical success does, and the next [[lessons|lesson]] in it costs less.",
                         "Some endings change prices, or leave something in the village that was not there before.",
                         "Most of them wait for as long as they have to. One does not, and the Leads page counts its days.",
                     ],
@@ -4946,9 +4975,9 @@
             group: "The camp and the road",
             lead: [
                 "A half-orc who practises beside the hiring post in [camp]. She can be spoken to there or asked for at the board. She fights for a daily wage and a share of sales.",
-                "She teaches [[melee|Melee]] for development points earned at the alehouse. A lesson from the field reduces the cost. Her training counts toward the one skill a looter can raise in a visit.",
+                "She teaches [[melee|Melee]] and [[dodge|Dodge]] up to 3, and Strength and Agility up to 4, for silver. See [[lessons|Lessons]].",
             ],
-            see_also: ["combat", "melee"],
+            see_also: ["lessons", "combat", "melee"],
         ),
 
         // ================================================================

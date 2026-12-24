@@ -80,6 +80,12 @@ fn report(all: &[(u64, Background, Campaign)]) {
         *whys.entry(t.why).or_default() += 1;
     }
     eprintln!("why each expedition ended: {whys:?}");
+    let lessons: u32 = trips(all).map(|t| t.lessons).sum();
+    let without = trips(all).filter(|t| t.lessons == 0).count();
+    eprintln!(
+        "{lessons} lessons in {} expeditions, {without} without one",
+        trips(all).count()
+    );
     let mut causes: std::collections::BTreeMap<&str, usize> = Default::default();
     for (_, _, c) in all {
         for (_, why) in &c.deaths {

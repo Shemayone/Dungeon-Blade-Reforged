@@ -1,0 +1,148 @@
+// What the trainers say. `ask` is the looter's question on a trainer's
+// first page, and `row` one lesson on the page it opens. {name} is the
+// trainer, {what} the skill, attribute or school, {now} and {next} its
+// rating, {price} silver.
+//
+// Each trainer has a line for each of these, under the id used in
+// `data/trainers.ron`:
+//   offer    what they say when asked
+//   taught   what a lesson with them is like
+//   done     once the looter has all their skills: who goes further
+//   not_yet  while there is something they will not teach yet (only for
+//            those who have such a thing)
+(
+    ask: "What would you teach me, for silver?",
+    row: "{what} from {now} to {next}. {price} silver.",
+    full: "{what} is {now}, and {name} goes no further.",
+    back: "Let’s talk about something else.",
+    funds: "You can pay {silver} silver.",
+    limits: "One skill and one attribute a visit to [camp]. A school of magic counts as the skill.",
+    skill_used: "You have learned your skill for this visit.",
+    attribute_used: "You have raised your attribute for this visit.",
+    short: "Some of this costs more than you have.",
+    field_lesson: "What you learned in the field is taken off the price of {what}.",
+    legend: "They tell your story here: your next lesson is half price.",
+    learned: "{what} rises to {now}. {name} has {price} silver of yours.",
+    refused: "There is no lesson to be had here now.",
+    field_note: "A lesson in {what}: the next step in it will cost {percent}% less.",
+    people: {
+        "varashi": (
+            offer: "How to hit, and how not to be there. I teach the second one first. People complain. You pay before, because afterwards you’ll be cross with me.",
+            taught: "[fighter] kicks your back foot out from under you. When she tries it again, the foot has moved. \"There,\" she says.",
+            done: "That’s all I have. I’ve started watching your feet. [lover] taught me, and somebody taught him, and he’ll only say that she made him sweep the yard for a month.",
+        ),
+        "farrier": (
+            offer: "\"Swing or make?\" He holds out the big hammer and the little one, handles towards you. \"I can show you both. I’ll not be hurried. There’s a horse at four.\"",
+            taught: "He has you draw out one nail, forty times, from the same piece of iron. He bends his good ear to each. \"That one,\" he says at last, and gives it to you.",
+            done: "You’ve had what I’ve got. I’m ploughs. That [camp] has a woman who hears better than I ever did, and I’ve only ever met her tongs.",
+        ),
+        "smith": (
+            offer: "\"Feet there. No. There.\" She puts his hammer in your hand and does not quite let go. \"He was short, the king. See? Handle’s short. So stand like him.\"",
+            taught: "You strike where her finger was. She moves it, and you strike there. After an hour she stops moving it. \"Hm,\" she says, and looks at your hand, not at the iron.",
+            done: "\"Nothing else in here for you.\" She looks round the forge to be sure of it. \"You could sweep.\"",
+            not_yet: "\"With that?\" She has the hammer off you before you have lifted it. \"I’m not teaching anybody on that. There’s one in the ground, a king’s. Bring me his. Then I’ll learn you, and it can learn me.\"",
+        ),
+        "hob": (
+            offer: "Digging, that’d be. You go at it like it’s stolen from you. I can show you a day’s digging that you could do again tomorrow. I’ll want paying, mind. I’d have a sit-down otherwise.",
+            taught: "[hob] marks out a trench with his heel and goes back to his hurdle. Whenever you look up he shakes his head. By the evening you have stopped looking up, and the trench is dug.",
+            done: "I’ve only ever dug down as far as turnips. There’s three old boys up at yours have dug where there’s no bottom to it. Ask them, if you can get them to go one at a time.",
+        ),
+        "corm": (
+            offer: "Me? I can carry a pig. I mean, I could show you how to get hit by one, it’s the same thing, you sort of go soft and then you don’t. You’d pay me? Don’t tell my sister what for.",
+            taught: "You carry the pig to the beck. You carry the pig back. The pig bites you, and [corm] shouts \"Now! Like that!\" and it bites you again, and it matters less.",
+            done: "I think you’re past me. I tried to push you in the beck and I went in. They say there’s a big fellow got brought up out of a tomb, and he’d been in it for weeks. On bread. I’d ask him.",
+        ),
+        "sele": (
+            offer: "I can teach you to be tired. Everybody can start. You walk like somebody who’s going to sit down soon. The geese have noticed.",
+            taught: "[sele] walks you round all four strips behind the geese, at the pace of the slowest goose. It is a great deal harder than walking. Somewhere on the ninth round you stop counting.",
+            done: "That’s as far as geese go. If I wanted more, I’d ask somebody who’s had to stand at a wall for days and not lie down. You must know one. You people live in holes.",
+        ),
+        "vergevil": (
+            offer: "I’m not clever, but I’m good at this one. You just carry on. I could show you how I carry on. It’s mostly breathing. And you put your knees like so.",
+            taught: "[lover] has you hold a door shut while he leans on the other side of it. He talks to you through it the whole time, about a dog. You do not notice when you stop being tired.",
+            done: "I haven’t got any more. I looked. You can stop now if you like. I’d probably go on a bit.",
+        ),
+        "outfitter": (
+            offer: "Packing! Nobody asks! Heavy at the bottom, no, at the back, no, give it here! And bows, I sell the arrows, so it’s only fair, I shoot a very good hedge. Silver in the dish!",
+            taught: "Dodd tips your pack out on the grass and has you put it back, and tips it out again. The seventh time there is room left over. \"Lunch!\" he cries, and puts a loaf in it, and takes it out, because it is his.",
+            done: "That’s everything I know, and I said it twice! For the rest of the bow you want the Redhair, he shot a hat off somebody once! And ask the clerk about loads. He weighs his socks!",
+        ),
+        "hiring": (
+            offer: "He has drawn your pack, from memory, to scale. \"I hope you don’t mind. I’ve watched you go out so many times.\" There is a small arrow beside the rope. \"That could go there. I’ve wanted to say so since the spring.\"",
+            taught: "He reads out what you carry, line by line, and after each he asks, very politely, what it is for. You leave two things on his table. He writes you a receipt for them.",
+            done: "\"There’s no more room on the sheet.\" He turns it over, to be fair to it, and the back is full as well. \"That’s the first one I’ve ever finished.\"",
+            not_yet: "\"I could, I think.\" He looks for your line on the roll, and it isn’t very long. \"I’d need to have seen you leave a few more times. It would only be guessing, before that, and I’ve ruled the columns.\"",
+        ),
+        "diggers": (
+            offer: "\"Walking quiet.\" \"And seeing the string.\" \"He never saw the string.\" \"I saw it after!\" \"We’ll show you both. Silver in the hat.\" \"Not his hat. There’s a hole in it. He says he knows.\"",
+            taught: "\"Go round behind that tent and come back so we don’t hear.\" \"Heard you.\" \"That was me, I moved my foot.\" \"Do it again.\" It is dark when they stop hearing you, and one of them has been asleep since supper.",
+            done: "\"That’s the lot.\" \"There’s the boy with the hat.\" \"Him from under. He put a light out in my hand once, and I was looking at it.\" \"You were asleep.\" \"I was looking at it asleep!\"",
+            not_yet: "\"We’d show you digging as well. Proper digging.\" \"Not yet he wouldn’t, he’s only seen the porch.\" \"Go down past the crypts, where it goes on.\" \"Then come and tell us how long it goes on.\" \"I had a bet.\"",
+        ),
+        "snuff": (
+            offer: "\"I do two hundred lamps, and nobody’s ever once woken up,\" says [hollow_boy]. \"And I know if there’s one gone out. I know it from bed.\" He thinks about what that is worth. \"Is a silver one bigger than a brown one?\"",
+            taught: "He ties a rag over your eyes and lights a candle somewhere. You are to put it out before he counts to thirty. He counts wrongly, to be kind. After a while he counts right.",
+            done: "\"You came up behind me!\" [hollow_boy] is delighted. He has hold of your sleeve with both hands. \"Nobody can! Do it to Aunt!\"",
+        ),
+        "radnar": (
+            offer: "Reading what is written, and a little of what isn’t. I should warn you that I mark. My last pupil said I sighed when I turned the pages, and I’ve been trying not to.",
+            taught: "[guide] lets you be wrong for a whole page before he puts his finger on the first line. You read it again. \"Yes,\" he says, very pleased, as if he had not known how it came out.",
+            done: "I have come to the end of what I can teach you out of these books, and I’m sorry, because I looked forward to it. The people in the grey tent have older ones. They’ll want to know whose side of the door you’re on.",
+            not_yet: "There’s the bow, as well. I don’t offer it to everybody. I would like to know a person a little better before I show them how to kill somebody who hasn’t seen them.",
+        ),
+        "keepers": (
+            offer: "\"You may read,\" says the eldest. \"The seals, and what the seals say, and what makes them hold.\" The man lays out a cloth for the silver. \"We buy lamp oil with it,\" says the youngest. \"I am asked to tell people that.\"",
+            taught: "They give you one line, cut in slate, and leave you alone with it. In the evening they ask you what it says, each in turn. The three answers have to be different, and they have to be right.",
+            done: "\"There is one more book,\" says the youngest. \"There is not,\" says the man. The eldest shuts the box. \"There is,\" she says, \"and we have not read it either.\"",
+            not_yet: "\"You ask what is written on a door,\" says the eldest, \"and we do not know yet whether you mean to shut it.\" \"Shut one,\" says the man. \"Then ask,\" says the youngest.",
+        ),
+        "witch": (
+            offer: "Pots, poisons, blood and bones, child. I’ll take you up the first few stairs of any. He says you should start with washing your hands. He’s quite right.",
+            taught: "Nan Sedge makes you stir, and talks across you to somebody by the shelf. You are not to stop when he answers. Near the bottom of the pot you find that you have understood what she was saying.",
+            done: "I’ve no more stairs, child. The veiled one in the red tent went up a good deal further than I did. He thinks for bones you’d want a king, but he’s always been a snob.",
+        ),
+        "ysveth": (
+            offer: "\"You want to be taught.\" She puts the pen down to enjoy it. \"I had eleven tutors. One of them could stop a heart from across a room. He taught me the flute. Sit where I can see your hands.\"",
+            taught: "She lets the first one spoil without a word. She lets the second spoil. The third turns the colour of plums, and she leans over your shoulder to look. \"Now do it while I am talking to you,\" she says, and she talks.",
+            done: "\"There is nothing left that I would teach anybody.\" She considers you over the rim of her cup. \"There is a good deal left. That was a different sentence.\"",
+            not_yet: "\"From me? You do not know what I am, and you are asking to have it by Thursday.\" She goes back to her letter. \"Bring me my jars. Be amusing. We shall see.\"",
+        ),
+        "bonesetter": (
+            offer: "Healing? I can teach you to stop it getting worse. That’s most of it. You’ll want an apron. Do you faint? Everybody says no. What did you have for breakfast?",
+            taught: "Callum gives you a pig’s foot, a needle and a question about your aunt. When you have answered it he turns the foot over, and it is sewn. \"See? You’re neater when you’re cross with her.\"",
+            done: "I’d only be repeating myself. There’s one who knows more about where a body comes apart than I do, and he’s got a crown on and he’s under the hill. I wouldn’t stay to dinner. Were you always this tall?",
+        ),
+        "ermund": (
+            offer: "\"Joints,\" says the king, and brightens. \"One can’t put a thing back until one knows how it comes away. And then there’s getting them up again afterwards. We do that for company.\" He wipes a second knife. \"The silver goes in the gravy boat.\"",
+            taught: "He guides your hand with two cold fingers. \"There is always a place where it wants to part. Don’t press. Ask it.\" It parts. He puts it together again and has you find the place with your eyes shut.",
+            done: "\"My dear guest.\" He lays his own knife beside yours, and squares the two. \"You might carve for anyone.\"",
+            not_yet: "\"One doesn’t hand a knife to somebody one hasn’t dined with,\" says the king. He says it kindly. \"Let us be on terms first.\"",
+        ),
+        "fence": (
+            offer: "Bargaining. You’re asking me to sell you the stick you’ll hit me with. Very well. Lesson one, that was my asking price.",
+            taught: "Garrow sells you a spoon. He buys it back for half. You sell it to him again, and by the end of the afternoon the spoon is yours, and so are two silver, and he takes them both back for the lesson.",
+            done: "I’m out of stock. If I’ve one more trick I’m keeping it for you. The king’s man in the camp settles treaties. I sold him a stool. I still don’t know how much I lost.",
+        ),
+        "chamberlain": (
+            offer: "\"I have bought two wars and sold one,\" says [chamberlain]. \"The method is the same. You will say a price. I shall say nothing. We shall go on until you can bear it.\"",
+            taught: "You say a price. He looks at you. The lamp burns down by a finger. You do not say another. He makes a mark in the calendar. \"Forty minutes,\" he says. \"The ambassador of the river towns managed six.\"",
+            done: "\"I would not now care to sit across from you.\" He thinks about how to put the rest of it. \"I have a vacancy, in [crown_city]. It is a cold house.\"",
+        ),
+        "keeper": (
+            offer: "Nerve? That’s soup and practice. I went down for nineteen years. I can tell you what I did with my hands. Finish that first.",
+            taught: "Bruna sits you in the cellar with no lamp and goes back up to serve. You hear every foot on the boards. When she opens the door you have worked out who has the limp. \"Good,\" she says. \"You were listening. You can’t do both.\"",
+            done: "That’s what I had. It got me home. There’s folk under there keep lamps lit for people who’ll never come. I couldn’t do that. Ask whoever sees to it.",
+        ),
+        "alewife": (
+            offer: "People? Well, I pour, and they talk, and I don’t say what I think. I could teach you that. It’s mostly knowing when to wipe the table.",
+            taught: "[alewife] gives you a cloth and the corner by the door. A man tells you about a cow for an hour. When he has gone she asks you what was the matter, and you know, and it was not the cow.",
+            done: "You’d do as well behind here as me. I’ve heard there’s an old lady down below lays a table for guests who are a thousand years late. I’d like to know what she says to the children. She’d be the one to go to.",
+        ),
+        "taper": (
+            offer: "\"We could teach you to wait, guest,\" says [hollow_elder]. \"It’s a thing you do with your back. And we could teach you what to say to people while they do it. We don’t need silver, but the little ones like to see their faces in it.\"",
+            taught: "She has you trim one wick and then sit beside it. A child comes and asks you when they will be back. You find something to say. [hollow_elder] says it over to herself afterwards, so as to have it for tomorrow.",
+            done: "\"You sat there all that time and your hands never went to your knife.\" She gives you the good spoon to hold. \"You could take the far lamps, if you ever wanted to stop.\"",
+            not_yet: "\"Not now, guest,\" says [hollow_elder]. \"We’re not teaching anyone. We’re counting who’s here.\"",
+        ),
+    },
+)

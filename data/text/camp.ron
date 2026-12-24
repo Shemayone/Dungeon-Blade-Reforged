@@ -431,7 +431,7 @@
         wager: " The stakes are high enough to make a story.",
         stolen: "Robbed. Someone at the table has slipped away with your {item}.",
         stolen_coin: "Robbed. Someone at the table has lifted all {amount} silver from your purse.",
-        legend: "A legend. The camp is already telling your story, and most of it is true. One more development point brings you to {points}.",
+        legend: "A legend. The camp is already telling your story, and most of it is true. Whoever teaches you next will want half the silver for it.",
         modest: [
             "Two cups, a seat by the fire, and an hour where nobody mentions the dead.",
             "You win a hand of bones, lose two, and push back from the table.",

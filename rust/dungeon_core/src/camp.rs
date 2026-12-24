@@ -258,11 +258,12 @@ impl RumourTier {
     }
 }
 
-/// A rating that silver spent at the alehouse can raise.
+/// A rating that somebody can teach (`trainer.rs`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Rating {
     Attribute(Attribute),
     Skill(Skill),
+    School(crate::spells::School),
 }
 
 /// The keeper's counter, in menu order. Hot meals keep their original replay ID.
@@ -513,7 +514,6 @@ pub struct CampData {
     pub lodging: Vec<LodgingRow>,
     pub fare: Vec<FareRow>,
     pub drinking_turns: u64,
-    pub silver_per_point: u32,
     pub revels: Vec<RevelRow>,
     pub bath_dread: i32,
     pub carouse_from: u32,
@@ -521,7 +521,6 @@ pub struct CampData {
     pub sore_head_turns: u64,
     pub debt: u32,
     pub wager_most: u32,
-    pub lesson: i32,
     pub rumours: Vec<RumourRow>,
     pub cleansing: u32,
     pub hired: crate::hire::HireData,
@@ -759,7 +758,6 @@ impl CampData {
             || self.revels.iter().any(|r| r.least < 1)
             || self.rumours.iter().any(|r| r.price < 1 || r.truth > 20)
             || self.cleansing < 1
-            || self.silver_per_point < 1
             || self.trail_turns < 1
         {
             return bad("a price below 1, or odds above twenty in twenty".into());
@@ -817,10 +815,11 @@ pub struct CampState {
     pub banked: u32,
     /// Silver the fence and the roadside buyers have paid to all looters.
     pub fenced: u32,
-    /// Development points not yet spent.
-    pub points: u32,
-    /// Silver spent on entertainment toward the next point.
-    pub fun: u32,
+    /// Development points and the silver toward the next, in saves from
+    /// before version 82. Turned into silver when such a save is loaded
+    /// (`trainer.rs`), and nothing since.
+    pub(crate) old_points: u32,
+    pub(crate) old_fun: u32,
     /// Times the looter has come into camp.
     pub visit: u32,
     /// How the haggling went with each trader this visit, in percent.
@@ -2074,49 +2073,6 @@ impl World {
         Some((whole(price * 10 * (100 - off) / 100), nights, parts))
     }
 
-    /// Points a step of a rating costs now, with any lesson counted.
-    pub fn raise_cost(&self, rating: Rating) -> Option<u32> {
-        let c = &self.player().character;
-        match rating {
-            Rating::Attribute(a) => c.attribute_raise_cost(a).map(|p| p as u32),
-            Rating::Skill(s) => c.skill_raise_cost(s).map(|p| {
-                let lesson = if self.camp.lessons.contains(&s) {
-                    data().camp.lesson
-                } else {
-                    0
-                };
-                (p - lesson).max(1) as u32
-            }),
-        }
-    }
-
-    /// Both trainers spend the same points and use the same visit limit.
-    pub(crate) fn advance_rating(&mut self, rating: Rating) -> (&'static str, u8) {
-        let cost = self.raise_cost(rating).unwrap_or(0);
-        self.camp.points -= cost;
-        let c = &mut self.player_mut().character;
-        let (what, now) = match rating {
-            Rating::Skill(s) => {
-                let r = c.skill(s) + 1;
-                c.raise_skill(s);
-                (s.name(), r)
-            }
-            Rating::Attribute(a) => {
-                let r = c.attribute(a) + 1;
-                c.raise_attribute(a);
-                (a.name(), r)
-            }
-        };
-        match rating {
-            Rating::Skill(s) => {
-                self.camp.raised_skill = true;
-                self.camp.lessons.retain(|l| *l != s);
-            }
-            Rating::Attribute(_) => self.camp.raised_attribute = true,
-        }
-        (what, now)
-    }
-
     // ---- the lists -------------------------------------------------------
 
     /// Only carried, empty vessels can take a refill. A player with several
@@ -2467,50 +2423,6 @@ impl World {
                         deal: Deal::Meal,
                         live: false,
                         note: "It is taken from the next thing you pay her for.".into(),
-                    });
-                }
-                let c = &self.player().character;
-                let ratings = Skill::ALL
-                    .into_iter()
-                    .map(Rating::Skill)
-                    .chain(Attribute::ALL.into_iter().map(Rating::Attribute));
-                for rating in ratings {
-                    let Some(cost) = self.raise_cost(rating) else {
-                        continue;
-                    };
-                    let (name, now, used) = match rating {
-                        Rating::Skill(s) => (s.name(), c.skill(s), self.camp.raised_skill),
-                        Rating::Attribute(a) => {
-                            (a.name(), c.attribute(a), self.camp.raised_attribute)
-                        }
-                    };
-                    if cost > self.camp.points
-                        && !matches!(rating, Rating::Skill(s) if self.camp.lessons.contains(&s))
-                    {
-                        // Only what is within reach, or has a lesson on
-                        // it, is listed.
-                        continue;
-                    }
-                    let lesson =
-                        matches!(rating, Rating::Skill(s) if self.camp.lessons.contains(&s));
-                    out.push(Offer {
-                        label: format!(
-                            "Raise {name} from {now} to {}: {cost} {}",
-                            now + 1,
-                            if cost == 1 { "point" } else { "points" }
-                        ),
-                        price: None,
-                        deal: Deal::Raise(rating),
-                        live: cost <= self.camp.points && !used,
-                        note: if used {
-                            "One step of each kind a visit.".into()
-                        } else if cost > self.camp.points {
-                            format!("You have {} points. A lesson learned in the field counts toward this.", self.camp.points)
-                        } else if lesson {
-                            "A lesson learned in the field counts toward this.".into()
-                        } else {
-                            String::new()
-                        },
                     });
                 }
             }
@@ -3090,17 +3002,6 @@ impl World {
                 self.settle(amount * 10, events);
                 self.enjoy_revel(kind, amount);
                 events.push(Event::Paid);
-                // From the third mark nobody drinks easy beside the
-                // looter: the same evening costs double.
-                let counted = if self.sorcerer_marks() >= 3 {
-                    amount / 2
-                } else {
-                    amount
-                };
-                self.camp.fun += counted;
-                let gained = self.camp.fun / d.silver_per_point;
-                self.camp.fun %= d.silver_per_point;
-                self.camp.points += gained;
                 let stories = &text().camp.carousing;
                 let story = |w: &mut World, lines: &[String]| {
                     lines[w.play_rng.below_incl(lines.len() as u32 - 1) as usize].clone()
@@ -3160,28 +3061,11 @@ impl World {
                         );
                     }
                 }
-                if gained > 0 {
-                    say(
-                        events,
-                        format!(
-                            "You have {gained} more development {}: {} in all.",
-                            if gained == 1 { "point" } else { "points" },
-                            self.camp.points
-                        ),
-                    );
-                }
                 if kind == Revel::DrinkAndDice {
                     return 0; // pass_time already charged the entire round.
                 }
             }
-            Deal::Raise(rating) => {
-                let (what, now) = self.advance_rating(rating);
-                say(
-                    events,
-                    format!("Talk, practice and a clear head: your {what} is now {now}."),
-                );
-                events.push(Event::Advanced);
-            }
+            Deal::Raise(_) => return 0,
             Deal::Rumour(tier) => {
                 let free = tier == RumourTier::DiggersWord && self.camp.free_word;
                 if free {
@@ -3383,37 +3267,10 @@ impl World {
             }
             _ => {
                 self.camp.legend = true;
-                self.camp.points += 1;
-                say(
-                    events,
-                    tales
-                        .legend
-                        .replace("{points}", &self.camp.points.to_string()),
-                );
+                self.training.legend = true;
+                say(events, tales.legend.clone());
             }
         }
-    }
-
-    /// A critical success in the field leaves a lesson on the skill.
-    pub(crate) fn learn_from(&mut self, events: &[Event]) -> Vec<Event> {
-        let mut out = Vec::new();
-        if self.at_camp() {
-            return out;
-        }
-        for event in events {
-            let Event::Check(result) = event else {
-                continue;
-            };
-            if result.critical && !self.camp.lessons.contains(&result.skill) {
-                self.camp.lessons.push(result.skill);
-                out.push(Event::Message(format!(
-                    "A lesson in {}: the next step in it will cost {} points less.",
-                    result.skill.name(),
-                    data().camp.lesson
-                )));
-            }
-        }
-        out
     }
 
     /// The camp's people and the looter's tent need no actor.
@@ -4522,84 +4379,6 @@ mod tests {
     }
 
     #[test]
-    fn silver_spent_on_entertainment_becomes_points_and_points_become_ratings() {
-        let mut w = camp(7, Background::Thief);
-        beside(&mut w, Trader::Keeper);
-        w.camp.banked = 5000;
-        assert_eq!(w.camp.points, 0);
-        w.perform(Action::Deal(Deal::Revel(Revel::BathHouse, 20)));
-        assert_eq!((w.camp.points, w.camp.fun), (0, 20));
-        w.perform(Action::Deal(Deal::Revel(Revel::Feast, 150)));
-        assert_eq!((w.camp.points, w.camp.fun), (1, 70));
-        assert!(w.camp.feast);
-        w.camp.points = 6;
-
-        // Detection 3 to 4 costs 6 points; one skill step a visit.
-        let detection = Rating::Skill(Skill::Detection);
-        assert_eq!(w.player().character.skill(Skill::Detection), 3);
-        assert_eq!(w.raise_cost(detection), Some(6));
-        let events = w.perform(Action::Deal(Deal::Raise(detection)));
-        assert!(events.contains(&Event::Advanced));
-        assert_eq!(w.player().character.skill(Skill::Detection), 4);
-        assert_eq!(w.camp.points, 0);
-        w.camp.points = 20;
-        let events = w.perform(Action::Deal(Deal::Raise(Rating::Skill(Skill::Lore))));
-        assert!(
-            messages(&events).contains("One step of each kind"),
-            "{}",
-            messages(&events)
-        );
-        // An attribute step is its own allowance.
-        let strength = w.player().character.attribute(Attribute::Strength);
-        w.perform(Action::Deal(Deal::Raise(Rating::Attribute(
-            Attribute::Strength,
-        ))));
-        assert_eq!(
-            w.player().character.attribute(Attribute::Strength),
-            strength + 1
-        );
-        // The next visit allows another.
-        w.travel(&mut Vec::new());
-        w.travel(&mut Vec::new());
-        beside(&mut w, Trader::Keeper);
-        let lore = w.player().character.skill(Skill::Lore);
-        w.perform(Action::Deal(Deal::Raise(Rating::Skill(Skill::Lore))));
-        assert_eq!(w.player().character.skill(Skill::Lore), lore + 1);
-    }
-
-    #[test]
-    fn a_critical_success_in_the_field_is_a_lesson_worth_two_points() {
-        let mut w = camp(7, Background::Thief);
-        let result = check::resolve(
-            &w.player().character.clone(),
-            Skill::Might,
-            check::Difficulty::Hard,
-            Vec::new(),
-            (6, 6),
-        );
-        // At camp nothing is learned.
-        assert!(w.learn_from(&[Event::Check(result.clone())]).is_empty());
-        w.travel(&mut Vec::new());
-        let told = w.learn_from(&[Event::Check(result.clone())]);
-        assert_eq!(told.len(), 1);
-        assert_eq!(w.camp.lessons, [Skill::Might]);
-        assert!(
-            w.learn_from(&[Event::Check(result)]).is_empty(),
-            "one lesson a skill"
-        );
-        w.travel(&mut Vec::new());
-        let might = Rating::Skill(Skill::Might);
-        // Might 1 to 2 costs 2: with the lesson, the least a step can cost.
-        assert_eq!(w.raise_cost(might), Some(1));
-        w.camp.points = 1;
-        beside(&mut w, Trader::Keeper);
-        w.perform(Action::Deal(Deal::Raise(might)));
-        assert_eq!(w.player().character.skill(Skill::Might), 2);
-        assert!(w.camp.lessons.is_empty(), "the lesson is spent");
-        assert_eq!(w.raise_cost(might), Some(4));
-    }
-
-    #[test]
     fn the_keeper_charges_only_for_an_order_that_can_be_served() {
         let mut w = camp(7, Background::Thief);
         let order = |w: &mut World, fare| w.perform(Action::Deal(Deal::Order(fare)));
@@ -4659,7 +4438,6 @@ mod tests {
             (w.item(skin).fuel, w.funds(), w.camp.debt),
             (drinks, start.0 - 70, 5)
         );
-        assert_eq!(w.camp.fun, 0);
     }
 
     #[test]
@@ -4765,7 +4543,7 @@ mod tests {
             let before = w.turn();
             let events = w.perform(Action::Deal(Deal::Revel(Revel::DrinkAndDice, 200)));
             let said = messages(&events);
-            assert_eq!(w.camp.points - w.camp.legend as u32, 2, "{said}");
+            assert_eq!(w.camp.legend, w.training.legend, "{said}");
             assert!(w.player().health.sore_head, "200 silver is a sore head");
             assert_eq!(
                 w.player().health.penalty(),
@@ -4790,7 +4568,7 @@ mod tests {
                 assert_eq!(w.funds(), 3000 + 300 - 2000 + 2000);
             } else if said.contains("A legend.") {
                 legend += 1;
-                assert_eq!(w.camp.points, 3);
+                assert!(w.training.legend);
             } else {
                 quiet += 1;
             }
@@ -4815,7 +4593,7 @@ mod tests {
         beside(&mut w, Trader::Keeper);
         let events = w.perform(Action::Deal(Deal::Revel(Revel::DrinkAndDice, 10)));
         assert!(!w.player().health.sore_head);
-        assert_eq!((w.camp.points, w.camp.fun, w.purse()), (0, 10, 200));
+        assert_eq!(w.purse(), 200);
         assert!(!messages(&events).contains("Robbed"));
     }
 
@@ -5285,7 +5063,7 @@ mod tests {
         assert!(w.camp.fenced > 0);
 
         beside(&mut w, Trader::Keeper);
-        w.camp.banked = 2000;
+        w.camp.banked = 6000;
         replay.start = w.clone();
         replay.actions.clear();
         for _ in 0..2 {
@@ -5299,16 +5077,14 @@ mod tests {
             act(&mut replay, &mut w, Action::Deal(Deal::Lodge(Lodging::Bed)));
             assert_eq!(w.today(), day + 1);
         }
-        assert!(w.camp.points >= 2);
-        let toil = w.player().character.skill(Skill::Toil);
-        let packing = w.player().character.skill(Skill::Packing);
+        let guts = Rating::Skill(Skill::Guts);
+        let before = w.rating(guts);
         act(
             &mut replay,
             &mut w,
-            Action::Deal(Deal::Raise(Rating::Skill(Skill::Lore))),
+            Action::Learn(crate::trainer::Teacher::Stall(Trader::Keeper), guts),
         );
-        assert_eq!(w.player().character.skill(Skill::Lore), 2);
-        assert_eq!((toil, packing), (4, 3));
+        assert_eq!(w.rating(guts), before + 1);
 
         // The session replays to the same world.
         assert_eq!(replay.run(), w);
@@ -5321,7 +5097,7 @@ mod tests {
         assert_eq!(back, w);
         assert!(save::peek(&dir).unwrap().day >= 3);
         assert!(back.at_camp());
-        assert_eq!(back.player().character.skill(Skill::Lore), 2);
+        assert_eq!(back.rating(guts), before + 1);
         // The next day's first deal goes the same way in both.
         let a = w.perform(Action::Deal(Deal::Meal));
         let b = back.perform(Action::Deal(Deal::Meal));
