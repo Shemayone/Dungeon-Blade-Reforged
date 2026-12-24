@@ -3569,6 +3569,8 @@ func _run_discoveries() -> void:
 		var stone: Vector2i = game.stand_by_discovery("glance")
 		if stone.x < 0:
 			break
+		# A lord in the same chamber would end the look round early.
+		_alone_deep()
 		game.dread_line(0)
 		if game.discovery_line(stone) != "hidden":
 			return _fail("the new wall should still be hidden three tiles away")
