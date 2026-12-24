@@ -71,6 +71,8 @@ pub fn burns_away(kind: ItemKind) -> bool {
             | ItemKind::LinenBoots
             | ItemKind::LinenTunic
             | ItemKind::Bandage
+            | ItemKind::FamilyPapers
+            | ItemKind::GraveCloth
     )
 }
 

@@ -214,7 +214,7 @@ impl World {
     }
 
     /// A check of the looter's on something written.
-    fn lore_check(
+    pub(crate) fn lore_check(
         &mut self,
         difficulty: Difficulty,
         events: &mut Vec<Event>,

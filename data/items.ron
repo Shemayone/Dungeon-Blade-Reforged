@@ -4,7 +4,7 @@
 // size:    cells in a pack, (width, height).
 // slots:   where it can be worn or held.
 // weight:  of one, in tenths of a stone.
-// price:   in silver. For gear it is the price in iron, in average
+// price:   in silver, and 0 for the twelve artifacts only. For gear it is the price in iron, in average
 //          condition. Grave goods with `makes` are priced by what they are
 //          made of instead: copper (or clay), bronze, silver, gold.
 // storage: cells inside it, for things that hold other things.
@@ -135,6 +135,38 @@
     (id: BurialMask, name: "burial mask", category: Loot, size: (2, 2), weight: 20, price: 150, makes: (60, 150, 400, 1200)),
     (id: OrganJar, name: "organ jar", category: Loot, size: (1, 2), weight: 20, price: 25, fragile: true),
     (id: BlackJar, name: "black jar", category: Loot, size: (1, 2), weight: 30, price: 40),
+    // The second lot of grave goods
+    (id: Earrings, name: "pair of earrings", category: Loot, size: (1, 1), slots: [Trinket], weight: 0, price: 2, makes: (2, 6, 25, 80)),
+    (id: Earring, name: "single earring", category: Loot, size: (1, 1), slots: [Trinket], weight: 0, price: 1, makes: (1, 2, 8, 25)),
+    (id: Hairpin, name: "hairpin", category: Loot, size: (1, 1), slots: [Trinket], weight: 0, price: 1, makes: (1, 4, 15, 50)),
+    (id: Circlet, name: "circlet", category: Loot, size: (1, 1), slots: [Trinket], weight: 3, price: 10, makes: (10, 25, 100, 320)),
+    (id: BeltBuckle, name: "belt buckle", category: Loot, size: (1, 1), slots: [Trinket], weight: 2, price: 3, makes: (3, 8, 30, 100)),
+    (id: CloakChain, name: "cloak chain", category: Loot, size: (1, 1), slots: [Trinket], weight: 2, price: 5, makes: (5, 12, 45, 140)),
+    (id: SealRing, name: "seal ring", category: Loot, size: (1, 1), slots: [Trinket], weight: 0, price: 4, makes: (4, 8, 30, 90)),
+    (id: WideCuff, name: "wide cuff", category: Loot, size: (1, 1), slots: [Trinket], weight: 3, price: 4, makes: (4, 10, 40, 120)),
+    (id: Anklet, name: "anklet with bells", category: Loot, size: (1, 1), slots: [Trinket], weight: 1, price: 3, makes: (3, 7, 28, 85)),
+    (id: CollarPlate, name: "collar plate", category: Loot, size: (2, 2), slots: [Trinket], weight: 10, price: 15, makes: (15, 40, 150, 450)),
+    (id: ScabbardFittings, name: "set of scabbard fittings", category: Loot, size: (1, 2), weight: 5, price: 4, makes: (4, 10, 40, 130)),
+    (id: AmberBeads, name: "string of amber beads", category: Loot, size: (1, 1), slots: [Trinket], weight: 0, price: 35),
+    (id: GlassBeads, name: "string of blue glass beads", category: Loot, size: (1, 1), slots: [Trinket], weight: 0, price: 12),
+    (id: BonePendant, name: "bone pendant", category: Loot, size: (1, 1), slots: [Trinket], weight: 0, price: 3),
+    (id: BoneComb, name: "bone comb", category: Loot, size: (1, 1), weight: 0, price: 4),
+    (id: IvoryComb, name: "ivory comb", category: Loot, size: (1, 1), weight: 0, price: 45),
+    (id: BronzeMirror, name: "bronze mirror", category: Loot, size: (1, 2), weight: 8, price: 30),
+    (id: PerfumeBottle, name: "perfume bottle", category: Loot, size: (1, 1), weight: 2, price: 60, fragile: true),
+    (id: GraveLamp, name: "clay grave lamp", category: Loot, size: (1, 1), slots: [MainHand, OffHand], weight: 6, price: 5),
+    (id: CandleHolder, name: "candle holder", category: Loot, size: (1, 2), weight: 10, price: 4, makes: (4, 10, 35, 110)),
+    (id: IncenseBurner, name: "incense burner", category: Loot, size: (1, 2), weight: 12, price: 6, makes: (6, 15, 60, 180)),
+    (id: HandBell, name: "hand bell", category: Loot, size: (1, 1), weight: 3, price: 3, makes: (3, 8, 30, 90)),
+    (id: BoneDice, name: "bone dice", category: Loot, size: (1, 1), weight: 0, price: 8),
+    (id: GamingPieces, name: "handful of gaming pieces", category: Loot, size: (1, 1), weight: 2, price: 8),
+    (id: GamingSet, name: "full set of gaming pieces", category: Loot, size: (1, 1), weight: 6, price: 75),
+    (id: ToyHorse, name: "clay toy horse", category: Loot, size: (1, 1), weight: 2, price: 2),
+    (id: FamilyPapers, name: "bundle of family papers", category: Loot, size: (1, 1), weight: 3, price: 70),
+    (id: GraveCloth, name: "painted grave cloth", category: Loot, size: (2, 2), weight: 8, price: 55),
+    (id: SmallGod, name: "small god", category: Loot, size: (1, 1), weight: 5, price: 20, makes: (20, 20, 70, 220)),
+    (id: IvoryBox, name: "carved ivory box", category: Loot, size: (1, 1), weight: 4, price: 65),
+    (id: LiddedJar, name: "organ jar with a silver lid", category: Loot, size: (1, 2), weight: 20, price: 90, fragile: true),
     (id: SealStone, name: "seal-stone", category: Tool, size: (1, 1), weight: 25, price: 1),
     (id: Testament, name: "sealed testament", category: Loot, size: (1, 1), weight: 20, price: 30),
     (id: Letter, name: "folded letter", category: Loot, size: (1, 1), weight: 1, price: 2),
@@ -148,4 +180,17 @@
     (id: Sack, name: "sack", category: Container, size: (1, 2), slots: [OffHand], weight: 5, price: 3, storage: (4, 4)),
     (id: Pack, name: "pack", category: Container, size: (2, 2), slots: [Bag], weight: 20, price: 40, storage: (7, 6)),
     (id: Urn, name: "urn", category: Container, size: (2, 2), slots: [MainHand, OffHand], weight: 50, price: 3, storage: (2, 2), fragile: true),
+    // The twelve artifacts. They have no price: nobody buys one.
+    (id: TitheScales, name: "tithe scales", category: Tool, size: (1, 1), weight: 5, price: 0),
+    (id: OtterClasp, name: "otter clasp", category: Tool, size: (1, 1), slots: [Trinket], weight: 2, price: 0),
+    (id: HearthRing, name: "hearth ring", category: Tool, size: (1, 1), slots: [Trinket], weight: 0, price: 0),
+    (id: LampbearersHelm, name: "lampbearer's helm", category: Wearable, size: (2, 2), slots: [Head], weight: 25, price: 0, armour: (Head, 3)),
+    (id: ReedWhistle, name: "reed whistle", category: Tool, size: (1, 1), weight: 0, price: 0),
+    (id: SmithKingsNail, name: "smith-king's nail", category: Tool, size: (1, 1), weight: 5, price: 0),
+    (id: ReckonersTally, name: "reckoner's tally", category: Tool, size: (1, 1), weight: 2, price: 0),
+    (id: QuietHand, name: "quiet hand", category: Tool, size: (1, 1), slots: [Trinket], weight: 2, price: 0),
+    (id: OldStandfast, name: "old standfast", category: Weapon, size: (1, 4), slots: [MainHand, OffHand], weight: 40, price: 0, weapon: (damage: 5, edge: Pointed, to_hit: 2, reach: true, light: true)),
+    (id: GravewifesThimble, name: "gravewife's thimble", category: Tool, size: (1, 1), weight: 0, price: 0),
+    (id: MournersHood, name: "mourner's hood", category: Wearable, size: (1, 1), slots: [Head], weight: 5, price: 0),
+    (id: CrownOfTheLowDoor, name: "crown of the low door", category: Wearable, size: (2, 1), slots: [Head], weight: 10, price: 0, armour: (Head, 1)),
 ]

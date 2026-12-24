@@ -651,6 +651,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         }
         // Hafted things: a shaft with a head whose shape tells them apart.
         K::Spear
+        | K::OldStandfast
         | K::Axe
         | K::Handaxe
         | K::TwoHandedAxe
@@ -662,7 +663,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
                 .width(thick)
                 .done();
             match kind {
-                K::Spear => c
+                K::Spear | K::OldStandfast => c
                     .draw_line_ex(p(0.5, 0.02), p(0.5, 0.2), steel)
                     .width(thick * 1.6)
                     .done(),
@@ -833,21 +834,75 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
             c.draw_circle(p(0.5, 0.5), unit * 0.34, rgb(120, 122, 128));
             c.draw_rect(boxed(0.32, 0.5, 0.36, 0.06), rgb(50, 52, 58));
         }
-        K::Urn | K::Bowl | K::OrganJar | K::BlackJar => {
+        K::Urn
+        | K::Bowl
+        | K::OrganJar
+        | K::BlackJar
+        | K::LiddedJar
+        | K::GraveLamp
+        | K::PerfumeBottle
+        | K::ToyHorse => {
             c.draw_circle(p(0.5, 0.6), unit * 0.3, rgb(150, 96, 62));
             c.draw_rect(boxed(0.38, 0.14, 0.24, 0.22), rgb(126, 80, 52));
         }
         // Worked metal a hand can close on.
-        K::Torc | K::Brooch | K::ArmRing => {
+        K::Torc
+        | K::Brooch
+        | K::ArmRing
+        | K::Earrings
+        | K::Earring
+        | K::Hairpin
+        | K::Circlet
+        | K::BeltBuckle
+        | K::CloakChain
+        | K::SealRing
+        | K::WideCuff
+        | K::Anklet
+        | K::CollarPlate
+        | K::ScabbardFittings
+        | K::AmberBeads
+        | K::GlassBeads
+        | K::OtterClasp
+        | K::HearthRing => {
             c.draw_arc_ex(p(0.5, 0.5), unit * 0.24, 0.6, 5.7, 16, gold)
                 .width(thick)
                 .done();
         }
-        K::Goblet | K::BurialCup | K::DrinkingHorn | K::Figurine | K::BurialMask => {
+        K::Goblet
+        | K::BurialCup
+        | K::DrinkingHorn
+        | K::Figurine
+        | K::BurialMask
+        | K::SmallGod
+        | K::CandleHolder
+        | K::IncenseBurner
+        | K::HandBell
+        | K::BronzeMirror
+        | K::LampbearersHelm
+        | K::MournersHood
+        | K::CrownOfTheLowDoor
+        | K::TitheScales
+        | K::GravewifesThimble
+        | K::QuietHand => {
             c.draw_rect(boxed(0.3, 0.16, 0.4, 0.5), gold);
             c.draw_rect(boxed(0.44, 0.66, 0.12, 0.2), gold);
         }
-        K::Testament | K::ArcaneSpellbook | K::BloodSpellbook | K::NecromancySpellbook => {
+        K::Testament
+        | K::BonePendant
+        | K::BoneComb
+        | K::IvoryComb
+        | K::BoneDice
+        | K::GamingPieces
+        | K::GamingSet
+        | K::FamilyPapers
+        | K::GraveCloth
+        | K::IvoryBox
+        | K::ReedWhistle
+        | K::SmithKingsNail
+        | K::ReckonersTally
+        | K::ArcaneSpellbook
+        | K::BloodSpellbook
+        | K::NecromancySpellbook => {
             c.draw_rect(boxed(0.2, 0.24, 0.6, 0.52), rgb(170, 132, 96));
             c.draw_circle(p(0.5, 0.5), unit * 0.08, rgb(150, 40, 36));
         }

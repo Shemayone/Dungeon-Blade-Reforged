@@ -27,10 +27,13 @@
     gems: [
         (id: Amber, name: "amber", price: 20),
         (id: Jet, name: "jet", price: 30),
+        (id: Moonstone, name: "moonstone", price: 40),
         (id: Garnet, name: "garnet", price: 50),
         (id: Pearl, name: "pearl", price: 80),
         (id: Amethyst, name: "amethyst", price: 120),
+        (id: Opal, name: "opal", price: 150),
         (id: Sapphire, name: "sapphire", price: 200),
+        (id: Emerald, name: "emerald", price: 250),
         (id: Ruby, name: "ruby", price: 300),
     ],
     coins: [(Copper, 1), (Bronze, 1), (Silver, 10), (Gold, 100)],

@@ -535,6 +535,30 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The twelve artifacts, 24 December 2026 (no save change)
+
+Petr: "artifacts will be special object, that can be used for example, to remove serious injury once per day, or a +2 spear or a helmet that shines light, direct effects."
+
+- **Built:** `artifacts.rs` with `data/text/artifacts.ron`, pictures in `tools/art/items_artifacts.py`, helm, hood and crown as worn on each looter, twelve articles, the scripted run `artifacts`. Each lies in the kept house whose name fits it, and nowhere else.
+- **One outright effect each, and no chance in it.** A thing that has to be fetched from the end of a maze does what it says. Four work once a day (thimble, whistle, tally, and the hood until somebody dead is struck), the other eight always.
+- **The day is kept on the thing itself,** in `fuel`, so that dropping it or handing it on changes nothing and no save had to change.
+- **Nobody buys one, nobody steals one, and a robber of the looter's body leaves it.** They have no price. That keeps them out of the economy, and out of every rule that looks for the dearest thing.
+- **The nail lies in the doorway it holds,** as an item, so it can be seen and taken from either side. A nailed door cannot be forced at all, a spiked one can.
+- **The tally rolls again before the looter knows the check has failed,** because a question after every failed check would be asked fifty times a day. It is taken in hand first, and walking about uses nothing up.
+- **The hood and the crown work on tiers 1 and 2 only.** In the deep they are a cap and a hat.
+
+### Thirty-one more things in the graves and three stones, 24 December 2026 (no save change)
+
+Petr: "We need to add more / Lootable jewelry and objects and 12 artifacts." The list was shown first and approved as a whole.
+
+- **Built:** 14 kinds of jewelry, 17 objects (the full set of gaming pieces counts for itself), moonstone, opal and emerald, `oddments.rs`, pictures in `tools/art/items_grave.py`, a bell in `tools/audio/build_audio.py`, an article for each, the scripted run `oddments`.
+- **They take the place of common things, they do not come on top.** `kinds` in `data/loot.ron` gives each its share of the rolls it belongs to, by the rank of the dead and by maze district: seal rings with nobles, bells and burners in the shrine, buckles with warriors, dice with the keepers.
+- **Nine of them do something.** The proposal promised effects and not flavour, so each has one plain rule and no new system. Two marks an item has already (`read`, `bright`) carry them all.
+- **Never far above or below the roll.** A thing with one price is not laid where the roll was worth five times as much; combs, bells and mirrors may use a third of a roll and the rest 85%, because one dear thing leaves less over than several common ones. A field is worth 58,531 silver at the median (58,147 before), a barrow 122, a first expedition of two small mounds 185, in 40 fields in release.
+- **The measure of a first-day barrow is taken on more ground.** Nine in ten of the first tier have to hold less than the dearest thing in camp costs. In forty fields the line is at 378 silver of 400, but in the eight fields of a debug run it swung between 390 and 430 with nothing but the seeds, so the debug run now makes twenty. Other budgets were tried in the simulated campaign, the best three on 600 expeditions each; the ones of the first part paid best and stay.
+- **A room with a slab in it is not made to flood** (`snare.rs`, `holds_water`). The checker had always called that a fault, and one of its seeds now showed it.
+- **Family papers lie with nobles** and not with priests, who are always buried with a testament.
+
 ### The dead master of melee, 24 December 2026 (save version 85)
 
 Petr: "Best trainer for meele will have to be ressurected." This is the second half of the trainers plan, approved with "Build it as listed".
@@ -577,7 +601,7 @@ Petr, on the twelve artifacts: "they will be in special locations, new dungeon m
 - **One stair and no second way out.** Getting in is half of it.
 - **The room is quiet until the thing is lifted.** The looter sees the statues, the grate that hangs in the doorway and the dry channels first, and can spike, scout and lay a way out before they take it. Six answers: the statues rise, the grate falls, the flames go out, the floor floods, a note calls the house, dread.
 - **Nobody else is told off to it.** No crews, no restocking, no hand of the lich, and the people below do not settle there. What is robbed stays robbed.
-- **What lies there** is a storied piece of jewelry until the artifacts are in the game. `lay_artifact` is the one place to change.
+- **What lies there** was a storied piece of jewelry until the artifacts came, in the entry above. A house entered before that keeps the jewelry it was given.
 
 ### The dead in their graves, 24 December 2026 (save version 83)
 

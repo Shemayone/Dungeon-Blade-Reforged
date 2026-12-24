@@ -1874,7 +1874,10 @@ impl World {
         if self.promised(id) && self.carried_items().contains(&id) {
             return Some(&crate::story::words().patron.not_sold);
         }
-        if let Some(why) = self.blade_not_sold(id).or_else(|| self.bones_not_sold(id)) {
+        if let Some(why) = (self.blade_not_sold(id))
+            .or_else(|| self.bones_not_sold(id))
+            .or_else(|| self.artifact_not_sold(id))
+        {
             return Some(why);
         }
         if trader == Trader::Farrier && self.not_iron(id) {
@@ -1915,6 +1918,7 @@ impl World {
         if self.promised(id)
             || self.blade_not_sold(id).is_some()
             || self.bones_not_sold(id).is_some()
+            || self.artifact_not_sold(id).is_some()
             || self.item(id).kind == ItemKind::SealStone
         {
             return None;
@@ -3243,6 +3247,9 @@ impl World {
                 let location = crate::wound::Location::from_d6(self.play_rng.range(1, 6) as u32);
                 self.add_wound(location, Severity::Light, events);
             }
+            // Doubles of three go on the slate, unless the dice are the
+            // looter's own.
+            3 if self.grave_dice((amount * 2).min(d.wager_most), events) => {}
             3 => {
                 self.camp.debt += d.debt;
                 self.camp.debt_visits = 0;

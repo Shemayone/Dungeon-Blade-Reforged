@@ -324,7 +324,10 @@ fn a_cairn_a_barrow_and_a_first_expedition_are_worth_what_the_table_says() {
     let diggers = [Background::Warrior, Background::Thief, Background::Knight];
     let spare = diggers.map(spare_of);
     let mut carried: [Vec<u32>; 3] = Default::default();
-    for seed in 2000..2000 + seeds() {
+    // One barrow in ten is measured here as well as the middle one. The top
+    // tenth of eight fields swings by thirty silver either way when nothing
+    // but the seeds has moved, so a debug run makes twenty for it.
+    for seed in 2000..2000 + seeds().max(20) {
         let w = field(seed, "near");
         let found = mounds(&w);
         for (tier, size, under) in &found {
@@ -538,8 +541,8 @@ fn nothing_sells_for_more_than_it_costs() {
     // in every make.
     let mut walked = 0;
     for &kind in ItemKind::ALL {
-        // Coin is not sold. It is money.
-        if kind == ItemKind::Coins {
+        // Coin is not sold, it is money, and nobody trades in artifacts.
+        if kind == ItemKind::Coins || kind.is_artifact() {
             continue;
         }
         for make in Make::ALL {

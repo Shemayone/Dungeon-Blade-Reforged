@@ -272,12 +272,12 @@
         (id: Keepers, person: "keepers", bargain: 10),
         (
             id: Collector, person: "collector", bargain: 11,
-            buys: [Figurine, BurialMask, Amphora, Chalice, Goblet, Plate, DrinkingHorn, Bowl],
+            buys: [Figurine, BurialMask, Amphora, Chalice, Goblet, Plate, DrinkingHorn, Bowl, SmallGod, ToyHorse, GamingSet, CandleHolder, IncenseBurner, PerfumeBottle, BronzeMirror, GraveCloth, IvoryBox, LiddedJar],
             avoids: [Ring, GemRing, ArmRing],
         ),
         (
             id: Goldsmith, person: "goldsmith", bargain: 11,
-            buys: [Gem, Ring, GemRing, Necklace, GemNecklace, ArmRing, Torc, Brooch],
+            buys: [Gem, Ring, GemRing, Necklace, GemNecklace, ArmRing, Torc, Brooch, Earrings, Earring, Hairpin, Circlet, BeltBuckle, CloakChain, SealRing, WideCuff, Anklet, CollarPlate, ScabbardFittings, AmberBeads, GlassBeads, IvoryComb],
             avoids: [Figurine],
         ),
         (id: Farrier, person: "farrier", bargain: 10),
@@ -299,7 +299,7 @@
     ),
     smith: (pays: 60, repair: 25, pristine: 50),
     // The witch pays full value for these.
-    witch_buys: [OrganJar, BogHerbs, Woundwort, Vervain, Monkshood, PineResin, SpiderGland, GraveMold, Bones],
+    witch_buys: [OrganJar, LiddedJar, BogHerbs, Woundwort, Vervain, Monkshood, PineResin, SpiderGland, GraveMold, Bones],
     // And these do for what a hunter brings in.
     game_buys: [
         (Outfitter, [DeerHide, BoarHide, FoxPelt, RabbitSkin]),

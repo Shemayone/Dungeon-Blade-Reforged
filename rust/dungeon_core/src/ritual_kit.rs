@@ -530,7 +530,21 @@ impl World {
             | ItemKind::Necklace
             | ItemKind::Torc
             | ItemKind::Brooch
-            | ItemKind::ArmRing => {
+            | ItemKind::ArmRing
+            | ItemKind::Earrings
+            | ItemKind::Earring
+            | ItemKind::Hairpin
+            | ItemKind::Circlet
+            | ItemKind::BeltBuckle
+            | ItemKind::CloakChain
+            | ItemKind::SealRing
+            | ItemKind::WideCuff
+            | ItemKind::Anklet
+            | ItemKind::CollarPlate
+            | ItemKind::ScabbardFittings
+            | ItemKind::CandleHolder
+            | ItemKind::IncenseBurner
+            | ItemKind::HandBell => {
                 if self.goods_question().is_some() || self.silver_question().is_some() {
                     return None;
                 }

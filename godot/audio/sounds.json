@@ -832,6 +832,18 @@
    "use": "Boar: a squeal of rage as it comes, or runs"
   },
   {
+   "id": "hand_bell",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -5,
+   "files": [
+    "res://audio/sfx/hand_bell.wav"
+   ],
+   "use": "A small bell out of a grave, rung once"
+  },
+  {
    "id": "mold_puff",
    "kind": "sfx",
    "bus": "SFX",

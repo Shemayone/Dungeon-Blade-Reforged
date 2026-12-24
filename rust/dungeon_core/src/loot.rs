@@ -370,7 +370,7 @@ fn metal(rng: &mut Rng, tier: u8) -> Material {
 }
 
 /// The dearest make of a kind that a budget buys.
-fn best_make(kind: ItemKind, budget: i32) -> Option<Make> {
+pub(crate) fn best_make(kind: ItemKind, budget: i32) -> Option<Make> {
     Make::ALL
         .into_iter()
         .rev()
@@ -410,7 +410,7 @@ fn stone(rng: &mut Rng, budget: i32) -> Option<GemKind> {
 /// leaves of the roll's worth buys a lesser thing or two beside it, and
 /// the last of it lies about as coin, in part.
 pub fn good(rng: &mut Rng, good: Good, budget: i32, burial: Burial) -> Vec<Find> {
-    good_from(rng, good, budget, budget, burial, Fortune::Ordinary)
+    good_from(rng, good, budget, budget, burial, (Fortune::Ordinary, ""))
 }
 
 /// As [`good`], in a tomb with a budget of its own. `coined` is as much of
@@ -421,11 +421,23 @@ fn good_from(
     budget: i32,
     coined: i32,
     burial: Burial,
-    fortune: Fortune,
+    (fortune, place): (Fortune, &str),
 ) -> Vec<Find> {
     let coin = &crate::data::data().loot.coin;
     let pieces = |rng: &mut Rng, good, budget| {
         let wish = craft::wish(&mut craft::beside(rng, WISH), burial.rank, fortune);
+        // What is laid by for daily use is never where the silver went.
+        let share = if good == Good::Supplies {
+            budget / DAILY
+        } else {
+            budget * RARER / 100
+        };
+        let odd = odd_kind(&mut craft::beside(rng, ODD), good, share, burial, place);
+        if let Some(find) = odd.and_then(|kind| best_work(kind, share, wish)) {
+            // The same draw is not to say what comes after it as well.
+            rng.next_u64();
+            return Some(vec![find]);
+        }
         pieces(rng, good, budget, burial, wish)
     };
     let Some(mut out) = pieces(rng, good, budget) else {
@@ -451,9 +463,43 @@ fn good_from(
     out
 }
 
-/// Marks the stream of what goods were wished for, and of windfalls.
+/// The rarer thing that takes the place of the common ones in this roll,
+/// if one does and the roll can pay for it (`kinds` in `data/loot.ron`).
+fn odd_kind(
+    rng: &mut Rng,
+    good: Good,
+    budget: i32,
+    burial: Burial,
+    place: &str,
+) -> Option<ItemKind> {
+    let mut roll = rng.below_incl(999);
+    for row in &crate::data::data().loot.kinds {
+        if row.good != good || !row.fits(burial.rank, burial.state, place) {
+            continue;
+        }
+        if roll < row.share {
+            // Nobody is buried with one comb who could have had a chest of
+            // silver: a thing with one price is not laid far under it.
+            let price = Find::plain(row.kind).value();
+            let worthy = row.kind.has_make() || price * 5 >= budget;
+            return (worthy && best_make(row.kind, budget).is_some()).then_some(row.kind);
+        }
+        roll -= row.share;
+    }
+    None
+}
+
+/// Marks the stream of what goods were wished for, of windfalls and of the
+/// rarer things.
 const WISH: u64 = 0x00C4_AF7E_D001;
 const WINDFALL: u64 = 0x03A1_1F0B_7002;
+const ODD: u64 = 0x0B0D_D1CE_9003;
+
+/// The part of a roll that goes into a comb or a bell, one in so many.
+const DAILY: i32 = 3;
+/// The part of any other roll in a hundred that a rarer thing may cost. A
+/// single dear thing leaves less over than the common ones do.
+const RARER: i32 = 85;
 
 /// The least a roll must have left, in silver, for it to show.
 const CHANGE: i32 = 5;
@@ -667,6 +713,8 @@ pub(crate) struct GoodsTable<'a> {
     presence: u32,
     extra: u32,
     fortune: Fortune,
+    /// The id of the maze district, or nothing.
+    place: &'a str,
 }
 
 impl<'a> GoodsTable<'a> {
@@ -676,6 +724,7 @@ impl<'a> GoodsTable<'a> {
             presence: 100,
             extra: 0,
             fortune: Fortune::Ordinary,
+            place: "",
         }
     }
 
@@ -723,7 +772,14 @@ impl<'a> GoodsTable<'a> {
                 (kind, self.fortune)
             };
             let coined = usual * craft::coin_most() / 100;
-            out.extend(good_from(rng, kind, budget, coined, burial, fortune));
+            out.extend(good_from(
+                rng,
+                kind,
+                budget,
+                coined,
+                burial,
+                (fortune, self.place),
+            ));
         }
         if rng.percent(burial.rank.notable()) {
             out.push(notable(rng, burial));
@@ -780,11 +836,13 @@ impl World {
                 presence: profile.presence(),
                 extra: profile.extra(),
                 fortune,
+                place: "",
             };
         }
         let theme = self.district_at(at).map(|d| d.theme());
         GoodsTable {
             fortune,
+            place: theme.map_or("", |t| t.id.as_str()),
             ..GoodsTable::ordinary(theme.map_or(&[], |t| t.loot_bias.as_slice()))
         }
     }
@@ -822,6 +880,10 @@ impl World {
         // A stone is a stone until someone who knows them looks.
         item.identified = find.gem.is_none();
         self.settle_craft(id, find.work);
+        if find.kind == ItemKind::GraveLamp {
+            // The oil went up with the last prayer.
+            self.items[id.0 as usize].fuel = 0;
+        }
         Some(id)
     }
 
@@ -844,6 +906,7 @@ impl World {
             let inside = storage.and_then(|c| self.put(find, ItemLocation::Container(c)));
             laid.extend(inside.or_else(|| self.put(find, ItemLocation::Ground(pos))));
         }
+        self.scatter_game(&laid, pos);
         // What is laid by a wight's tomb is the wight's.
         self.claim_goods(pos, &laid);
         // And a piece of note may be wanted back where it was laid.

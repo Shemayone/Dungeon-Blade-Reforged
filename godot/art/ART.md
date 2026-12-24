@@ -151,7 +151,7 @@ frames, and the first three have small people low in the cell. The furniture is
 `ONLY=below`.
 
 `tools/art/gate.py` draws who opened the gate. `creatures/chamberlain.png` and
-`king's_rider.png` are strips of four 64×64 frames.
+`kings_rider.png` are strips of four 64×64 frames.
 `structures/dead_rider.png` and `dead_sergeant.png` hold two 64×64 frames, plain
 and lit for when they are pointed at. The portrait is `chamberlain`, and the
 items are `gate_letter` and `castle_key`. Rebuild with `ONLY=gate`.
@@ -175,6 +175,23 @@ brackets):
 - Grave goods: urn (2x2), bowl (2x2), goblet (1x2), drinking_horn (1x2),
   torc, brooch, arm_ring, amber, grave_figurine, burial_mask (2x2),
   organ_jar (1x2), sealed_testament (clay tablet), black_jar (1x2, a hand of the lich's jar lifted whole; tools/art/items_extra.py), seal_stone (1x1, the keepers' round stone cut with a closed eye; tools/art/items_extra.py), folded_letter (1x1, her letter under red wax; tools/art/items_extra.py)
+- The second lot of grave goods (tools/art/items_grave.py):
+  pair_of_earrings, single_earring, hairpin, circlet, belt_buckle,
+  cloak_chain, seal_ring, wide_cuff, anklet_with_bells, collar_plate (2x2),
+  set_of_scabbard_fittings (1x2), string_of_amber_beads,
+  string_of_blue_glass_beads, bone_pendant, bone_comb, ivory_comb,
+  bronze_mirror (1x2), perfume_bottle, clay_grave_lamp, candle_holder
+  (1x2), incense_burner (1x2), hand_bell, bone_dice,
+  handful_of_gaming_pieces, full_set_of_gaming_pieces, clay_toy_horse,
+  bundle_of_family_papers, painted_grave_cloth (2x2), small_god,
+  carved_ivory_box, organ_jar_with_a_silver_lid (1x2), and the stones
+  moonstone, opal, emerald
+- The twelve artifacts of the kept houses (tools/art/items_artifacts.py):
+  tithe_scales, otter_clasp, hearth_ring, lampbearers_helm (2x2),
+  reed_whistle, smith_kings_nail, reckoners_tally, quiet_hand,
+  old_standfast (1x4), gravewifes_thimble, mourners_hood,
+  crown_of_the_low_door (2x1). An apostrophe in a name is left out of
+  the file's
 - Sorcerous: bone_wand, cursed_amulet
 
 From the design document's Items and economy tab: long_spear (1x5),
@@ -201,7 +218,9 @@ laid out like the plain files. Look these up first when the item has a
 make, and fall back to the plain `<slug>` files otherwise. Kinds with
 makes: coins, chalice, plate, necklace, ring, ring_with_a_gem,
 necklace_with_a_gem, torc, brooch, arm_ring, goblet, drinking_horn,
-grave_figurine, burial_mask, bowl. A copper bowl is fired clay.
+grave_figurine, burial_mask, bowl, and of the second lot the jewelry in
+metal, set_of_scabbard_fittings, candle_holder, incense_burner, hand_bell
+and small_god. A copper bowl is fired clay.
 
 `gem` is the stone before it is identified: a rough grey stone with a
 glint, so it no longer looks like a sapphire. The antidote is a tall
@@ -598,6 +617,7 @@ draws the sheets that go over it, frame for frame (6 idle frames, the
 | --- | --- |
 | `armour_leather_*`, `armour_mail_*` | a leather or mail coat is worn |
 | `helm_cap_*`, `helm_coif_*` | a leather cap or mail coif is worn |
+| `helm_lamp_*`, `helm_hood_*`, `helm_crown_*` (only cut to each looter, `heroic/player`) | the lampbearer's helm, the mourner's hood or the crown of the low door is worn |
 | `held_<kind>_*` (sword, greatsword, dagger, spear, pole, axe, greataxe, mace, maul, pick, shovel, crowbar, bow, torch, lamp, blade, hungry, speaking) | in the main hand |
 | `off_shield_*`, `off_torch_*`, `off_lamp_*` | in the off hand |
 

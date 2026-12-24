@@ -21,7 +21,7 @@ use crate::action::{Action, ItemDest};
 use crate::actor::{ActorId, ActorKind};
 use crate::country::{load, map, Hex};
 use crate::entity::{
-    EquipSlot, ItemId, ItemKind, ItemLocation, Make, OpenState, StructureId, StructureKind,
+    EquipSlot, ItemId, ItemKind, ItemLocation, OpenState, StructureId, StructureKind,
 };
 use crate::field::stage_rng;
 use crate::loot::{Find, Rank};
@@ -124,7 +124,7 @@ struct DelveDef {
     #[serde(default)]
     law: Law,
     toll: Vec<Toll>,
-    prize: (ItemKind, Make),
+    prize: ItemKind,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -292,6 +292,11 @@ impl Delve {
     fn def(self) -> &'static DelveDef {
         let found = data().delves.iter().find(|d| d.delve == self);
         found.expect("every house has its row")
+    }
+
+    /// The artifact kept there.
+    pub fn keeps(self) -> ItemKind {
+        self.def().prize
     }
 
     pub fn words(self) -> &'static DelveWords {
@@ -463,11 +468,29 @@ pub fn kept_houses(seed: u64) -> BTreeMap<Hex, Delve> {
 /// Puts what a house was built for into what holds it. This is the only
 /// place in the game that lays one of the twelve.
 pub(crate) fn lay_artifact(world: &mut World, delve: Delve, holder: StructureId) -> Option<ItemId> {
-    let (kind, make) = delve.def().prize;
-    let store = world.structure(holder).container?;
-    let mut find = Find::made(kind, make);
-    find.notable = true;
-    world.put(find, ItemLocation::Container(store))
+    let (store, at) = (
+        world.structure(holder).container?,
+        world.structure(holder).pos,
+    );
+    let item = world.put(Find::plain(delve.keeps()), ItemLocation::Ground(at))?;
+    // A spear is laid along a coffin, not across it.
+    let fits = |world: &World| {
+        let ((w, h), (cols, rows)) = (
+            world.item_size(item),
+            (world.container(store).width, world.container(store).height),
+        );
+        w <= cols && h <= rows
+    };
+    if !fits(world) {
+        world.items[item.0 as usize].rotated ^= true;
+    }
+    world.detach(item);
+    if !fits(world) {
+        world.items[item.0 as usize].location = ItemLocation::Gone;
+        return None;
+    }
+    world.reattach(item, ItemLocation::Container(store), None);
+    Some(item)
 }
 
 fn say(events: &mut Vec<Event>, line: &str) {
@@ -897,7 +920,7 @@ mod tests {
             assert_eq!(tiers, drawn, "{delve:?}");
             let (_, item) = w.delves.ground.prize.unwrap();
             let item = w.item(item);
-            assert_eq!((item.kind, item.make), (def.prize.0, Some(def.prize.1)));
+            assert_eq!(item.kind, def.prize);
             // What a house does when it is robbed, it has the means to do.
             let g = &w.delves.ground;
             assert_eq!(def.toll.contains(&Toll::Wake), !g.sleepers.is_empty());
@@ -979,7 +1002,7 @@ mod tests {
         assert!(w
             .carried_items()
             .iter()
-            .any(|i| w.item(*i).kind == ItemKind::Ring && w.item(*i).notable));
+            .any(|i| w.item(*i).kind == ItemKind::HearthRing));
         wild::enter(&mut w, &mut shelf, &mut |_| {}).unwrap();
         assert!(w.delves.ground.lifted);
         assert_eq!(w.delves.ground.sleepers, Vec::new());

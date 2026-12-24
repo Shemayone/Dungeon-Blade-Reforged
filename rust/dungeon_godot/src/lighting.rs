@@ -126,6 +126,10 @@ impl Lighting {
     /// the apparent flame in both shaders without rebuilding the light map.
     pub fn follow_hand(&mut self, world: &World, facing_right: bool) {
         let hand = world.carried_light().map_or(0.0f32, |id| {
+            // The lamp in a helm is in the middle, whichever way it looks.
+            if world.player().equipment[dungeon_core::EquipSlot::Head.index()] == Some(id) {
+                return 0.0;
+            }
             let main = world.player().equipment[dungeon_core::EquipSlot::MainHand.index()];
             if (main == Some(id)) == facing_right {
                 0.26

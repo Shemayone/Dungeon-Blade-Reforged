@@ -1100,7 +1100,7 @@ impl World {
     /// scrap; the sword is taken.
     pub(crate) fn blade_is_taken(&mut self, item: ItemId) -> bool {
         let kind = self.item(item).kind;
-        if self.bones_not_sold(item).is_some() {
+        if self.bones_not_sold(item).is_some() || kind.is_artifact() {
             return false;
         }
         if kind.is_dungeon_blade() {

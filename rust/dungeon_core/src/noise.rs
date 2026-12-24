@@ -138,6 +138,8 @@ pub enum Sound {
     /// A boar's warning, and its squeal as it comes or goes.
     BoarGrunt,
     BoarSqueal,
+    /// A hand bell, rung on purpose.
+    Bell,
 }
 
 impl Sound {
@@ -200,6 +202,7 @@ impl Sound {
             Self::FoxYelp => "a yelp",
             Self::BoarGrunt => "a low grunt",
             Self::BoarSqueal => "a squeal of rage",
+            Self::Bell => "a small bell",
         }
     }
 }

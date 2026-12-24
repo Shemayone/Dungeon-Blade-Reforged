@@ -20,7 +20,7 @@
 // law: what sets the place apart from others of its themes; each field is
 // one of a theme's `rules`, and one left out is the theme's own.
 // toll: what comes of lifting what is kept there, in this order.
-// prize: what is kept there.
+// prize: which of the twelve artifacts is kept there. It lies nowhere else.
 #![enable(implicit_some)]
 (
     delves: [
@@ -37,7 +37,7 @@
              "......aaaa......",
          ],
          districts: [('a', "keepers_quarters", 1), ('b', "kin_vaults", 1), ('c', "ossuary_galleries", 2)],
-         heart: ('c', "house_scales"), toll: [Wake, Shut], prize: (Necklace, Gold)),
+         heart: ('c', "house_scales"), toll: [Wake, Shut], prize: TitheScales),
         (delve: Weirs, ground: ["marsh"], far: (1500, 6500), footprint: (16, 14), plan: "Row",
          state: "sealed", tier: 2, rank: Freeholder, wet: true, stones: Avenue, cell: 12,
          shape: [
@@ -51,7 +51,7 @@
              ".....bbbbb...",
          ],
          districts: [('a', "drowned_halls", 2), ('b', "drowned_halls", 2)],
-         heart: ('b', "house_weirs"), law: (light_burn: 130, gutter_chance: 10), toll: [Flood, Wake], prize: (Brooch, Silver)),
+         heart: ('b', "house_weirs"), law: (light_burn: 130, gutter_chance: 10), toll: [Flood, Wake], prize: OtterClasp),
         (delve: Hearth, ground: ["oaks", "meadow"], far: (700, 3600), footprint: (14, 14), plan: "Ring",
          state: "buried", tier: 1, rank: Freeholder, stones: Ring, cell: 12,
          shape: [
@@ -68,7 +68,7 @@
              "...aaaabbbb...",
          ],
          districts: [('a', "kin_vaults", 1), ('b', "ossuary_galleries", 1), ('c', "keepers_quarters", 2)],
-         heart: ('c', "house_hearth"), law: (lit_braziers: 60, dread_gain: 70), toll: [Wake], prize: (Ring, Gold)),
+         heart: ('c', "house_hearth"), law: (lit_braziers: 60, dread_gain: 70), toll: [Wake], prize: HearthRing),
         (delve: Workings, ground: ["hills"], far: (900, 5000), footprint: (16, 12), plan: "Stalls",
          state: "collapsed", tier: 2, rank: Commoner, stones: Gate, cell: 12,
          shape: [
@@ -82,7 +82,7 @@
              "aa.......bbbbb",
          ],
          districts: [('a', "old_diggings", 2), ('b', "old_diggings", 2)],
-         heart: ('b', "house_workings"), law: (light_burn: 170, gutter_chance: 14, lit_braziers: 0), toll: [Dark, Wake], prize: (Brooch, Gold)),
+         heart: ('b', "house_workings"), law: (light_burn: 170, gutter_chance: 14, lit_braziers: 0), toll: [Dark, Wake], prize: LampbearersHelm),
         (delve: Pipes, ground: ["marsh", "meadow"], far: (2000, 9000), footprint: (18, 12), plan: "Row",
          state: "sealed", tier: 2, rank: Priest, stones: Avenue, cell: 12,
          shape: [
@@ -97,7 +97,7 @@
              "aa............",
          ],
          districts: [('a', "ossuary_galleries", 2), ('b', "drowned_halls", 3)],
-         heart: ('b', "house_pipes"), law: (noise_carry: 220), toll: [Knell], prize: (DrinkingHorn, Silver)),
+         heart: ('b', "house_pipes"), law: (noise_carry: 220), toll: [Knell], prize: ReedWhistle),
         (delve: Doors, ground: ["hills", "pines"], far: (2400, 9000), footprint: (18, 14), plan: "PassageGrave",
          state: "sealed", tier: 2, rank: Warrior, stones: Gate, cell: 12,
          shape: [
@@ -115,7 +115,7 @@
              "............ccccc",
          ],
          districts: [('a', "keepers_quarters", 2), ('b', "warriors_rest", 3), ('c', "old_diggings", 3)],
-         heart: ('c', "house_doors"), law: (collapse_chance: 12), toll: [Shut, Wake], prize: (ArmRing, Gold)),
+         heart: ('c', "house_doors"), law: (collapse_chance: 12), toll: [Shut, Wake], prize: SmithKingsNail),
         (delve: Tally, ground: ["moor", "meadow", "hills"], far: (2400, 9000), footprint: (14, 16), plan: "Twin",
          state: "sealed", tier: 2, rank: Priest, stones: Avenue, cell: 12,
          shape: [
@@ -135,7 +135,7 @@
              "bbbbb",
          ],
          districts: [('a', "ossuary_galleries", 2), ('b', "shrine", 3)],
-         heart: ('b', "house_tally"), toll: [Knell], prize: (Chalice, Gold)),
+         heart: ('b', "house_tally"), toll: [Knell], prize: ReckonersTally),
         (delve: Hushed, ground: ["pines"], far: (2400, 12000), footprint: (16, 14), plan: "Court",
          state: "buried", tier: 3, rank: Priest, stones: Table, cell: 12,
          shape: [
@@ -151,7 +151,7 @@
              "...aaaaaaa....",
          ],
          districts: [('a', "keepers_quarters", 3), ('b', "shrine", 3)],
-         heart: ('b', "house_hushed"), law: (noise_carry: 260, wander_base: 2), toll: [Shut, Wake], prize: (ArmRing, Silver)),
+         heart: ('b', "house_hushed"), law: (noise_carry: 260, wander_base: 2), toll: [Shut, Wake], prize: QuietHand),
         (delve: Muster, ground: ["moor", "hills"], far: (3000, 12000), footprint: (20, 14), plan: "Stalls",
          state: "sealed", tier: 3, rank: Warrior, stones: Avenue, cell: 11,
          shape: [
@@ -165,7 +165,7 @@
              "................cc...",
          ],
          districts: [('a', "warriors_rest", 3), ('b', "warriors_rest", 3), ('c', "warriors_rest", 4)],
-         heart: ('c', "house_muster"), toll: [Wake], prize: (Torc, Gold)),
+         heart: ('c', "house_muster"), toll: [Wake], prize: OldStandfast),
         (delve: Linen, ground: ["oaks", "pines"], far: (3600, 16000), footprint: (16, 16), plan: "Coil",
          state: "buried", tier: 3, rank: Priest, stones: Ring, cell: 12,
          shape: [
@@ -182,7 +182,7 @@
              "bbbbbbbbbbbbbb",
          ],
          districts: [('a', "keepers_quarters", 3), ('b', "warriors_rest", 4), ('c', "shrine", 4)],
-         heart: ('c', "house_linen"), law: (dread_gain: 140), toll: [Wake, Dread], prize: (Figurine, Gold)),
+         heart: ('c', "house_linen"), law: (dread_gain: 140), toll: [Wake, Dread], prize: GravewifesThimble),
         (delve: Weeping, ground: ["marsh", "mountains", "hills"], far: (5400, 24000), footprint: (18, 16), plan: "PassageGrave",
          state: "sealed", tier: 4, rank: Noble, stones: Ring, cell: 12,
          shape: [
@@ -200,7 +200,7 @@
              "..........ccc.",
          ],
          districts: [('a', "shrine", 4), ('b', "old_diggings", 4), ('c', "shrine", 5)],
-         heart: ('c', "house_weeping"), law: (dread_gain: 180, wander_base: 9), toll: [Dread, Wake], prize: (BurialMask, Silver)),
+         heart: ('c', "house_weeping"), law: (dread_gain: 180, wander_base: 9), toll: [Dread, Wake], prize: MournersHood),
         (delve: LowCourt, ground: ["mountains", "hills", "pines"], far: (6500, 40000), footprint: (20, 16), plan: "Cross",
          state: "sealed", tier: 5, rank: Royal, stones: Avenue, cell: 12,
          shape: [
@@ -216,7 +216,7 @@
              "aaaaaaaaaaaaaaaaa",
          ],
          districts: [('a', "warriors_rest", 4), ('b', "shrine", 4), ('c', "kings_row", 5), ('d', "kings_row", 4)],
-         heart: ('c', "house_low_court"), toll: [Shut, Wake], prize: (BurialMask, Gold)),
+         heart: ('c', "house_low_court"), toll: [Shut, Wake], prize: CrownOfTheLowDoor),
     ],
     // How loud the knell is, and what dread the toll of dread adds.
     knell: 30,

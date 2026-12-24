@@ -1088,8 +1088,8 @@ impl INode2D for Game {
             (self.world.lighter_position(), "creatures/hollow_boy"),
             (self.world.chamberlain_position(), "creatures/chamberlain"),
             (self.world.odrun_position(), "creatures/odrun"),
-            (riders.first().copied(), "creatures/king's_rider"),
-            (riders.get(1).copied(), "creatures/king's_rider"),
+            (riders.first().copied(), "creatures/kings_rider"),
+            (riders.get(1).copied(), "creatures/kings_rider"),
         ] {
             if let Some(p) = pos.filter(|p| self.world.is_visible(*p)) {
                 let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
@@ -2759,7 +2759,8 @@ impl Game {
     }
 
     /// Teaches the looter a rite by its id ("corpse_light", ...), or
-    /// sets their marks with "marks N". For the test scripts.
+    /// sets their marks with "marks N" or their Witchcraft with
+    /// "witchcraft N". For the test scripts.
     #[func]
     fn teach_rite(&mut self, what: GString) -> bool {
         let what = what.to_string();
@@ -2767,6 +2768,11 @@ impl Game {
             self.world.set_marks(n.parse().unwrap_or(0));
             self.refresh_ui();
             return true;
+        }
+        if let Some(n) = what.strip_prefix("witchcraft ") {
+            let rating = n.parse().unwrap_or(0);
+            let looter = &mut self.world.player_mut().character;
+            return looter.set_skill(dungeon_core::Skill::Witchcraft, rating, i32::MAX);
         }
         match dungeon_core::rite::RiteId::from_id(&what) {
             Some(rite) => {
@@ -3034,6 +3040,14 @@ impl Game {
         let item = self.world.item(id);
         let words = item.craft_words().unwrap_or_default().join(" ");
         GString::from(format!("{}: {words}", item.display_name()).as_str())
+    }
+
+    /// Takes everything of one name out of the looter's things. For the
+    /// test scripts.
+    #[func]
+    fn qa_take_away(&mut self, kind: GString) {
+        self.world.qa_take_away(&kind.to_string());
+        self.refresh_ui();
     }
 
     /// Place a field find, then take it through the ordinary pickup action.
@@ -10797,6 +10811,9 @@ pub(crate) fn dress(world: &World, look: &str) -> (Option<String>, Vec<String>) 
     if let Some((_, it)) = worn(EquipSlot::Head) {
         match it.kind {
             K::ChainmailCoif => layers.push("helm_coif".to_string()),
+            K::LampbearersHelm => layers.push("helm_lamp".to_string()),
+            K::MournersHood => layers.push("helm_hood".to_string()),
+            K::CrownOfTheLowDoor => layers.push("helm_crown".to_string()),
             K::LeatherCap => layers.push("helm_cap".to_string()),
             _ => {}
         }
@@ -10806,7 +10823,7 @@ pub(crate) fn dress(world: &World, look: &str) -> (Option<String>, Vec<String>) 
         match it.kind {
             K::Shield => layers.push("off_shield".to_string()),
             K::Torch if it.lit => layers.push("off_torch".to_string()),
-            K::OilLamp => layers.push("off_lamp".to_string()),
+            K::OilLamp | K::GraveLamp => layers.push("off_lamp".to_string()),
             _ => {}
         }
     }
@@ -10890,7 +10907,7 @@ pub(crate) fn held_sheet(kind: dungeon_core::ItemKind, lit: bool) -> Option<&'st
         K::SpeakingBlade => "speaking",
         K::TwoHandedSword => "greatsword",
         K::Dagger | K::Knife => "dagger",
-        K::Spear => "spear",
+        K::Spear | K::OldStandfast => "spear",
         K::ProbingPole => "pole",
         K::Axe | K::Handaxe => "axe",
         K::TwoHandedAxe => "greataxe",
@@ -10901,7 +10918,7 @@ pub(crate) fn held_sheet(kind: dungeon_core::ItemKind, lit: bool) -> Option<&'st
         K::Crowbar => "crowbar",
         K::Bow => "bow",
         K::Torch if lit => "torch",
-        K::OilLamp => "lamp",
+        K::OilLamp | K::GraveLamp => "lamp",
         _ => return None,
     })
 }

@@ -199,6 +199,24 @@ enum Shape {
     Jar,
     Figure,
     Mask,
+    Ear,
+    Pin,
+    Crown,
+    Buckle,
+    Chain,
+    Seal,
+    Cuff,
+    Ankle,
+    Collar,
+    Mount,
+    Comb,
+    Mirror,
+    Candle,
+    Censer,
+    Bell,
+    Cloth,
+    God,
+    Box,
 }
 
 impl Shape {
@@ -212,9 +230,29 @@ impl Shape {
             ItemKind::Chalice | ItemKind::Goblet => Self::Cup,
             ItemKind::DrinkingHorn => Self::Horn,
             ItemKind::Plate | ItemKind::Bowl => Self::Dish,
-            ItemKind::Amphora | ItemKind::Urn | ItemKind::OrganJar => Self::Jar,
+            ItemKind::Amphora | ItemKind::Urn | ItemKind::OrganJar | ItemKind::LiddedJar => {
+                Self::Jar
+            }
             ItemKind::Figurine => Self::Figure,
             ItemKind::BurialMask => Self::Mask,
+            ItemKind::Earrings | ItemKind::Earring => Self::Ear,
+            ItemKind::Hairpin => Self::Pin,
+            ItemKind::Circlet => Self::Crown,
+            ItemKind::BeltBuckle => Self::Buckle,
+            ItemKind::CloakChain => Self::Chain,
+            ItemKind::SealRing => Self::Seal,
+            ItemKind::WideCuff => Self::Cuff,
+            ItemKind::Anklet => Self::Ankle,
+            ItemKind::CollarPlate => Self::Collar,
+            ItemKind::ScabbardFittings => Self::Mount,
+            ItemKind::IvoryComb => Self::Comb,
+            ItemKind::BronzeMirror => Self::Mirror,
+            ItemKind::CandleHolder => Self::Candle,
+            ItemKind::IncenseBurner => Self::Censer,
+            ItemKind::HandBell => Self::Bell,
+            ItemKind::GraveCloth => Self::Cloth,
+            ItemKind::SmallGod => Self::God,
+            ItemKind::IvoryBox => Self::Box,
             _ => return None,
         })
     }
@@ -223,7 +261,15 @@ impl Shape {
     fn broad(self) -> bool {
         matches!(
             self,
-            Self::Cup | Self::Horn | Self::Dish | Self::Jar | Self::Mask
+            Self::Cup
+                | Self::Horn
+                | Self::Dish
+                | Self::Jar
+                | Self::Mask
+                | Self::Collar
+                | Self::Mirror
+                | Self::Cloth
+                | Self::Box
         )
     }
 }
@@ -236,11 +282,16 @@ enum Stuff {
     Bronze,
     Silver,
     Gold,
+    Ivory,
+    Linen,
 }
 
 impl Stuff {
     fn of(kind: ItemKind, make: Option<Make>) -> Stuff {
         match make {
+            _ if matches!(kind, ItemKind::IvoryComb | ItemKind::IvoryBox) => Self::Ivory,
+            _ if kind == ItemKind::GraveCloth => Self::Linen,
+            _ if kind == ItemKind::BronzeMirror => Self::Bronze,
             // Pottery is clay where metal would be copper.
             _ if !kind.has_make() => Self::Clay,
             Some(Make::Copper) if kind == ItemKind::Figurine => Self::Clay,
@@ -258,6 +309,8 @@ impl Stuff {
             Self::Bronze => "bronze",
             Self::Silver => "silver",
             Self::Gold => "gold",
+            Self::Ivory => "ivory",
+            Self::Linen => "linen",
         }
     }
 }
@@ -668,8 +721,12 @@ impl World {
                 ^ self.play_rng.clone().next_u64().rotate_left(17)
                 ^ u64::from(id.0) << 40,
         );
-        let stuff = Stuff::of(item.kind, item.make) as usize;
-        let bare = rules().bare[stuff.saturating_sub(1)];
+        let bare = match Stuff::of(item.kind, item.make) {
+            Stuff::Clay | Stuff::Copper => rules().bare[0],
+            Stuff::Bronze => rules().bare[1],
+            Stuff::Silver => rules().bare[2],
+            Stuff::Gold | Stuff::Ivory | Stuff::Linen => rules().bare[3],
+        };
         // A set stone is always worth a word, and so is a piece of note.
         let plain = if item.gem.is_none() && dice.percent(bare) {
             Grade::Bare
@@ -691,7 +748,7 @@ impl World {
 
     /// What marks one tomb from another: a mound with all that is under it,
     /// a room of the maze, or else the spot itself.
-    fn tomb_mark(&self, at: GridPos) -> u64 {
+    pub(crate) fn tomb_mark(&self, at: GridPos) -> u64 {
         use crate::field::{CRYPTS, SURFACE};
         let zone = self.zone_at(at);
         if matches!(at.level, SURFACE | CRYPTS) && zone > 0 {
@@ -723,7 +780,7 @@ mod tests {
     use crate::liquids::Liquid;
     use crate::loot::Find;
 
-    const CRAFTED: [ItemKind; 17] = [
+    const CRAFTED: [ItemKind; 37] = [
         ItemKind::Ring,
         ItemKind::GemRing,
         ItemKind::Necklace,
@@ -741,6 +798,26 @@ mod tests {
         ItemKind::BurialMask,
         ItemKind::OrganJar,
         ItemKind::Urn,
+        ItemKind::Earrings,
+        ItemKind::Earring,
+        ItemKind::Hairpin,
+        ItemKind::Circlet,
+        ItemKind::BeltBuckle,
+        ItemKind::CloakChain,
+        ItemKind::SealRing,
+        ItemKind::WideCuff,
+        ItemKind::Anklet,
+        ItemKind::CollarPlate,
+        ItemKind::ScabbardFittings,
+        ItemKind::IvoryComb,
+        ItemKind::BronzeMirror,
+        ItemKind::CandleHolder,
+        ItemKind::IncenseBurner,
+        ItemKind::HandBell,
+        ItemKind::GraveCloth,
+        ItemKind::SmallGod,
+        ItemKind::IvoryBox,
+        ItemKind::LiddedJar,
     ];
 
     fn made(kind: ItemKind, make: Make, grade: Grade, seed: u32) -> Item {

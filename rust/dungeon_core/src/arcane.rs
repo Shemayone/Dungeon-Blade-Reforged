@@ -930,7 +930,7 @@ impl World {
                     self.destroy_item(id);
                     self.splash(p, Liquid::Oil, events);
                 }
-                Torch | OilLamp if item.fuel > 0 && !item.eternal() => {
+                Torch | OilLamp | GraveLamp if item.fuel > 0 && !item.eternal() => {
                     self.items[id.0 as usize].lit = true
                 }
                 Scroll | ArcaneSpellbook | BloodSpellbook | NecromancySpellbook | SpellScroll

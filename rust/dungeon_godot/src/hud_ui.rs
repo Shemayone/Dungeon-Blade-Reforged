@@ -435,7 +435,7 @@ fn strip(world: &World) -> Vec<Bar> {
         color: DREAD,
     });
     let (value, fill, color) = match world.carried_light() {
-        Some(item) if world.item(item).eternal() => (
+        Some(item) if world.item(item).shines() => (
             dungeon_core::spells::line("ritual_ui_eternal").to_owned(),
             1.,
             COLD,

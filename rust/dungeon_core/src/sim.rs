@@ -187,7 +187,9 @@ mod tests {
         let near = w.awake_count();
         let all = w.actors().filter(|(_, a)| a.alive).count() - 1;
         assert!(near >= 1 && near < all / 2, "{near} of {all} awake");
-        // Everything awake is near, or after something.
+        // Everything awake is near, or after something. One that has just got
+        // home from what it was after is parked at the next look.
+        w.refresh_zone();
         for (_, a) in w.actors().skip(1).filter(|(_, a)| a.alive && !a.parked) {
             let close = a.pos.level == MAZE
                 && (a.pos.x - beside.x).abs() <= AWAKE_RADIUS

@@ -470,12 +470,26 @@ impl World {
         spots
     }
 
+    /// Whether a slab that still falls hangs over one of these cells.
+    fn slab_among(&self, cells: &[GridPos]) -> bool {
+        self.traps
+            .iter()
+            .any(|t| t.kind == TrapKind::Slab && t.is_armed() && cells.contains(&t.pos))
+    }
+
+    /// Whether a room can be flooded: doors shut it, and no slab can
+    /// come down in it and leave no way to let the water out.
+    fn holds_water(&self, at: GridPos) -> bool {
+        self.water_room(at)
+            .is_some_and(|(cells, _)| !self.slab_among(&cells))
+    }
+
     /// After a field is made: every slab gets its lever, and a flooding
     /// room that could not hold water gets gas instead.
     pub(crate) fn found_snares(&mut self) {
         for n in 0..self.traps.len() {
             match self.traps[n].kind {
-                TrapKind::Water if self.water_room(self.traps[n].pos).is_none() => {
+                TrapKind::Water if !self.holds_water(self.traps[n].pos) => {
                     self.traps[n].kind = TrapKind::ChokingGas;
                 }
                 TrapKind::Slab if self.traps[n].is_armed() => {
@@ -506,11 +520,7 @@ impl World {
                     trap.pos.level
                 )),
                 Some((cells, _)) => {
-                    if cells.iter().any(|c| {
-                        self.traps
-                            .iter()
-                            .any(|t| t.pos == *c && t.kind == TrapKind::Slab && t.is_armed())
-                    }) {
+                    if self.slab_among(&cells) {
                         out.push(format!(
                             "trap {n} (rising water, level {}): a slab could seal its door",
                             trap.pos.level

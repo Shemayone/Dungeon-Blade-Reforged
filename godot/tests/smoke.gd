@@ -205,6 +205,14 @@ func _ready() -> void:
 		game.use_practice_field()
 		await preload("res://tests/craft.gd").run(self)
 		return
+	if scenario == "oddments":
+		game.use_practice_field()
+		await preload("res://tests/oddments.gd").run(self)
+		return
+	if scenario == "artifacts":
+		game.use_practice_field()
+		await preload("res://tests/artifacts.gd").run(self)
+		return
 	if scenario == "market":
 		game.use_practice_field()
 		await _run_market()
@@ -3721,8 +3729,12 @@ func _run_remains() -> void:
 	if not game.do_in_reach("Examine"):
 		return _fail("which can be looked at")
 
-	# One question, whoever hears it.
+	# One question, whoever hears it. A hard rite: somebody who has only
+	# read of it fails six times in a row once in seven runs, and bleeds
+	# for each.
 	game.teach_rite("speak_with_the_dead")
+	if not game.teach_rite("witchcraft 5"):
+		return _fail("a looter can be a practised witch")
 	game.qa_legacy_rites(true)
 	for i in 6:
 		game.dread_line(0)
@@ -3773,6 +3785,8 @@ func _run_shovel() -> void:
 	if not field.contains("level 360x240") or _number(field, "mounds") < 80:
 		return _fail("the shovel test needs a generated field " + field)
 	_alone()
+	# So much digging in the open is long enough for one to pass by.
+	game.deep_line("bogwalker", true)
 	var before: String = game.shovel_line("side")
 	if not before.begins_with("ground true side true"):
 		return _fail("need grass against the north face of a buried barrow " + before)

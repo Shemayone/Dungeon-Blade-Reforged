@@ -35,7 +35,7 @@ impl World {
     /// small metal goods chink, a jewel or a mask is something to stop
     /// for, iron rings on the floor. Nothing in the field hears these.
     pub(crate) fn goods_cue(
-        &self,
+        &mut self,
         item: crate::entity::ItemId,
         dropped: bool,
         events: &mut Vec<Event>,
@@ -55,15 +55,33 @@ impl World {
                 | K::ArmRing
                 | K::Plate
                 | K::Goblet
-                | K::Chalice => Some(Sound::Coins),
-                K::Gem | K::GemRing | K::GemNecklace | K::BurialMask | K::Figurine => {
-                    Some(Sound::NotableFind)
-                }
+                | K::Chalice
+                | K::Earring
+                | K::Hairpin
+                | K::BeltBuckle
+                | K::CloakChain
+                | K::SealRing
+                | K::WideCuff
+                | K::Anklet
+                | K::HandBell => Some(Sound::Coins),
+                K::Gem
+                | K::GemRing
+                | K::GemNecklace
+                | K::BurialMask
+                | K::Figurine
+                | K::Earrings
+                | K::Circlet
+                | K::CollarPlate
+                | K::SmallGod
+                | K::IvoryBox => Some(Sound::NotableFind),
                 _ => None,
             }
         };
         if let Some(sound) = sound {
             crate::noise::cue(events, sound, self.player().pos);
+        }
+        if !dropped {
+            self.gather_game(item, events);
         }
     }
 
@@ -414,10 +432,13 @@ impl World {
             st.broken = true;
             let storage = st.container;
             self.cairn_damage(at, events);
-            events.push(Event::Message(
+            let line = if self.hushed(ActorId::PLAYER, Sound::WoodBreak) {
+                crate::artifacts::words().hushed_lid.clone()
+            } else {
                 "The lid splits and the chest bursts open. Half the barrow will have heard that."
-                    .into(),
-            ));
+                    .into()
+            };
+            events.push(Event::Message(line));
             events.extend(storage.map(Event::ContainerOpened));
             self.wood_from(at, events);
             self.disturb(at, events);

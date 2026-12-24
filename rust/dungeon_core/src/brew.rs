@@ -322,7 +322,7 @@ pub struct Patch {
 
 impl Patch {
     /// Whether a cell is one of the nine it covers.
-    fn covers(&self, pos: GridPos) -> bool {
+    pub(crate) fn covers(&self, pos: GridPos) -> bool {
         self.pos.level == pos.level
             && (self.pos.x - pos.x).abs() <= 1
             && (self.pos.y - pos.y).abs() <= 1
@@ -348,7 +348,14 @@ pub struct MakeRow {
 }
 
 /// The small metal an alarm line's clapper is made of.
-const TRINKETS: [ItemKind; 3] = [ItemKind::Ring, ItemKind::Brooch, ItemKind::ArmRing];
+const TRINKETS: [ItemKind; 6] = [
+    ItemKind::Ring,
+    ItemKind::Earring,
+    ItemKind::Brooch,
+    ItemKind::BeltBuckle,
+    ItemKind::ArmRing,
+    ItemKind::HandBell,
+];
 
 fn say(events: &mut Vec<Event>, text: impl Into<String>) {
     events.push(Event::Message(text.into()));
@@ -958,7 +965,7 @@ impl World {
                 "Crafting at Standard, ten turns. A failure wastes the time.".to_string(),
                 true,
             ),
-            ItemKind::HandMirror => {
+            ItemKind::HandMirror | ItemKind::BronzeMirror => {
                 let door = self.door_for_mirror().is_some();
                 (
                     "Look under the door with the mirror".to_string(),
@@ -1119,7 +1126,8 @@ impl World {
                     free,
                 )
             }
-            _ => return None,
+            kind if kind.is_artifact() => return self.artifact_label(id),
+            _ => return self.oddment_label(id),
         })
     }
 
@@ -1132,7 +1140,7 @@ impl World {
         let mut lamps: Vec<ItemId> = self
             .carried_items()
             .into_iter()
-            .filter(|i| self.item(*i).kind == ItemKind::OilLamp)
+            .filter(|i| crate::oddments::is_lamp(self.item(*i).kind))
             .filter(|i| !self.item(*i).eternal())
             .filter(|i| !(self.item(*i).bright && self.item(*i).fuel > 0))
             .collect();
@@ -1143,7 +1151,7 @@ impl World {
     /// How far a flame lights: its kind's reach, and more on bright oil.
     pub fn flame_radius(&self, id: ItemId) -> Option<i32> {
         let item = self.item(id);
-        if let Some(radius) = item.eternal_radius() {
+        if let Some(radius) = item.shine() {
             return Some(radius);
         }
         let radius = (item.kind.light_radius()? - self.maze_gloom()).max(1);
@@ -1190,6 +1198,12 @@ impl World {
         } else {
             cost::MOVE_ITEM_IN_A_FIGHT
         };
+        if let Some(spent) = self.use_artifact(id, events) {
+            return spent;
+        }
+        if let Some(spent) = self.use_oddment(id, events) {
+            return spent;
+        }
         match self.item(id).kind {
             ItemKind::Rations => return self.eat_ration(id, events),
             ItemKind::RawMeat | ItemKind::RoastMeat => return self.eat_meat(id, events),
@@ -1223,7 +1237,7 @@ impl World {
                 return crate::provisions::rules().drink_turns * cost::STEP;
             }
             ItemKind::PartedRope => return self.splice(id, events),
-            ItemKind::HandMirror => return self.look_under(events),
+            ItemKind::HandMirror | ItemKind::BronzeMirror => return self.look_under(events),
             ItemKind::WoundSalve => {
                 self.use_up(id);
                 self.use_salve(events);
@@ -1313,7 +1327,7 @@ impl World {
                 };
                 self.use_up(id);
                 let item = &mut self.items[lamp.0 as usize];
-                item.fuel = ItemKind::OilLamp.burn_turns();
+                item.fuel = item.kind.burn_turns();
                 item.bright = true;
                 say(
                     events,
@@ -1821,6 +1835,7 @@ impl World {
         let now = self.turn();
         let here = self.player().pos;
         if !self.fires().is_empty() || !self.small_fires().is_empty() {
+            self.fire_takes(events);
             // Burning oil and spell flames can overlap a fire pot. Count
             // each turn of fire once per victim, including during long work.
             let ticks_at = |p: GridPos| {

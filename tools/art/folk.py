@@ -1120,4 +1120,4 @@ ALL = {f.__name__: f for f in (
     smith, alehouse_keeper, goldsmith, hedge_witch, blood_sorceress, veiled_buyer, unveiled_buyer, bonesetter, chamberlain, digger,
     fence, figurine_collector, gang_leader, hollow_boy, hollow_child, hollow_elder, lore_reader, old_digger, outfitter, rival_looter,
     scavenger, sealkeeper, varashi, vergevil, odrun)}
-ALL["king's_rider"] = kings_rider
+ALL["kings_rider"] = kings_rider

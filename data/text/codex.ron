@@ -42,7 +42,7 @@
         ("Cairns and the maze", ["The mounds", "Inside", "The maze"]),
         ("Bestiary", ["About the bestiary", "Tier 1", "Tier 2", "Tier 3", "Tier 4", "Tier 5"]),
         ("Attributes and skills", ["About ratings", "Attributes", "Strength skills", "Agility skills", "Endurance skills", "Wisdom skills", "Wits skills", "Willpower skills"]),
-        ("Items", ["About items", "Weapons", "Armour and clothing", "Tools", "Light", "Supplies", "Brews and pots", "Ingredients", "Containers", "Grave goods"]),
+        ("Items", ["About items", "Weapons", "Armour and clothing", "Tools", "Light", "Supplies", "Brews and pots", "Ingredients", "Containers", "Grave goods", "Artifacts"]),
         ("The camp and the road", ["The camp and the road"]),
         ("The story, with spoilers", ["The story"]),
     ],
@@ -4493,6 +4493,362 @@
             notes: ["Masks lie on the faces of the [[masked_dead]], who wake when one is taken."],
         ),
         (
+            id: "earrings",
+            kind: Item,
+            lead: [
+                "A pair of earrings can turn up in any grave, from copper at 2 silver to gold at 80. Half a pair is a [[earring|single earring]].",
+            ],
+        ),
+        (
+            id: "earring",
+            kind: Item,
+            lead: [
+                "One of a pair. Single earrings lie in graves that somebody has robbed before, and are worth under half of a pair.",
+            ],
+            see_also: ["earrings"],
+        ),
+        (
+            id: "hairpin",
+            kind: Item,
+            lead: [
+                "Hairpins lie with freeholders and nobles, and are worth 1 silver in copper and 50 in gold.",
+            ],
+        ),
+        (
+            id: "circlet",
+            kind: Item,
+            lead: [
+                "The circlet is buried with nobles and kings. In gold it is worth 320 silver, more than a [[torc]].",
+            ],
+        ),
+        (
+            id: "belt_buckle",
+            kind: Item,
+            lead: [
+                "Belt buckles are found with warriors, from 3 silver in copper to 100 in gold. Any small piece of metal such as a buckle goes into an [[alarm_line]].",
+            ],
+        ),
+        (
+            id: "cloak_chain",
+            kind: Item,
+            lead: [
+                "The cloak chain is found with nobles and priests, and is worth from 5 silver in copper to 140 in gold.",
+            ],
+        ),
+        (
+            id: "seal_ring",
+            kind: Item,
+            lead: [
+                "The seal ring lies in the vaults of the great families, and is worth half as much again as a plain [[ring]].",
+            ],
+            see_also: ["ring"],
+        ),
+        (
+            id: "wide_cuff",
+            kind: Item,
+            lead: [
+                "The wide cuff belongs to warriors and nobles, and is worth as much as an [[arm_ring]] of the same metal.",
+            ],
+            see_also: ["arm_ring"],
+        ),
+        (
+            id: "anklet",
+            kind: Item,
+            lead: [
+                "Anklets with bells are found with priests and in the drowned halls, from 3 silver in copper to 85 in gold. The bells make no noise that anything hears.",
+            ],
+        ),
+        (
+            id: "collar_plate",
+            kind: Item,
+            lead: [
+                "The collar plate is buried with kings and nobody else, and with few of those. In gold it is worth 450 silver, and well made far more. It takes four cells.",
+            ],
+            see_also: ["burial_mask"],
+        ),
+        (
+            id: "scabbard_fittings",
+            kind: Item,
+            lead: [
+                "The metal of a scabbard whose wood has rotted. Fittings are found with warriors, from 4 silver in copper to 130 in gold.",
+            ],
+        ),
+        (
+            id: "amber_beads",
+            kind: Item,
+            lead: [
+                "A string of amber beads is worth 35 silver. It is found with freeholders and in family vaults.",
+            ],
+        ),
+        (
+            id: "glass_beads",
+            kind: Item,
+            lead: [
+                "A string of blue glass beads is worth 12 silver. Commoners were buried with them, and children above all.",
+            ],
+            see_also: ["toy_horse"],
+        ),
+        (
+            id: "bone_pendant",
+            kind: Item,
+            lead: [
+                "The bone pendant is worth 3 silver and is found with commoners and in the ossuary.",
+            ],
+        ),
+        (
+            id: "bone_comb",
+            kind: Item,
+            lead: [
+                "The bone comb is among the commonest things in a poor grave, and is worth 4 silver.",
+            ],
+            see_also: ["ivory_comb"],
+        ),
+        (
+            id: "ivory_comb",
+            kind: Item,
+            lead: [
+                "The ivory comb is worth 45 silver, eleven times as much as one of bone.",
+            ],
+            see_also: ["bone_comb"],
+        ),
+        (
+            id: "bronze_mirror",
+            kind: Item,
+            lead: [
+                "A bronze mirror from a grave does the work of a [[hand_mirror]] from the outfitter: slid under a shut door, it shows what stands close beyond it. It is worth 30 silver, and takes two cells.",
+            ],
+            see_also: ["hand_mirror"],
+        ),
+        (
+            id: "perfume_bottle",
+            kind: Item,
+            lead: [
+                "The perfume bottle is worth 60 silver and breaks if it is dropped or thrown.",
+            ],
+        ),
+        (
+            id: "grave_lamp",
+            kind: Item,
+            lead: [
+                "A grave lamp lights 3 tiles, one less than an [[oil_lamp]], and burns 720 turns on a flask of lamp oil. It is always found empty. It costs nobody anything but the oil, which makes it a fair light for a looter with no silver.",
+            ],
+            see_also: ["oil_lamp"],
+        ),
+        (
+            id: "candle_holder",
+            kind: Item,
+            lead: [
+                "The candle holder is worth its metal, from 4 silver in copper to 110 in gold. It gives no light: the candle went out with the mourners.",
+            ],
+        ),
+        (
+            id: "incense_burner",
+            kind: Item,
+            lead: [
+                "Incense burners are found with priests and in shrines, and are worth from 6 silver in copper to 180 in gold.",
+            ],
+        ),
+        (
+            id: "hand_bell",
+            kind: Item,
+            lead: [
+                "Rung on purpose, a hand bell is heard 8 tiles away through the dark and wakes the sleeping dead within 5, and all who hear it come to where it was rung. A looter who rings it and walks quietly off has emptied a room.",
+                "Any small piece of metal such as a bell goes into an [[alarm_line]].",
+            ],
+            see_also: ["noise_and_light"],
+        ),
+        (
+            id: "bone_dice",
+            kind: Item,
+            lead: [
+                "Bone dice are worth 8 silver, and more at the alehouse. A looter who carries a set plays with them, and an evening of drink and dice that would have ended on the slate ends with a wager won instead. One time in four somebody at the table keeps the dice.",
+            ],
+            see_also: ["wooden_mug"],
+        ),
+        (
+            id: "gaming_pieces",
+            kind: Item,
+            lead: [
+                "A game was buried in three handfuls, all in one tomb. Each is worth 8 silver. When the third goes into the pack they become a [[gaming_set|full set]].",
+            ],
+            see_also: ["gaming_set"],
+        ),
+        (
+            id: "gaming_set",
+            kind: Item,
+            lead: [
+                "Three handfuls of [[gaming_pieces]] from one tomb make a full set, worth 75 silver, three times what they fetch apart.",
+            ],
+            see_also: ["gaming_pieces"],
+        ),
+        (
+            id: "toy_horse",
+            kind: Item,
+            lead: [
+                "The clay toy horse lies in poor graves and is worth 2 silver. Laid in an open grave again, whichever it is, it takes 3 points of [[dread]] off the looter, once.",
+            ],
+            see_also: ["dread"],
+        ),
+        (
+            id: "family_papers",
+            kind: Item,
+            lead: [
+                "Family papers are found with nobles, and in family vaults. They can be read once, with a [[lore]] check at Standard. A success finds a piece of the old story for the journal, if there is one left to find in that part of the field.",
+                "They are worth 70 silver unread and 35 read. Laid down in water or caught by fire they are gone.",
+            ],
+            see_also: ["lore", "testament"],
+        ),
+        (
+            id: "grave_cloth",
+            kind: Item,
+            lead: [
+                "The painted grave cloth is worth 55 silver and takes four cells. Laid down in water or caught by fire it is gone.",
+            ],
+        ),
+        (
+            id: "tithe_scales",
+            kind: Item,
+            lead: [
+                "Used beside a shut grave, the tithe scales say about how much silver lies in it, without opening it. They can be used as often as wanted, and nobody hears or wakes.",
+                "A grave that weighs nothing is empty, or as good as empty.",
+                "They are kept in the Reckoning House, one of the twelve [[kept_houses|kept houses]]. Nobody will buy them.",
+            ],
+            see_also: ["kept_houses"],
+        ),
+        (
+            id: "otter_clasp",
+            kind: Item,
+            lead: [
+                "Worn on the neck, the otter clasp lets its wearer walk through deep water, which nobody else in the game can do. It is a way round grates and guarded rooms in the drowned parts of the maze, and out of a flooded chamber.",
+                "A torch or lamp in the hand goes out in deep water. The [[lampbearers_helm]] does not.",
+                "It is kept in the Otter Weirs, one of the twelve [[kept_houses|kept houses]]. Nobody will buy it.",
+            ],
+            see_also: ["kept_houses", "lampbearers_helm"],
+        ),
+        (
+            id: "hearth_ring",
+            kind: Item,
+            lead: [
+                "While the hearth ring is worn, no hired hand loses their nerve. They never roll for morale, whoever falls and whatever comes.",
+                "It is kept in the Round Hearth, one of the twelve [[kept_houses|kept houses]]. Nobody will buy it.",
+            ],
+            see_also: ["kept_houses"],
+        ),
+        (
+            id: "lampbearers_helm",
+            kind: Item,
+            lead: [
+                "The helm lights 5 tiles brightly and needs no oil, no hands and no care. Wind, water and foul air do not put it out. It covers the head like a mail coif, stops 3 damage and does not rust.",
+                "A shutter covers the light, so that the dead do not see it a long way off.",
+                "It is kept in the Blind Workings, one of the twelve [[kept_houses|kept houses]]. Nobody will buy it.",
+            ],
+            see_also: ["kept_houses", "oil_lamp"],
+        ),
+        (
+            id: "reed_whistle",
+            kind: Item,
+            lead: [
+                "Blown once a day, the reed whistle calls every one of the dead in hearing to the place where it was blown. The living, the looter among them, hear nothing.",
+                "It empties the room ahead when it is blown from somewhere else, and it brings the dead on to a trap or a narrow door.",
+                "It is kept in the Nine Pipes, one of the twelve [[kept_houses|kept houses]]. Nobody will buy it.",
+            ],
+            see_also: ["kept_houses"],
+        ),
+        (
+            id: "smith_kings_nail",
+            kind: Item,
+            lead: [
+                "Used beside a shut door, the nail holds it so that nothing opens it, whatever its strength. It makes no sound, and it can be used again and again.",
+                "The nail stays in the door until the looter pulls it out, from either side.",
+                "It is kept in the Nine Doors, one of the twelve [[kept_houses|kept houses]]. Nobody will buy it.",
+            ],
+            see_also: ["kept_houses", "spikes"],
+        ),
+        (
+            id: "reckoners_tally",
+            kind: Item,
+            lead: [
+                "Taken in hand, the tally waits for the next [[checks|check]] that fails while the looter is doing something, and that check is rolled a second time. The second roll counts. It does this once a day.",
+                "It wastes nothing on walking about. It can be put away again before anything important, or before anything that is not.",
+                "It is kept in the Long Tally, one of the twelve [[kept_houses|kept houses]]. Nobody will buy it.",
+            ],
+            see_also: ["kept_houses", "checks"],
+        ),
+        (
+            id: "quiet_hand",
+            kind: Item,
+            lead: [
+                "With the quiet hand worn, whatever its wearer opens, forces, breaks or pries makes no sound: doors, chests, lids of stone. Steps, fights and falls are heard as before.",
+                "What lies under a lid may still wake when its goods are touched.",
+                "It is kept in the Hushed House, one of the twelve [[kept_houses|kept houses]]. Nobody will buy it.",
+            ],
+            see_also: ["kept_houses"],
+        ),
+        (
+            id: "old_standfast",
+            kind: Item,
+            lead: [
+                "A [[spear]] that hits 2 better and does 5 damage where a plain one does 3. It keeps the reach and the moves of a spear, serves [[strength]] and [[agility]] alike, and never rusts or dulls.",
+                "It is kept in the Long Muster, one of the twelve [[kept_houses|kept houses]]. Nobody will buy it.",
+            ],
+            see_also: ["kept_houses", "spear"],
+        ),
+        (
+            id: "gravewifes_thimble",
+            kind: Item,
+            lead: [
+                "Once a day the thimble closes one [[wounds|serious wound]] completely. No check is made and no bandage is used up. The looter takes three turns over it.",
+                "If one wound has not been dressed, it takes that one first. It does nothing for light wounds.",
+                "It is kept in the Linen House, one of the twelve [[kept_houses|kept houses]]. Nobody will buy it.",
+            ],
+            see_also: ["kept_houses", "bandage"],
+        ),
+        (
+            id: "mourners_hood",
+            kind: Item,
+            lead: [
+                "While the hood is worn, the lesser dead of tiers 1 and 2 take its wearer for a mourner and leave them be, as long as they are not already hunting and have not been hurt.",
+                "Striking any of the dead ends it until the next dawn. The greater dead are not fooled, and nor is anything alive.",
+                "It is kept in the Weeping Walk, one of the twelve [[kept_houses|kept houses]]. Nobody will buy it.",
+            ],
+            see_also: ["kept_houses", "crown_of_the_low_door"],
+        ),
+        (
+            id: "crown_of_the_low_door",
+            kind: Item,
+            lead: [
+                "When one of the dead of tiers 1 and 2 first sees the crown and means to attack, it goes down on its knees for 3 turns. Each does so once.",
+                "The crown stops 1 damage to the head, and does not rust.",
+                "It is kept in the Low Court, one of the twelve [[kept_houses|kept houses]]. Nobody will buy it.",
+            ],
+            see_also: ["kept_houses", "mourners_hood"],
+        ),
+        (
+            id: "small_god",
+            kind: Item,
+            lead: [
+                "Small gods are found with priests and in shrines, and sometimes on an altar. They are worth 20 silver in bronze, 70 in silver and 220 in gold.",
+                "One taken from an altar wakes the strongest of the dead that sleeps in the same tomb, and it knows who to look for. One found in a grave wakes nobody.",
+            ],
+        ),
+        (
+            id: "ivory_box",
+            kind: Item,
+            lead: [
+                "The ivory box is worth 65 silver and is always locked. With [[lockpicks]], a [[crafting]] check at Standard opens it, and a failure can be tried again. A crowbar or a blade opens it at once and halves its price.",
+                "Two boxes in three hold one small thing: a stone, a ring, a hairpin.",
+            ],
+            see_also: ["lockpicks"],
+        ),
+        (
+            id: "lidded_jar",
+            kind: Item,
+            lead: [
+                "The better kind of [[organ_jar]], worth 90 silver for its lid. It breaks as easily, and may let out the same [[urn_swarm]].",
+            ],
+            see_also: ["organ_jar"],
+        ),
+        (
             id: "organ_jar",
             kind: Item,
             lead: [
@@ -4803,18 +5159,18 @@
                 (
                     heading: "The twelve",
                     list: [
-                        "The Reckoning House, in farmland, meadow or moor. Tiers 1 and 2: two wings that balance.",
-                        "The Otter Weirs, in the marsh. Tier 2, and wet: flames gutter and burn down faster.",
-                        "The Round Hearth, in oak wood or meadow, buried. Tiers 1 and 2: some lamps are lit, and dread comes more slowly.",
-                        "The Blind Workings, in the hills, behind a fall of stone. Tier 2: no light but the looter's own, and that burns down fast.",
-                        "The Nine Pipes, in marsh or meadow. Tiers 2 and 3: every sound carries twice as far.",
-                        "The Nine Doors, in hills or pines. Tiers 2 and 3: three forts in a row, and a roof that cannot be trusted.",
-                        "The Long Tally, on moor, meadow or hills. Tiers 2 and 3, in one straight line.",
-                        "The Hushed House, under the pines, buried. Tier 3: little walks there, and sound carries farther than anywhere else.",
-                        "The Long Muster, on moor or hills. Tiers 3 and 4: a company of the dead under arms.",
-                        "The Linen House, in the woods, buried. Tiers 3 and 4: it winds in on itself, and dread comes faster.",
-                        "The Weeping Walk, in marsh, hills or mountains. Tiers 4 and 5: dread comes fastest here, and the dead walk most.",
-                        "The Low Court, far out in the hills, the pines or the mountains. Tiers 4 and 5, with a [[barrow_lord]] at home.",
+                        "The Reckoning House, in farmland, meadow or moor. Tiers 1 and 2: two wings that balance. It keeps the [[tithe_scales]].",
+                        "The Otter Weirs, in the marsh. Tier 2, and wet: flames gutter and burn down faster. It keeps the [[otter_clasp]].",
+                        "The Round Hearth, in oak wood or meadow, buried. Tiers 1 and 2: some lamps are lit, and dread comes more slowly. It keeps the [[hearth_ring]].",
+                        "The Blind Workings, in the hills, behind a fall of stone. Tier 2: no light but the looter's own, and that burns down fast. It keeps the [[lampbearers_helm]].",
+                        "The Nine Pipes, in marsh or meadow. Tiers 2 and 3: every sound carries twice as far. It keeps the [[reed_whistle]].",
+                        "The Nine Doors, in hills or pines. Tiers 2 and 3: three forts in a row, and a roof that cannot be trusted. It keeps the [[smith_kings_nail]].",
+                        "The Long Tally, on moor, meadow or hills. Tiers 2 and 3, in one straight line. It keeps the [[reckoners_tally]].",
+                        "The Hushed House, under the pines, buried. Tier 3: little walks there, and sound carries farther than anywhere else. It keeps the [[quiet_hand]].",
+                        "The Long Muster, on moor or hills. Tiers 3 and 4: a company of the dead under arms. It keeps the [[old_standfast]].",
+                        "The Linen House, in the woods, buried. Tiers 3 and 4: it winds in on itself, and dread comes faster. It keeps the [[gravewifes_thimble]].",
+                        "The Weeping Walk, in marsh, hills or mountains. Tiers 4 and 5: dread comes fastest here, and the dead walk most. It keeps the [[mourners_hood]].",
+                        "The Low Court, far out in the hills, the pines or the mountains. Tiers 4 and 5, with a [[barrow_lord]] at home. It keeps the [[crown_of_the_low_door]].",
                     ],
                 ),
                 (
