@@ -535,6 +535,11 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Peat, mire, plough and water, 25 December 2026 (save 87)
+
+- **The river, the bog and the long strips were one surface from edge to edge.** They take from the same sheet as rock and turf now (`Worn` in the front end's `flora.rs`, rows six to nine of `worn.png`): peat cuttings with their turves drying, dead roots and old bones; water lilies, duckweed, drowned trunks and tussocks; flattened corn, field stones, poppies, a wet furrow, a dropped sheaf and thistles; stones that break the water and weed under it.
+- **Looks only.** Nothing here can be picked up, stops anyone or is saved. About a quarter of the squares of peat have something, one in five of mire and water, and one in nine among the corn. Greens and roots are left alone, since they are there to be pulled.
+
 ### Eyes in the dark, 25 December 2026 (save 87)
 
 - **Built:** `World::eyes_in_the_dark` in `wildlife.rs`, `shine` in `data/wildlife.ron`, `eyes`, `Life::Bat`, `Life::Moths` and the owl in the front end's `airs.rs`, a line in the article "Living off the land".
