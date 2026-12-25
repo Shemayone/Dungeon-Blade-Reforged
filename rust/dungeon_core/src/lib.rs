@@ -135,6 +135,7 @@ pub mod steal;
 pub mod story;
 pub mod strife;
 mod summons;
+mod swim;
 pub mod talk;
 pub mod task;
 mod temperament;

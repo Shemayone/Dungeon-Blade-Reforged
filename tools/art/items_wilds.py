@@ -141,7 +141,39 @@ def _blanket() -> str:
     return "\n".join("".join(r) for r in rows)
 
 
+def _greens() -> str:
+    """A cabbage and a turnip with the leaves on."""
+    rows = [["."] * 32 for _ in range(16)]
+    for y in range(16):
+        for x in range(32):
+            # The cabbage, with its ribs running out from the stalk.
+            dx, dy = x - 8.5, (y - 8) * 1.08
+            far = (dx * dx + dy * dy) ** 0.5
+            if far < 7.6:
+                rib = abs(dx * 0.45 - dy) < 0.6 or abs(dx + dy * 0.4) < 0.6 and dy < 1
+                tone = "h" if far < 3.4 or dx + dy < -5 else "Q" if dx + dy < 5 else "q"
+                rows[y][x] = "k" if far > 6.7 else "I" if rib and far < 5.6 else tone
+            # The turnip, purple where the sun was on it.
+            dx, dy = x - 21, y - 9
+            wide = 5.6 - max(0, dy) * 0.85
+            if dx * dx / max(0.3, wide * wide) + (dy / 4.6 if dy < 0 else 0) ** 2 < 1 and dy < 6:
+                edge = dx * dx / max(0.3, wide * wide) + (dy / 4.6 if dy < 0 else 0) ** 2 > 0.72
+                rows[y][x] = "k" if edge else ("U" if dy < 0 else "F" if dx < 1 else "E")
+    for x, y in ((21, 15), (22, 15)):
+        rows[y][x] = "k"
+    # Three leaves out of the crown of it.
+    leaves = (("..kkk", ".khQk", ".kQhQk", "..kQhk", "...kQk"), ("kkk.", "khhk", "kQhk", "kQhk", ".kQk"),
+              ("...kkkk", "..khhQk", ".kQhQk.", "kQhQk..", "kQkk..."))
+    for (left, top), leaf in zip(((16, 0), (20, 0), (22, 0)), leaves):
+        for y, row in enumerate(leaf):
+            for x, c in enumerate(row):
+                if c != ".":
+                    rows[top + y][left + x] = c
+    return "\n".join("".join(r) for r in rows)
+
+
 WILDS = {
+    "field_greens": (_greens(), ("same",), (2, 1)),
     "fur_blanket": (_blanket(), ("same",), (2, 1)),
     "withy_trap": (WITHY, ("same",), (1, 2)),
     "fleece": (FLEECE, ("same",), (2, 1)),

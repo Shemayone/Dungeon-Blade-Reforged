@@ -4360,6 +4360,16 @@
             see_also: ["sheep", "living_out"],
         ),
         (
+            id: "field_greens",
+            kind: Item,
+            lead: [
+                "Cabbages, onions and turnips out of the strips of the farmland. An armful is pulled up in 6 turns, and the row is bare for 8 days.",
+                "They are eaten raw and count as two handfuls of [[berries]] toward a day's food. They keep for 5 days.",
+                "They belong to somebody. By day it is seen, and costs 1 of the village's opinion, once a day. After dark nobody sees it.",
+            ],
+            see_also: ["living_out", "berries"],
+        ),
+        (
             id: "wolf_pelt",
             kind: Item,
             lead: [
@@ -5988,7 +5998,16 @@
                         "[[berries|Berries]] and [[mushrooms]] are picked from the undergrowth.",
                         "The water of a hexagon gives five fish a day, to a [[fishing_rod|rod and line]] or a [[spear]].",
                         "A [[snare]] catches small game while nobody is there, and a [[withy_trap|withy trap]] fish.",
+                        "The fields have [[field_greens|greens]], which belong to somebody.",
                         "[[hunting|Hunting]] brings in the most.",
+                    ],
+                ),
+                (
+                    heading: "Over a river",
+                    list: [
+                        "With a light pack a looter can swim straight over deep water, up to 14 tiles of it. It takes 12 turns, and 3 stamina and one more for each 4 tiles.",
+                        "It wants the Stamina skill at Easy, or at Standard from 7 tiles on. A failure ends on the bank it began from.",
+                        "Lights go out, and whoever comes out is well on the way to being cold.",
                     ],
                 ),
             ],
@@ -6017,6 +6036,8 @@
                     list: [
                         "Bee tree, in the oaks: [[honeycomb]]. A burning light or a fire close by keeps the bees off. Without one it wants [[lore|Lore]] at Standard, or the stings cost 5 stamina. It fills again in thirty days.",
                         "Hollow oak, charcoal clamp and hunter's hide: wood, food for the bow, a [[snare]] now and then.",
+                        "Windfall: the roots of a fallen spruce, with a dry hollow under them and a great deal of wood.",
+                        "Pitfall: dug for elk by somebody else. Every twelve days there may be something in it.",
                         "Den: if a [[bear]] lives on the hexagon, this is where.",
                     ],
                 ),
@@ -6027,6 +6048,8 @@
                         "Peat cutting and sheepfold, on the moor and the hills.",
                         "Rock shelter: a dry floor under a cliff.",
                         "Haystack: a dry bed among the fields.",
+                        "Scarecrow and plough, in the fields: what was left in the pockets or on the handles.",
+                        "Eyrie, on the hills and the mountains: feathers, and what shines.",
                         "Old camp: anywhere that people walk.",
                     ],
                 ),
@@ -6034,6 +6057,7 @@
                     heading: "By the water",
                     list: [
                         "Fish trap: fish, and again every four days.",
+                        "Landing stage: rope, and sometimes a line with a fish on it. Again every twenty-five days.",
                         "Stranded boat and sunken cart: rope, wood, and what went down with them.",
                         "Spring, in high country: good water for the skins.",
                     ],
@@ -6046,7 +6070,7 @@
                 ),
                 (
                     heading: "A roof for the night",
-                    text: ["The bothy, the hide, the rock shelter, the haystack and the boat keep rain and wind off as a lean-to does, and a looter can sleep there after dark ([[living_out|Living off the land]]). None of them is warm without a fire."],
+                    text: ["The bothy, the hide, the rock shelter, the haystack, the windfall and the boat keep rain and wind off as a lean-to does, and a looter can sleep there after dark ([[living_out|Living off the land]]). None of them is warm without a fire."],
                 ),
             ],
             see_also: ["the_country", "living_out", "hunting", "households"],

@@ -535,6 +535,26 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Over the river, 25 December 2026 (save 87)
+
+- **Built:** `swim.rs`, `Work::Swim`, `swimming` in `data/bushcraft.ron` and `data/text/bushcraft.ron`, a section in the article "Living off the land".
+- **Deep water was a wall.** A looter had to walk along it to a ford or a bridge, however near the other side was. With a light pack they can now swim straight over, up to 14 tiles, from the bank or from the shallows.
+- **It costs what a river costs:** 12 turns, 3 stamina and one more for each 4 tiles, every light goes out, and they come out most of the way to cold, so a swim at dusk wants a fire after it. Stamina at Easy, at Standard from 7 tiles on. A failure puts them back on the bank they came from, and a fumble adds a light wound.
+- **Never past the edge of freezing.** Going in is a choice with a price and does not kill by itself.
+- **The otter clasp is still worth finding:** it swims without a check, without the cold and in the drowned halls.
+
+### Strips in the fields, and what grows on them, 25 December 2026 (save 87)
+
+- **Built:** `Plot::strip` in `ground.rs`, `Work::Pull` in `bushcraft.rs`, `ItemKind::FieldGreens` with its article and picture, `field` in `data/bushcraft.ron`.
+- **A field was one sheet of one crop,** 40 tiles by 26. It is now three strips, each under a crop of its own, with a tile of grass and flowers between them and room at the ends to turn an ox. Ground walked in an older save keeps its fields.
+- **Cabbages, onions and turnips can be pulled up,** in 6 turns, for food: two armfuls are a day's. They belong to somebody. By day it is seen and takes 1 off the village's opinion, once a day; after dark nobody sees it. So hunger near the village is a question of when, and the fields are worth crossing at night.
+
+### Six more small places, 25 December 2026 (save 87)
+
+- **Built:** `Scarecrow`, `Plough`, `Pitfall`, `Windfall`, `Landing` and `Eyrie` in `spots.rs`, their rows in `data/spots.ron`, words, pictures from `tools/art/spots.py`, lines in the article "Small places".
+- **Farmland, rock and rivers had the fewest.** The fields get a scarecrow and a plough, the hills and the mountains an eyrie, the rivers a landing stage, and the woods a windfall with a dry hollow to sleep in and somebody's pitfall for elk, which may have something in it every twelve days.
+- **They come after the older ones in every list,** so a place that stood somewhere stands there still, and squares that were empty may now hold one.
+
 ### Somebody's sheep, 25 December 2026 (save 87)
 
 - **Built:** `ActorKind::Sheep` and `Carcass::Sheep` in `wildlife.rs`, `ItemKind::Fleece`, the recipe `FleeceBlanket`, a bleat, the pictures from `wildlife_more.py` and `items_wilds.py`, the articles "Sheep" and "Fleece".

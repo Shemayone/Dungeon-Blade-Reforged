@@ -825,6 +825,8 @@ pub enum ItemKind {
     WithyTrap,
     FurBlanket,
     Fleece,
+    /// Cabbages, onions and turnips out of somebody's field.
+    FieldGreens,
 }
 
 impl ItemKind {
@@ -1008,6 +1010,7 @@ impl ItemKind {
         ItemKind::WithyTrap,
         ItemKind::FurBlanket,
         ItemKind::Fleece,
+        ItemKind::FieldGreens,
     ];
 
     /// The kind's row in the item file.
@@ -1030,7 +1033,12 @@ impl ItemKind {
     pub(crate) fn turns_bad(self) -> bool {
         matches!(
             self,
-            Self::Berries | Self::Mushrooms | Self::RawFish | Self::RoastFish | Self::RoastMeat
+            Self::Berries
+                | Self::Mushrooms
+                | Self::FieldGreens
+                | Self::RawFish
+                | Self::RoastFish
+                | Self::RoastMeat
         )
     }
 
@@ -1042,6 +1050,7 @@ impl ItemKind {
             Self::Firewood
                 | Self::Berries
                 | Self::Mushrooms
+                | Self::FieldGreens
                 | Self::RawFish
                 | Self::RoastFish
                 | Self::SmokedMeat
@@ -1061,6 +1070,10 @@ impl ItemKind {
         if matches!(self, Self::Firewood | Self::SmokedMeat | Self::Honeycomb) {
             let pieces = if n == 1 { "piece" } else { "pieces" };
             return format!("{n} {pieces} of {name}");
+        }
+        if self == Self::FieldGreens {
+            let armfuls = if n == 1 { "armful" } else { "armfuls" };
+            return format!("{n} {armfuls} of {name}");
         }
         if matches!(self, Self::Berries | Self::Feathers) {
             let handfuls = if n == 1 { "handful" } else { "handfuls" };

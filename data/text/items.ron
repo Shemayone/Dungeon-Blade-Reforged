@@ -160,6 +160,8 @@
          examine: "Thick, grey-brown, and big enough to sleep in with the neck left over. Two people can cover a boat with one."),
         (id: "fleece", name: "fleece", plural: "fleeces", noun: "Fleece",
          examine: "Greasy, heavy, full of thistle heads, and warm the moment you put a hand in it."),
+        (id: "field_greens", name: "field greens", plural: "field greens", noun: "Greens",
+         examine: "A cabbage, a turnip or a fistful of onions, with somebody else's earth still on it."),
         (id: "wolf_pelt", name: "wolf pelt", plural: "wolf pelts", noun: "Pelt",
          examine: "Grey, with a black stripe down the back and two holes for the eyes. The hair is hollow, and frost does not stick to it."),
         (id: "bear_pelt", name: "bear pelt", plural: "bear pelts", noun: "Pelt",

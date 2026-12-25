@@ -955,6 +955,7 @@ impl World {
             }
             kind @ (ItemKind::Berries
             | ItemKind::Mushrooms
+            | ItemKind::FieldGreens
             | ItemKind::SmokedMeat
             | ItemKind::Honeycomb) => return self.forage_label(kind),
             ItemKind::SealStone => self.seal_label(),
@@ -1229,6 +1230,7 @@ impl World {
             }
             ItemKind::Berries
             | ItemKind::Mushrooms
+            | ItemKind::FieldGreens
             | ItemKind::SmokedMeat
             | ItemKind::Honeycomb => return self.eat_forage(id, events),
             ItemKind::SealStone => return self.set_seal(id, events),

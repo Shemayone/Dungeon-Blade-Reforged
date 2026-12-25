@@ -45,6 +45,11 @@
     // Up an oak or a pine for a look round: turns, stamina, and the tiles
     // from the trunk that can be made out from the top.
     climbing: (turns: 60, stamina: 4, sees: 48),
+    // Through deep water to the other bank: turns, the stamina to go in at
+    // all and one more for each so many tiles, the widest water anybody
+    // tries, the width from which it is hard, and the cold it leaves in
+    // tenths. It never brings anybody past the edge of freezing.
+    swimming: (turns: 12, stamina: 3, each: 4, reach: 14, wide: 6, cold: 9000),
     // Traps of willow, for fish.
     trap: (
         // To cut the rods and weave one, and to set or empty it.
@@ -56,6 +61,9 @@
         apart: 8, crowded: 15,
         holds: 3,
     ),
+    // Cabbages, onions and turnips out of a field: turns, and what it costs
+    // in the village's opinion by day, once a day.
+    field: (turns: 6, opinion: 1),
     cold: (
         // Tenths of a point a turn: by night, and on top of it for rain by
         // day or night, for wind by night, and for standing in water.

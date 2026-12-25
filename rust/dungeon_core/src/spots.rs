@@ -44,10 +44,16 @@ pub enum Spot {
     Haystack,
     Shrine,
     Offerings,
+    Scarecrow,
+    Plough,
+    Pitfall,
+    Windfall,
+    Landing,
+    Eyrie,
 }
 
 impl Spot {
-    pub const ALL: [Spot; 18] = [
+    pub const ALL: [Spot; 24] = [
         Self::OldCamp,
         Self::Hide,
         Self::Charcoal,
@@ -66,6 +72,12 @@ impl Spot {
         Self::Haystack,
         Self::Shrine,
         Self::Offerings,
+        Self::Scarecrow,
+        Self::Plough,
+        Self::Pitfall,
+        Self::Windfall,
+        Self::Landing,
+        Self::Eyrie,
     ];
 
     fn def(self) -> &'static SpotDef {

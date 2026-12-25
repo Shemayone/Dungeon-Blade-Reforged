@@ -109,6 +109,7 @@ fn taken_on_the_spot(kind: ItemKind) -> bool {
             | ItemKind::RoastFish
             | ItemKind::Berries
             | ItemKind::Mushrooms
+            | ItemKind::FieldGreens
             | ItemKind::SmokedMeat
             | ItemKind::Honeycomb
             | ItemKind::Waterskin

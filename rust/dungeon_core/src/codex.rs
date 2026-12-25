@@ -1102,6 +1102,7 @@ fn item_group(kind: ItemKind) -> &'static str {
             | K::Firewood
             | K::Berries
             | K::Mushrooms
+            | K::FieldGreens
             | K::RawFish
             | K::RoastFish
             | K::SmokedMeat
