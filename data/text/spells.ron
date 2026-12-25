@@ -67,7 +67,7 @@
         "one": "1 turn",
         "target": "Aim with the mouse or movement keys. Click or press Enter to cast. Esc cancels.",
         "second": "Choose a landing tile. Click or press Enter to release. Esc cancels.",
-        "summary": "{marks} marks",
+        "summary": "Sorcerer's marks {marks}",
         "empty": "You have no magic to work, writing to study or amphoras to use.",
         "title": "Magic, study and supplies",
         "ritual_ui_kit": "Ritual kit",

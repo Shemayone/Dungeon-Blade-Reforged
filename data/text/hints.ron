@@ -13,6 +13,92 @@
 // {L} and the like name a key by the letter it has when nothing is
 // rebound; the game shows the key the player bound in its place.
 (
+    // The list of keys on F1, in its two columns. A key or its words can
+    // name a key as above; {steps} is `steps`, or the four keys the player
+    // bound to the steps, and {magic} is what the rites screen holds.
+    steps: "Arrows or numpad",
+    keys_title: "Keys",
+    keys_foot: "Any key closes this. Options in the menu gives an action another key.",
+    keys: ([
+        (title: "Moving", rows: [
+            ("{steps}", "Step. Into a creature: strike."),
+            ("Shift and a step", "Step back with the guard up"),
+            ("{Period} or 5", "Wait a turn"),
+            ("{S}", "Sneak, or stop sneaking"),
+            ("{J}", "Run, or stop running"),
+            ("{V}", "Pace: careful, usual, hasty"),
+            ("< or >", "Take the stair you stand on. On the open moor, < goes back to the map."),
+            ("M", "The map. Click on it to walk there. In camp and at a signpost: the map of the country, where Enter walks the ground you stand on."),
+            ("{N}", "Get up on a horse or a mule, get down, or whistle for one"),
+        ]),
+        (title: "Fighting", rows: [
+            ("{Tab}", "Choose a target"),
+            ("{F}", "Strike or shoot"),
+            ("{H}", "Heavy blow"),
+            ("3 and 4", "The moves of the weapon in hand"),
+            ("{G}", "Guard"),
+            ("{Y}", "Yield to a gang"),
+            ("{P}", "Push a failed roll for 3 stamina"),
+            ("{T}", "Treat a wound, or take an antidote"),
+        ]),
+        (title: "Screens", rows: [
+            ("{I}", "The pack"),
+            ("{C}", "Character sheet"),
+            ("{U}", "The journal"),
+            ("{A}", "Your condition: every icon beside the bars"),
+            ("F2", "The encyclopedia"),
+            ("{F4}", "Your guide's lessons again"),
+            ("Esc or F10", "The menu"),
+            ("+ and -", "Zoom"),
+        ]),
+    ], [
+        (title: "Things and places", rows: [
+            ("{X}", "Use what is in reach"),
+            ("{Comma}", "Pick up what lies at your feet"),
+            ("1 and 2", "Use or draw what hangs at the belt"),
+            ("{L}", "Light or put out"),
+            ("{K}", "Chalk a mark"),
+            ("{E}", "Search"),
+            ("{W}", "Dig with a shovel"),
+            ("{Q}", "Listen"),
+            ("{R}", "Rest"),
+            ("{D}", "Speak to the Whisperer"),
+            ("{O}", "Orders to hired hands"),
+            ("{Z}", "{magic}"),
+            ("{B}", "Gather, brew and make, and read testaments"),
+        ]),
+        (title: "In the pack", rows: [
+            ("Tab", "The next thing"),
+            ("W, B, D", "Wear or wield it, put it in the bag, drop it"),
+            ("A", "Take everything out of what stands open, or up off the ground"),
+            ("N", "Look into the next thing in reach: a chest, a hired hand's pack"),
+            ("Enter", "Move it across, as a double click does"),
+            ("Space", "Everything it is good for, as a right click does"),
+            ("F3", "Tidy the bag"),
+        ]),
+        (title: "Mouse", rows: [
+            ("Click", "Walk there, or use it"),
+            ("Right click", "What can be done with it: things, people, water, the belt, yourself"),
+            ("Drag", "Move a thing in the pack. Right click turns it, Shift and a click splits a pile."),
+            ("Wheel", "Go through a pile at your feet"),
+        ]),
+    ]),
+    // The headings of the character sheet.
+    sheet: (
+        stamina: "Stamina", defence: "Defence", threshold: "Wound threshold", nerve: "Nerve",
+        load: "Carry limit", initiative: "Initiative", weapon: "Damage",
+        wounds: "Wounds", perks: "Perks", lessons: "Learned", said: "Camp talk", retired: "Retired",
+        no_perks: "None yet. A skill at 4 brings one, and at 6 another.",
+        believed: "The teller believed it.", doubted: "The teller did not believe it.",
+    ),
+    // The page of a looter's end, and of the end when they are spared.
+    death: (
+        title: "{name} is dead", left: "Left for whoever comes next",
+        go_on: "Press Enter, and the next looter wakes in the same camp.",
+        spared_title: "{name} goes down", spared_left: "Left where they fell",
+        spared_go_on: "Press Enter: the diggers carry them back, and they wake in camp at dawn.",
+        nothing: "nothing",
+    ),
     divide_controls: "Choose an answer     Number or click     Up / Down and Enter",
     prologue: (
         chronicle: "[region_cap]",

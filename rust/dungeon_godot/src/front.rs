@@ -24,6 +24,16 @@ pub fn dialog(control: &Control) -> Gd<StyleBox> {
         .unwrap()
 }
 
+/// The first letter as a capital: labels come from the middle of
+/// sentences ("the old diggers", "iron knife") and head lines of their own.
+pub fn capitalised(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
 pub const fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect2 {
     Rect2::new(Vector2::new(x, y), Vector2::new(w, h))
 }

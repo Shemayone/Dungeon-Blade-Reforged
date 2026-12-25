@@ -466,7 +466,7 @@ impl World {
     }
 }
 
-fn a_or_an(name: &str) -> &'static str {
+pub(crate) fn a_or_an(name: &str) -> &'static str {
     match name.chars().next() {
         Some('a' | 'e' | 'i' | 'o' | 'u') => "an",
         _ => "a",

@@ -39,6 +39,7 @@ mod menu_ui;
 mod midi;
 mod mist;
 mod options_ui;
+mod pages;
 mod paint;
 mod qa;
 mod region_ui;

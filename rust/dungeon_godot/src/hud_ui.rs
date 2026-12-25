@@ -135,8 +135,20 @@ impl IControl for HudUi {
             }
         };
 
+        // A window with everything on it: what lies behind steps back.
+        if game.wide_window() {
+            let view = self.base().get_viewport_rect();
+            c.draw_rect(view, Color::from_rgba8(6, 5, 6, 150));
+            return;
+        }
+
         // Dread first, so that everything else sits over it.
         edges(&mut c, world, game.anim_time);
+
+        // Under the log, a shade that ends with its longest line.
+        if let Some(area) = game.log_area() {
+            log_shade(&mut c, area);
+        }
 
         // ---- the strip --------------------------------------------------
         let bars = strip(world);
@@ -325,7 +337,10 @@ impl IControl for HudUi {
         // ---- the marked target -------------------------------------------
         // Under the minimap, clear of the figures round the looter.
         let shown = !game.inventory_visible() && game.sister_portrait().is_none();
-        if let Some(target) = game.live_target().filter(|_| shown) {
+        if let Some(target) = game
+            .live_target()
+            .filter(|_| shown && world.death().is_none())
+        {
             let corner = MINI.end();
             let area = front::rect(corner.x - TARGET_W, corner.y + 6.0, TARGET_W, TARGET_H);
             let mut page = front::Page::overlay(self.to_gd().upcast());
@@ -337,7 +352,7 @@ impl IControl for HudUi {
             let size = Vector2::new(WORK_W, 46.0);
             let at = STRIP + Vector2::new(0.0, 46.0);
             c.draw_rect(Rect2::new(at, size), BACKING);
-            let mut head = capitalised(&work.doing);
+            let mut head = front::capitalised(&work.doing);
             if work.total > 0 {
                 head += &format!(", {} of {}", work.done, work.total);
                 head += if work.stamina > 0 { " turns" } else { "" };
@@ -395,11 +410,33 @@ impl IControl for HudUi {
     }
 }
 
-fn capitalised(s: &str) -> String {
-    let mut chars = s.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => String::new(),
+/// The shade under the log, which fades out to the right and at the top.
+fn log_shade(c: &mut Gd<CanvasItem>, area: Rect2) {
+    const FADE: f32 = 56.0;
+    let dark = Color::from_rgba8(8, 7, 7, 150);
+    let clear = Color::from_rgba8(8, 7, 7, 0);
+    let (a, b) = (area.position, area.end());
+    let edge = b.x + FADE;
+    let quads = [
+        (
+            [a, Vector2::new(b.x, a.y), b, Vector2::new(a.x, b.y)],
+            [dark; 4],
+        ),
+        (
+            [
+                Vector2::new(b.x, a.y),
+                Vector2::new(edge, a.y),
+                Vector2::new(edge, b.y),
+                b,
+            ],
+            [dark, clear, clear, dark],
+        ),
+    ];
+    for (points, colours) in quads {
+        c.draw_polygon(
+            &PackedVector2Array::from(&points[..]),
+            &PackedColorArray::from(&colours[..]),
+        );
     }
 }
 

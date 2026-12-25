@@ -174,7 +174,7 @@ Front-end files: `game.rs` (the game node: input, drawing, the HUD, test hooks; 
 4. Bump `save::VERSION` if the saved world changed.
 5. Wire the key, menu row or screen in `dungeon_godot`, the sprite in `art.rs`, the sound in `godot/audio/sounds.json`.
 6. Add a scripted scenario to `godot/tests/smoke.gd` (with assertions that call `_fail`) and a hook in `game.rs` if the scenario needs one.
-7. Add the keys to `KEY_HELP` in `game.rs`, and a player-facing paragraph to `README.md`.
+7. Add the keys to `keys` in `data/text/hints.ron`, and a player-facing paragraph to `README.md`.
 8. Record decisions, open the pull request with screenshots, wait for CI, merge, report.
 
 ## 6. Pitfalls that have cost time before
@@ -534,6 +534,19 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### Polish of the screens, 25 December 2026 (save version 89)
+
+Petr asked for overall polish of the interface and the play. This part is the interface: every screen of 0.82 was looked at through the scripted runs, and what was cut off, covered, cramped or out of date was redrawn. No rule and no save format changed.
+
+- **A window either leaves the bars alone or hides them.** The lists of the traders stand under the bars, with fourteen rows instead of eleven. The counter, the journal, the rites and the list of keys have everything on them, so the bars and the log go away and the ground behind darkens. Before, the ends of bars and log lines stuck out round the frames.
+- **The log lies on a shade** as wide as its longest line, and shows only the rows that no window covers. A line begins with a capital also when a name such as "the old diggers" opens it.
+- **The counter has buttons** for what only keys did: strike the deal, clear, other dealings, walk away. The pack is drawn as large as its rows allow.
+- **The sheet and the list of keys are laid out pages** (`pages.rs`), not text in a box. The sheet has a card for each attribute with its skills as pips. The list of keys names the keys as the player bound them, which it did not before, and shrinks its letters to fit when the text size is large.
+- **The end of a looter and of the story** have a heading, what happened and what to do next, each apart from the others.
+- **The map of a tomb opens on what is known,** larger, not on the whole black square of the level.
+- **The options** list all 37 keys inside the page.
+- **Owed:** the lettering of the headings (Jacquard 24) has capitals that misread, O as V and A as X. Samples of clearer letters wait for Petr's choice.
 
 ### Preparing 0.82, 25 December 2026 (save version 89)
 

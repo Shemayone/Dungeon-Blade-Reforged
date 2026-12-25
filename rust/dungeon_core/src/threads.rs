@@ -612,15 +612,15 @@ impl World {
             .iter()
             .map(|t| {
                 let short = match t {
-                    Thread::Builders => "builders",
-                    Thread::Goddess => "goddess",
-                    Thread::Wyrm => "Wyrm",
-                    Thread::Letters => "letters",
+                    Thread::Builders => "The builders",
+                    Thread::Goddess => "The goddess",
+                    Thread::Wyrm => "The Wyrm",
+                    Thread::Letters => "Letters",
                 };
-                format!("{short} {}/{whole}", self.thread_count(*t))
+                format!("{short} {} of {whole}", self.thread_count(*t))
             })
             .collect();
-        parts.join("  ")
+        parts.join("     ")
     }
 
     /// Where the threads stand, for the test scripts.

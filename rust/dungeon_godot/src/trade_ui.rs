@@ -11,14 +11,14 @@ use dungeon_core::{Deal, EquipSlot, ItemId, Trader, World};
 use godot::classes::{
     CanvasItem, Control, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion,
 };
-use godot::global::MouseButton;
+use godot::global::{Key, MouseButton};
 use godot::prelude::*;
 
-use crate::front::{self, dialog, FAINT, GOLD, INK, LINE, RAISED, SELECTED};
+use crate::front::{self, capitalised, dialog, FAINT, GOLD, INK, LINE, RAISED, SELECTED};
 use crate::game::Game;
 use crate::inventory_ui::draw_item;
 
-pub(crate) const SIZE: Vector2 = Vector2::new(1180.0, 600.0);
+pub(crate) const SIZE: Vector2 = Vector2::new(1180.0, 640.0);
 const PAD: f32 = 20.0;
 const TOP: f32 = 106.0;
 /// The trader's goods: tiles in rows.
@@ -34,7 +34,21 @@ const LINE_H: f32 = 20.0;
 const LINES_SHOWN: usize = 11;
 /// The looter's pack.
 const PACK_X: f32 = PAD + 6.0 * 66.0 + 16.0 + 300.0 + 16.0;
-const CELL: f32 = 36.0;
+/// The largest a cell of the pack is drawn, and how far down its grids,
+/// with what is worn under them, may reach.
+const CELL: f32 = 48.0;
+const PACK_END: f32 = TOP + 5.0 * 84.0;
+/// The buttons along the foot, the keys that do the same, and their words.
+const BUTTONS: [(Rect2, Key, &str); 4] = [
+    (button(0), Key::ENTER, "Strike the deal   [Enter]"),
+    (button(1), Key::BACKSPACE, "Clear the counter   [Backspace]"),
+    (button(2), Key::TAB, "Other dealings   [Tab]"),
+    (button(3), Key::ESCAPE, "Walk away   [Esc]"),
+];
+
+const fn button(n: usize) -> Rect2 {
+    front::rect(PAD + 4.0 + n as f32 * 284.0, 578.0, 280.0, 38.0)
+}
 const GOOD: Color = Color::from_rgba(0.56, 0.74, 0.5, 1.0);
 const DEAR: Color = Color::from_rgba8(220, 110, 90, 255);
 const BUYING: Color = Color::from_rgba8(240, 200, 110, 70);
@@ -124,11 +138,17 @@ impl IControl for TradeUi {
             Trader::Patron => world.patron_name(),
             _ => person.name.clone(),
         };
-        text(&mut c, Vector2::new(PAD, 34.0), &title, 22, GOLD);
+        text(
+            &mut c,
+            Vector2::new(PAD, 34.0),
+            &capitalised(&title),
+            22,
+            GOLD,
+        );
         right(
             &mut c,
             Vector2::new(SIZE.x - PAD, 34.0),
-            &person.place,
+            &capitalised(&person.place),
             14,
             FAINT,
         );
@@ -246,7 +266,7 @@ impl IControl for TradeUi {
         if rows > self.goods_rows() {
             text(
                 &mut c,
-                Vector2::new(GOODS.position.x, GOODS.position.y + GOODS.size.y + 16.0),
+                Vector2::new(GOODS.position.x + 90.0, HEADS),
                 &format!(
                     "Rows {} to {} of {} (wheel)",
                     self.scroll + 1,
@@ -282,7 +302,13 @@ impl IControl for TradeUi {
             if area.contains_point(self.mouse) {
                 c.draw_rect(area, SELECTED);
             }
-            text(&mut c, at + Vector2::new(0.0, 13.0), label, 12, INK);
+            text(
+                &mut c,
+                at + Vector2::new(0.0, 13.0),
+                &capitalised(label),
+                12,
+                INK,
+            );
             right(
                 &mut c,
                 at + Vector2::new(COUNTER.size.x - 16.0, 13.0),
@@ -318,7 +344,14 @@ impl IControl for TradeUi {
             text(
                 &mut c,
                 COUNTER.position + Vector2::new(8.0, 60.0),
-                "A click does as well.",
+                "A click does as well. A right click",
+                12,
+                FAINT,
+            );
+            text(
+                &mut c,
+                COUNTER.position + Vector2::new(8.0, 80.0),
+                "takes one back.",
                 12,
                 FAINT,
             );
@@ -387,13 +420,14 @@ impl IControl for TradeUi {
 
         // ---- the pack ----------------------------------------------------
         text(&mut c, Vector2::new(PACK_X, HEADS), "Your pack", 13, GOLD);
+        let side = self.cell(world);
         for (cells, origin) in self.pack_grids(world) {
             let (w, h) = (world.container(cells).width, world.container(cells).height);
             for y in 0..h {
                 for x in 0..w {
                     let cell = Rect2::new(
-                        origin + Vector2::new(x as f32, y as f32) * CELL,
-                        Vector2::splat(CELL),
+                        origin + Vector2::new(x as f32, y as f32) * side,
+                        Vector2::splat(side),
                     );
                     c.draw_rect(cell, RAISED);
                     c.draw_rect_ex(cell, LINE).filled(false).width(1.0).done();
@@ -438,20 +472,25 @@ impl IControl for TradeUi {
             self.about(world, &wares)
         };
         if let Some(font) = &font {
-            c.draw_multiline_string_ex(font, Vector2::new(PAD, SIZE.y - 46.0), &about)
+            c.draw_multiline_string_ex(font, Vector2::new(PAD, GOODS.end().y + 26.0), &about)
                 .width(SIZE.x - 2.0 * PAD)
                 .font_size(15)
                 .max_lines(2)
                 .modulate(INK)
                 .done();
         }
-        text(
-            &mut c,
-            Vector2::new(PAD, SIZE.y - 12.0),
-            "Drag or click to put things on the counter   Right click: take back   Enter: strike the deal   Backspace: clear   Tab: other dealings   Esc: walk away",
-            12,
-            FAINT,
-        );
+        let mut page = front::Page::overlay(self.to_gd().upcast());
+        let busy = !self.buys.is_empty() || !self.sells.is_empty();
+        for (area, key, words) in BUTTONS {
+            let hot = area.contains_point(self.mouse) && self.pressed.is_none();
+            if !busy && matches!(key, Key::ENTER | Key::BACKSPACE) {
+                // Nothing on the counter to strike or to clear.
+                page.outline(area, LINE);
+                page.center(area, words, 15, FAINT);
+            } else {
+                page.button(area, words, 15, hot);
+            }
+        }
 
         // What is held follows the pointer.
         if let Some((thing, _)) = self
@@ -500,6 +539,16 @@ impl IControl for TradeUi {
         self.mouse = button.get_position();
         match button.get_button_index() {
             MouseButton::LEFT if button.is_pressed() => {
+                if let Some((_, key, _)) = BUTTONS
+                    .iter()
+                    .find(|(r, _, _)| r.contains_point(self.mouse))
+                {
+                    // Deferred: the game comes back here to redraw.
+                    if let Some(mut game) = self.game.clone() {
+                        game.call_deferred("trade_press", &[key.ord().to_variant()]);
+                    }
+                    return;
+                }
                 self.note.clear();
                 self.pressed = self.thing_at(self.mouse).map(|t| (t, self.mouse));
             }
@@ -617,8 +666,24 @@ impl TradeUi {
         ))
     }
 
+    /// How large a cell of the pack is drawn: a bag with many rows takes
+    /// smaller ones, so that what is worn still fits under it.
+    fn cell(&self, world: &World) -> f32 {
+        let grids = [world.player_bag(), Some(world.belt())];
+        let rows: u32 = grids
+            .into_iter()
+            .flatten()
+            .map(|id| world.container(id).height)
+            .sum();
+        // One more row for what is worn, and the gaps between them.
+        ((PACK_END - TOP - 46.0) / (rows + 1) as f32)
+            .floor()
+            .min(CELL)
+    }
+
     /// The pack's grids and where each is drawn: the bag, then the belt.
     fn pack_grids(&self, world: &World) -> Vec<(dungeon_core::ContainerId, Vector2)> {
+        let side = self.cell(world);
         let mut out = Vec::new();
         let mut y = TOP;
         for id in [world.player_bag(), Some(world.belt())]
@@ -626,22 +691,25 @@ impl TradeUi {
             .flatten()
         {
             out.push((id, Vector2::new(PACK_X, y)));
-            y += world.container(id).height as f32 * CELL + 10.0;
+            y += world.container(id).height as f32 * side + 10.0;
         }
         out
     }
 
     fn worn_top(&self, world: &World) -> f32 {
+        let side = self.cell(world);
         let grids = self.pack_grids(world);
         grids.last().map_or(TOP, |(id, at)| {
-            at.y + world.container(*id).height as f32 * CELL + 26.0
+            at.y + world.container(*id).height as f32 * side + 26.0
         })
     }
 
-    /// The looter's things and where each is drawn: in the bag and belt
-    /// as they lie, and what is worn or held in a row under them.
-    /// The middle of a carried thing of a kind, on the page.
+    /// The middle of a carried thing of a kind, or of a button by its first
+    /// words, on the page.
     pub(crate) fn point_of(&self, world: &World, name: &str) -> Option<Vector2> {
+        if let Some((area, ..)) = BUTTONS.iter().find(|(.., words)| words.starts_with(name)) {
+            return Some(area.center() + self.base().get_position());
+        }
         let (_, area) = self
             .mine(world)
             .into_iter()
@@ -649,7 +717,10 @@ impl TradeUi {
         Some(area.center() + self.base().get_position())
     }
 
+    /// The looter's things and where each is drawn: in the bag and belt
+    /// as they lie, and what is worn or held in a row under them.
     fn mine(&self, world: &World) -> Vec<(ItemId, Rect2)> {
+        let side = self.cell(world);
         let mut out = Vec::new();
         for (id, origin) in self.pack_grids(world) {
             for (item, x, y) in world.container(id).items() {
@@ -657,14 +728,14 @@ impl TradeUi {
                 out.push((
                     item,
                     Rect2::new(
-                        origin + Vector2::new(x as f32, y as f32) * CELL,
-                        Vector2::new(w as f32, h as f32) * CELL,
+                        origin + Vector2::new(x as f32, y as f32) * side,
+                        Vector2::new(w as f32, h as f32) * side,
                     ),
                 ));
             }
         }
         let top = self.worn_top(world);
-        let per_row = ((SIZE.x - PAD - PACK_X) / (CELL + 4.0)).floor().max(1.0) as usize;
+        let per_row = ((SIZE.x - PAD - PACK_X) / (side + 4.0)).floor().max(1.0) as usize;
         let worn = EquipSlot::ALL
             .into_iter()
             .filter(|s| *s != EquipSlot::Bag)
@@ -675,10 +746,10 @@ impl TradeUi {
                 item,
                 Rect2::new(
                     Vector2::new(
-                        PACK_X + col as f32 * (CELL + 4.0),
-                        top + row as f32 * (CELL + 4.0),
+                        PACK_X + col as f32 * (side + 4.0),
+                        top + row as f32 * (side + 4.0),
                     ),
-                    Vector2::splat(CELL),
+                    Vector2::splat(side),
                 ),
             ));
         }

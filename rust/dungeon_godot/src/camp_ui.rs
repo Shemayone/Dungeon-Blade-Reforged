@@ -12,16 +12,18 @@ use crate::game::Game;
 use crate::grimoire::{self, Grimoire};
 use crate::leads_ui::{self, LeadsPage, ReadPage};
 
-use crate::front::{dialog, FAINT, GOLD, INK, SELECTED};
+use crate::front::{capitalised, dialog, FAINT, GOLD, INK, SELECTED};
 const GOOD: Color = Color::from_rgba(0.56, 0.74, 0.5, 1.0);
 
-pub(crate) const SIZE: Vector2 = Vector2::new(590.0, 420.0);
+pub(crate) const SIZE: Vector2 = Vector2::new(590.0, 508.0);
+/// Under the bars, which stay in sight, as they do over the pack.
+pub(crate) const PLACE: Vector2 = Vector2::new(12.0, 106.0);
 const PAD: f32 = 24.0;
 const LIST_TOP: f32 = 92.0;
 const ROW_H: f32 = 22.0;
 /// Rows shown at once; the list scrolls with the selection. Under them
 /// is room for three lines of what the chosen row is.
-const SHOWN: usize = 11;
+const SHOWN: usize = 14;
 const NOTE_LINES: i32 = 3;
 
 /// One thing that can be done here.
@@ -166,7 +168,13 @@ impl IControl for CampUi {
         let all = Rect2::new(Vector2::ZERO, SIZE);
         c.draw_style_box(&dialog(&self.base()), all);
 
-        text(&mut c, Vector2::new(PAD, 36.0), &self.title, 22, GOLD);
+        text(
+            &mut c,
+            Vector2::new(PAD, 36.0),
+            &capitalised(&self.title),
+            22,
+            GOLD,
+        );
         if self.talk {
             // What the looter makes of them, on a line of its own.
             text(&mut c, Vector2::new(PAD, 85.0), &self.place, 13, FAINT);
@@ -174,7 +182,7 @@ impl IControl for CampUi {
             right(
                 &mut c,
                 Vector2::new(SIZE.x - PAD, 35.0),
-                &self.place,
+                &capitalised(&self.place),
                 14,
                 FAINT,
             );
@@ -217,7 +225,7 @@ impl IControl for CampUi {
             text(
                 &mut c,
                 rect.position + Vector2::new(8.0, 16.0),
-                &row.label,
+                &capitalised(&row.label),
                 15,
                 col,
             );
@@ -265,7 +273,7 @@ impl IControl for CampUi {
         }
         text(
             &mut c,
-            Vector2::new(PAD, SIZE.y - 18.0),
+            Vector2::new(PAD, SIZE.y - 24.0),
             if self.talk
                 && (self.title == dungeon_core::spells::line("title")
                     || self.title == "Gathering and making")
@@ -393,7 +401,7 @@ impl CampUi {
         let reading = std::mem::take(&mut self.reading);
         if self.leads.take().is_some() || reading {
             self.selected = 0;
-            self.base_mut().set_position(Vector2::new(12., 64.));
+            self.base_mut().set_position(PLACE);
             self.base_mut().set_size(SIZE);
         }
     }
@@ -439,7 +447,7 @@ impl CampUi {
     pub(crate) fn close(&mut self) {
         self.hide_journal();
         if self.book.take().is_some() {
-            self.base_mut().set_position(Vector2::new(12., 64.));
+            self.base_mut().set_position(PLACE);
             self.base_mut().set_size(SIZE);
         }
         self.trader = None;
@@ -466,6 +474,11 @@ impl CampUi {
             }
             None => false,
         }
+    }
+
+    /// Whether one of the wide pages is up: the rites or the journal.
+    pub(crate) fn wide(&self) -> bool {
+        self.book.is_some() || self.leads.is_some() || self.reading
     }
 
     pub(crate) fn talking(&self) -> bool {
