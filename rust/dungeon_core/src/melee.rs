@@ -1596,6 +1596,46 @@ mod tests {
         }
     }
 
+    /// The six dead of data/barrow_dead.ron, each met from where it likes
+    /// to be met.
+    #[test]
+    #[ignore = "prints a table"]
+    fn the_table_of_the_barrow_dead() {
+        use ActorKind::*;
+        let n = 30;
+        for b in [
+            Background::Warrior,
+            Background::Knight,
+            Background::Thief,
+            Background::Gravedigger,
+        ] {
+            for kinds in [
+                &[BarrowHound][..],
+                &[BarrowHound, BarrowHound],
+                &[BoneWalker, BoneWalker],
+                &[BoneWalker, BoneWalker, BoneWalker],
+                &[BarrowHound, BarrowHound, BarrowHound],
+                &[BarrowBowman],
+                &[BarrowBowman, BoneWalker],
+                &[CairnWalker],
+                &[Keener],
+                &[Keener, BoneWalker],
+                &[PyreDead],
+                &[Oathman],
+            ] {
+                let (won, hurt) = bouts(b, kinds, 0, false, n);
+                let (won2, hurt2) = bouts(b, kinds, 0, true, n);
+                println!(
+                    "{:<12} {:<40} trading {won:>2} of {n} {:.1}   answering {won2:>2} of {n} {:.1}",
+                    format!("{b:?}"),
+                    format!("{kinds:?}"),
+                    f64::from(hurt) / n as f64,
+                    f64::from(hurt2) / n as f64,
+                );
+            }
+        }
+    }
+
     /// She is met by somebody who has learned all that Varashi teaches.
     #[test]
     #[ignore = "prints a table"]
@@ -1694,7 +1734,22 @@ mod tests {
         }
         match foes.iter().find(|f| w.in_melee_reach(**f)) {
             Some(f) => hit(*f, Blow::Strike),
-            None => Action::Guard,
+            // What stands off and shoots or cries has to be gone after.
+            None => foes
+                .iter()
+                .find(|f| {
+                    matches!(
+                        w.actor(**f).kind,
+                        ActorKind::BarrowBowman | ActorKind::Keener
+                    )
+                })
+                .and_then(|f| {
+                    let to = w.actor(*f).pos;
+                    Dir8::ALL
+                        .into_iter()
+                        .find(|d| d.delta() == ((to.x - here.x).signum(), (to.y - here.y).signum()))
+                })
+                .map_or(Action::Guard, Action::Move),
         }
     }
 }

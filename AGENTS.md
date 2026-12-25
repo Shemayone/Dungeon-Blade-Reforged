@@ -536,7 +536,7 @@ Writing a scenario:
 - `_alone()` banishes wanderers before a long action. `_key` returns before the game handles the key: wait two or three frames before reading state.
 - A scenario that depends on what a seed generates breaks when the generator reshuffles. Prefer hooks that find the thing wherever it is, and choose a seed that has it (an ignored test that prints what each seed holds is the quick way to choose; `tomb::tests::find_tombs` is one).
 
-**The playtest driver** (`godot/tests/playtest.gd`) takes no shortcuts: it plays a text file of `key`, `keys`, `click`, `drag`, `walk X Y`, `bump`, `pick <label>`, `map N`, `dump N`, `shot`, `save`, `wait`, `fuzz N seed` lines and prints the log after each. Use it for QA passes and for reproducing a player's report.
+**The playtest driver** (`godot/tests/playtest.gd`) takes no shortcuts: it plays a text file of `key`, `keys`, `click`, `drag`, `walk X Y`, `bump`, `pick <label>`, `map N`, `dump N`, `shot`, `save`, `wait`, `go X Y` (a click walk), `work` (lets a long job end), `uses` (what Use offers), `hook NAME [ARG]`, `fuzz N seed` lines and prints the log after each. With `--live` it keeps reading lines that are added to the file until `quit`, so a session can be played a turn at a time. Use it for QA passes and for reproducing a player's report.
 
 ## 11. Art, sound and music
 

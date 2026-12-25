@@ -126,6 +126,9 @@ impl World {
             Footing::Creep | Footing::Walk => Difficulty::Easy,
             Footing::Run => Difficulty::Hard,
         };
+        if first {
+            say(events, &words().steps_out);
+        }
         self.keep_footing(difficulty, events);
     }
 
@@ -413,6 +416,30 @@ mod tests {
         let log = told(&w.perform(Action::Move(Dir8::NE)));
         assert_eq!(w.player().pos, at(5, 2));
         assert!(log.contains("3 storeys"), "{log}");
+    }
+
+    #[test]
+    fn a_way_over_a_drop_is_told_of_before_the_first_step() {
+        let mut w = gap(2, false);
+        w.region = World::new_region_game(
+            3,
+            "Ansa",
+            Background::Thief.character(),
+            Some(Background::Thief),
+            &mut |_| {},
+        )
+        .region;
+        w.player_mut().pos = at(4, 2);
+        let hint = crate::hints::words().first(crate::hints::First::Bridge);
+        let heard = |events: &[Event]| {
+            events
+                .iter()
+                .any(|e| matches!(e, Event::Hint(t) if t == hint))
+        };
+        assert!(heard(&w.perform(Action::Move(Dir8::E))));
+        let events = w.perform(Action::Move(Dir8::E));
+        assert!(!heard(&events), "once");
+        assert!(told(&events).contains(&words().steps_out));
     }
 
     #[test]

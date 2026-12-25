@@ -41,6 +41,8 @@ use crate::wound::{Location, Severity};
 const HOUR: u64 = 360;
 /// How far from the looter's place in a house room is looked for before it.
 const OUTSIDE: i32 = 16;
+/// Tiles from which a beast that follows comes up at a word.
+const AT_A_WORD: u32 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum BeastKind {
@@ -616,15 +618,49 @@ impl World {
     /// or a whistle for whatever stands further off.
     pub fn mount_key(&self) -> Action {
         let near = (0..self.stable.beasts.len()).find(|i| {
-            (self.abroad().is_some() && self.comes_along(*i) || self.beast_within(*i, 1))
+            (self.abroad().is_some() && self.comes_along(*i) || self.at_hand(*i))
                 && self.cannot_ride(*i).is_none()
         });
-        let any = (0..self.stable.beasts.len()).find(|i| self.beast_within(*i, 1));
+        let any = (0..self.stable.beasts.len()).find(|i| self.at_hand(*i));
         Action::Beast(match (self.riding(), near.or(any)) {
             (Some(_), _) => BeastAct::Down,
             (_, Some(i)) => BeastAct::Ride(i as u8),
             _ => BeastAct::Whistle,
         })
+    }
+
+    /// Whether a beast is at hand: beside the looter, or following them so
+    /// close that a word brings it up. They walk two steps behind, and nobody
+    /// should have to whistle for what is there.
+    fn at_hand(&self, i: usize) -> bool {
+        self.beast_within(i, 1)
+            || !self.stable.beasts[i].tied && !self.at_camp() && self.beast_within(i, AT_A_WORD)
+    }
+
+    /// The bags the looter can reach into from here.
+    pub fn bags_at_hand(&self) -> Option<Action> {
+        if self.abroad().is_some() {
+            return None;
+        }
+        self.riding()
+            .or_else(|| {
+                (0..self.stable.beasts.len())
+                    .filter(|i| self.at_hand(*i))
+                    .min_by_key(|i| self.beast_at(*i).map(|at| at.distance(self.player().pos)))
+            })
+            .map(|i| Action::Beast(BeastAct::Bags(i as u8)))
+    }
+
+    /// Brings one that is at hand up beside the looter.
+    fn bring_up(&mut self, i: usize) {
+        if self.beast_within(i, 1) {
+            return;
+        }
+        let here = self.player().pos;
+        let taken: Vec<_> = self.stable.beasts.iter().filter_map(|b| b.at).collect();
+        let to = self.free_near_where(here, 1, |p| !self.under_roof(p) && !taken.contains(&p));
+        let b = &mut self.stable.beasts[i];
+        b.at = to.or(b.at);
     }
 
     pub(crate) fn beast_act(&mut self, act: BeastAct, events: &mut Vec<Event>) -> u32 {
@@ -641,9 +677,12 @@ impl World {
         let abroad = self.abroad().is_some();
         if let Some(i) = which {
             let known = i < self.stable.beasts.len();
-            if !known || !abroad && !self.beast_within(i, 1) {
+            if !known || !abroad && !self.at_hand(i) {
                 say(events, &WORDS.no_far);
                 return cost::FREE;
+            }
+            if !abroad {
+                self.bring_up(i);
             }
         }
         let i = which.unwrap_or(0);
@@ -704,20 +743,27 @@ impl World {
             }
             BeastAct::Whistle => {
                 let here = self.player().pos;
-                let far = (0..self.stable.beasts.len()).find(|b| {
-                    !self.at_camp() && self.beast_within(*b, 60) && self.riding() != Some(*b)
-                });
-                let Some(i) = far else {
+                // Everything in earshot comes that is not beside them yet.
+                let mut far: Vec<usize> = (0..self.stable.beasts.len())
+                    .filter(|b| {
+                        !self.at_camp() && self.beast_within(*b, 60) && self.riding() != Some(*b)
+                    })
+                    .collect();
+                if far.iter().any(|b| !self.beast_within(*b, 1)) {
+                    far.retain(|b| !self.beast_within(*b, 1));
+                }
+                if far.is_empty() {
                     say(events, &WORDS.whistle_none);
                     return cost::STEP;
-                };
-                let steps = self.beast_at(i).map_or(0, |at| at.distance(here));
-                let to = self.free_near_where(here, 1, |p| !self.under_roof(p));
-                let b = &mut self.stable.beasts[i];
-                b.tied = false;
-                b.at = to.or(b.at);
-                say(events, self.named(&WORDS.whistle, i));
-                cue(events, self.beast_voice(i), here);
+                }
+                let mut steps = 0;
+                for i in far {
+                    steps = steps.max(self.beast_at(i).map_or(0, |at| at.distance(here)));
+                    self.stable.beasts[i].tied = false;
+                    self.bring_up(i);
+                    say(events, self.named(&WORDS.whistle, i));
+                    cue(events, self.beast_voice(i), here);
+                }
                 return cost::STEP * (1 + steps / 4);
             }
         }
@@ -1489,7 +1535,7 @@ impl World {
     }
 
     pub(crate) fn beast_lines(&self, at: GridPos) -> Vec<MenuLine> {
-        let Some(i) = self.beast_on(at).filter(|i| self.beast_within(*i, 1)) else {
+        let Some(i) = self.beast_on(at).filter(|i| self.at_hand(*i)) else {
             return Vec::new();
         };
         let b = &self.stable.beasts[i];
@@ -1769,6 +1815,16 @@ mod tests {
             assert!(a != b && a != here && b != here);
             assert!(a.distance(here) <= 7 && b.distance(here) <= 7);
         }
+        // Two steps behind is at hand: no whistle is wanted, and what is
+        // asked of one brings it up beside the looter.
+        let back = w.player().pos;
+        w.stable.beasts[0].at = w.free_near_where(back, 3, |p| p.distance(back) == 3);
+        w.stable.beasts[1].at = w.free_near_where(back, 2, |p| p.distance(back) == 2);
+        assert_eq!(w.mount_key(), Action::Beast(BeastAct::Ride(0)));
+        assert_eq!(w.bags_at_hand(), Some(Action::Beast(BeastAct::Bags(1))));
+        w.perform(Action::Beast(BeastAct::Bags(1)));
+        let up = w.beast_at(1).unwrap();
+        assert!(w.beast_within(1, 1) && w.beast_at(0) != Some(up));
         // Tied, it stays; on a whistle it comes.
         let at = w.beast_at(0).unwrap();
         let near = w.free_near(at, 1).unwrap();

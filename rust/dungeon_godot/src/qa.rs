@@ -325,6 +325,36 @@ impl Game {
         found
     }
 
+    /// For the playtest driver: walk to a known cell the way a click on
+    /// open ground does. True while the walk is still going on.
+    #[func]
+    fn qa_go(&mut self, x: i32, y: i32) -> bool {
+        self.act(dungeon_core::Action::Travel(x, y));
+        self.world.walk().is_some()
+    }
+
+    /// For the playtest driver: is a walk or a long piece of work going on?
+    #[func]
+    fn qa_busy(&self) -> bool {
+        self.world.walk().is_some() || self.world.task().is_some()
+    }
+
+    /// For the playtest driver: what the Use key would offer, one a line.
+    #[func]
+    fn qa_uses(&self) -> GString {
+        let here = self.world.player().pos;
+        let mut out = String::new();
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                let at = here.offset(dx, dy);
+                for (_, action) in self.world.interactions_at(at) {
+                    out += &format!("{},{} {}\n", at.x, at.y, action.label());
+                }
+            }
+        }
+        GString::from(out.as_str())
+    }
+
     /// For the playtest driver: the ground around the looter as text.
     #[func]
     fn qa_map(&self, radius: i32) -> GString {

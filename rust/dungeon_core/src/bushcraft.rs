@@ -234,6 +234,10 @@ pub struct Words {
     turned_berries: String,
     eaten: String,
     not_dark: String,
+    banked: String,
+    no_fire: String,
+    fire_lasts: String,
+    fire_short: String,
     nothing_comes: String,
     slept_warm: String,
     slept_well: String,
@@ -1715,6 +1719,54 @@ impl World {
         }
     }
 
+    /// Pieces of wood the fire at hand is short of to last until the dawn,
+    /// and how many of them are in the pack. None without a fire.
+    fn short_for_the_night(&self) -> Option<(u32, u32)> {
+        let r = &RULES.fire;
+        let s = self.fire_within(r.warms)?;
+        let left = u64::from(self.structure(s).base_turns).saturating_sub(self.turn()) as u32;
+        let night = (DAY - crate::light::turn_of_day(self.turn())) as u32;
+        let short = night.min(r.most).saturating_sub(left).div_ceil(r.burns);
+        Some((short, short.min(self.fuel_at_hand())))
+    }
+
+    /// Whoever lies down by a fire with wood in the pack lays on what the
+    /// night wants first.
+    fn bank_the_fire(&mut self, events: &mut Vec<Event>) {
+        let r = &RULES.fire;
+        let Some(s) = self.fire_within(r.warms) else {
+            return;
+        };
+        let Some((_, n @ 1..)) = self.short_for_the_night() else {
+            return;
+        };
+        self.burn_wood(n);
+        let now = self.turn() as u32;
+        let st = &mut self.structures[s.0 as usize];
+        st.base_turns = (st.base_turns + n * r.burns).min(now + r.most);
+        say(
+            events,
+            WORDS.banked.replace(
+                "{what}",
+                &if n == 1 {
+                    "a piece of wood".to_string()
+                } else {
+                    format!("{n} pieces of wood")
+                },
+            ),
+        );
+    }
+
+    /// What a night here will be like, before anybody lies down to it.
+    fn night_note(&self) -> String {
+        let t = &*WORDS;
+        match self.short_for_the_night() {
+            None => t.no_fire.clone(),
+            Some((short, have)) if have >= short => t.fire_lasts.clone(),
+            Some((short, have)) => t.fire_short.replace("{n}", &(short - have).to_string()),
+        }
+    }
+
     /// Lies down by the fire or under the lean-to until the dawn, if
     /// nothing comes in the night.
     fn sleep_out(&mut self, events: &mut Vec<Event>) -> u32 {
@@ -1728,6 +1780,7 @@ impl World {
         if self.fire_within(RULES.fire.warms).is_none() && self.wolves_find_a_sleeper(events) {
             return cost::FREE;
         }
+        self.bank_the_fire(events);
         say(events, &t.nothing_comes);
         let roof = self.sheltered();
         let turns = DAY - crate::light::turn_of_day(self.turn());
@@ -1924,6 +1977,7 @@ impl World {
                 })
             }
             (Work::Weave, _) => turns(&t.weave.1),
+            (Work::Sleep, _) => self.night_note(),
             (Work::Climb, _) => turns(&t.climb.1),
             (Work::Pull, _) => turns(&t.pull.1),
             (Work::Swim, InteractionTarget::Ground(at)) => {
@@ -2268,6 +2322,24 @@ pub(crate) mod tests {
         let (_, said) = night(&["fire"]);
         assert!(!said.contains(&WORDS.slept_warm), "{said}");
         assert!(!said.contains(&WORDS.freezing), "{said}");
+        // With wood in the pack the fire is banked to last, and what the
+        // night does not want is still there in the morning.
+        let mut w = on("moor");
+        nights(&mut w, Weather::Rain);
+        for what in ["lean-to", "fire", "wood 9"] {
+            w.qa_bushcraft(what);
+        }
+        let InteractionTarget::Structure(fire) = raised(&w, Raised::Fire) else {
+            unreachable!()
+        };
+        w.structures[fire.0 as usize].base_turns = w.turn() as u32 + RULES.fire.burns;
+        let (short, have) = w.short_for_the_night().unwrap();
+        assert!(short > 1 && have == short, "{have} of {short}");
+        let bed = raised(&w, Raised::LeanTo);
+        assert_eq!(w.outdoor_note(bed, Work::Sleep), WORDS.fire_lasts);
+        let said = work(&mut w, bed, Work::Sleep);
+        assert!(said.contains(&WORDS.slept_warm), "{said}");
+        assert_eq!(w.fuel_at_hand(), 9 - short);
         // Nobody lies down in broad day.
         let mut w = on("moor");
         w.qa_bushcraft("lean-to");
