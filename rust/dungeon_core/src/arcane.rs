@@ -935,7 +935,8 @@ impl World {
                 }
                 Scroll | ArcaneSpellbook | BloodSpellbook | NecromancySpellbook | SpellScroll
                 | Plank | BurialCloth | Rope | PartedRope | Bandage | LinenTunic | LinenBoots
-                | BogHerbs | Woundwort | Vervain | Monkshood | PineResin | Bow | Arrows | Wax => {
+                | BogHerbs | Woundwort | Vervain | Monkshood | PineResin | Bow | HornBow
+                | LongBow | Quarterstaff | Arrows | Bolts | Sling | Wax => {
                     self.destroy_item(id);
                 }
                 _ => continue,

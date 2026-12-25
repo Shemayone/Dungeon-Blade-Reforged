@@ -161,6 +161,10 @@ pub enum Sound {
     /// The looter's horse, and the mule.
     Whinny,
     Bray,
+    /// A crossbow let off, one being drawn, and a stone leaving a sling.
+    CrossbowShot,
+    CrossbowWind,
+    SlingShot,
 }
 
 impl Sound {
@@ -235,6 +239,9 @@ impl Sound {
             Self::Bleat => "a sheep",
             Self::Whinny => "a horse",
             Self::Bray => "a mule",
+            Self::CrossbowShot => "a hard, flat crack",
+            Self::CrossbowWind => "the click of a ratchet",
+            Self::SlingShot => "something whirled round in the air",
         }
     }
 }

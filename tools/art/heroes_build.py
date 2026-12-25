@@ -31,7 +31,9 @@ FALLEN = {**beasts.FALLEN, **barrow_dead.FALLEN, **company.FALLEN}
 ART = Path(__file__).resolve().parents[2] / "godot" / "art"
 OUT = ART / "heroic"
 HELD = ["sword", "blade", "hungry", "speaking", "greatsword", "dagger", "spear", "pole", "axe", "greataxe",
-        "mace", "maul", "pick", "shovel", "crowbar", "bow", "torch", "lamp"]
+        "mace", "maul", "pick", "shovel", "crowbar", "bow", "torch", "lamp",
+        "shortsword", "longsword", "falchion", "estoc", "pike", "halberd", "javelin", "warhammer", "flail", "staff",
+        "hornbow", "longbow", "handbow", "crossbow", "heavybow", "sling"]
 OFF = ["off_shield", "off_torch", "off_lamp"]
 WORN = {"armour_leather": dict(armour="leather"), "armour_mail": dict(armour="mail"),
         "helm_cap": dict(helm="cap"), "helm_coif": dict(helm="coif"),

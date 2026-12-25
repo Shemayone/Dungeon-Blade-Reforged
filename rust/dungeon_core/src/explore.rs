@@ -378,7 +378,7 @@ impl World {
             weapon.edge == Edge::Blunt
                 || matches!(
                     self.item(i).kind,
-                    ItemKind::Axe | ItemKind::Handaxe | ItemKind::TwoHandedAxe
+                    ItemKind::Axe | ItemKind::Handaxe | ItemKind::TwoHandedAxe | ItemKind::Halberd
                 )
         })
     }

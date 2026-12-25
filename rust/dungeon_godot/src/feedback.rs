@@ -2,7 +2,7 @@
 //! These snapshots never own actions or advance the simulation.
 use dungeon_core::fight::{Combatant, Impact, Strike};
 use dungeon_core::wound::Severity;
-use dungeon_core::{ActorId, Blow, Event, GridPos, ItemId, World};
+use dungeon_core::{ActorId, Blow, Event, GridPos, ItemId, ItemKind, World};
 use godot::classes::{CanvasItem, Font};
 use godot::prelude::*;
 use std::collections::VecDeque;
@@ -432,17 +432,32 @@ impl Feedback {
             if s.blow.is_shot() {
                 let flight = (1. + t).min(1.);
                 let tip = from + d * 10. + (contact - from - d * 10.) * flight;
-                let tail = tip - d * 15.;
-                stroke(c, tail, tip, GOLD, 1.);
-                for side in [-1., 1.] {
-                    stroke(c, tip - d * 4. + across * side * 2., tip, IVORY, 1.);
-                    stroke(
-                        c,
-                        tail - d * 3. + across * side * 2.,
-                        tail + d * 2.,
-                        GOLD,
-                        1.,
-                    );
+                let shot = (s.attacker.id == ActorId::PLAYER)
+                    .then(|| world.wielded().1.ammunition())
+                    .flatten();
+                if shot == Some(ItemKind::SlingStones) {
+                    // A stone, and the air it has just left.
+                    stroke(c, tip - d * 9., tip, MIST, 1.);
+                    c.draw_circle(tip, 2.5, IVORY);
+                } else {
+                    // A bolt is shorter than an arrow.
+                    let long = if shot == Some(ItemKind::Bolts) {
+                        9.
+                    } else {
+                        15.
+                    };
+                    let tail = tip - d * long;
+                    stroke(c, tail, tip, GOLD, 1.);
+                    for side in [-1., 1.] {
+                        stroke(c, tip - d * 4. + across * side * 2., tip, IVORY, 1.);
+                        stroke(
+                            c,
+                            tail - d * 3. + across * side * 2.,
+                            tail + d * 2.,
+                            GOLD,
+                            1.,
+                        );
+                    }
                 }
             } else if t > -0.75 {
                 let edge = if missed { MIST } else { IVORY };
@@ -450,7 +465,7 @@ impl Feedback {
                 let end = start + (contact - start) * (1. + t).min(1.);
                 if s.blow == Blow::Reach
                     || matches!(s.blow, Blow::Move(m) if m.thrusts())
-                    || (s.attacker.id == ActorId::PLAYER && world.wielded().1.reach)
+                    || (s.attacker.id == ActorId::PLAYER && world.wielded().1.tiles() > 1)
                 {
                     stroke(c, start, end, GOLD, 1.);
                     stroke(c, end - d * 5., end, edge, 2.);

@@ -182,6 +182,8 @@ Watch what your foe is about to do. Most creatures now and then put their whole 
 
 Every kind of weapon has two attacks of its own, on **3** and **4**. A spear drives things back or goes through two at once. An axe hooks a creature open and then splits it. A mace rings heads and breaks bones. A sword lunges in and cuts its way out, a dagger slips round behind or is thrown, and the two-handed weapons strike everything around you. The list above your hands shows what each costs and lights up when it can be used on your foe. Point at a line to read what it does. The first opens at a rating of 1 in Melee (or the weapon's other skill), the second at 3.
 
+There are seventeen more weapons to find and buy beside the old ones. **Crossbows** hit as hard in weak hands as in strong ones, but F has to load them before it shoots, so load yours before you open the door. The small one leaves a hand for your torch. A **sling** costs next to nothing, its stones break bone, and outdoors the ground is full of them. A **horn bow** is quick and a **long bow** reaches far. A **pike** keeps the dead three tiles away and is a poor thing to hold when one gets past the point. A **long sword** hits harder with your other hand empty, a **flail** goes round a shield, and **javelins** are thrown one after the other.
+
 You are not the only thing worth eating down there. The dead go for rival gangs, expeditions and scavengers too, whoever is nearest. Slip past while they are busy, lead one into the other, or strike a ghoul down beside a gang and be thanked for it.
 
 ## Magic and spilled liquids

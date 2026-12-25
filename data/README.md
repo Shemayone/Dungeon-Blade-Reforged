@@ -5,7 +5,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | File | What |
 | --- | --- |
 | `craft.ron` | How well grave goods are made, what that does to the price, and the budget each tomb was given |
-| `items.ron` | Every kind of item: size, weight, price, and what it does as a weapon, armour or container |
+| `items.ron` | Every kind of item: size, weight, price, and what it does as a weapon (reach, range, what it shoots and how long it takes to load), armour or container |
 | `materials.ron` | Metals, conditions, gems and coins, with what each does to a check and to a price |
 | `creatures.ron` | Stat blocks |
 | `barrow_dead.ron` | The barrow hound, the barrow bowman, the cairn walker, the keener, the pyre-dead and the oathman: whose places they take, at which tiers, how often and how many to a mound or district, and the numbers of what each one does |

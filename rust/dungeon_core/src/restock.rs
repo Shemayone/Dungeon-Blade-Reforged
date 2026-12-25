@@ -1010,7 +1010,8 @@ impl World {
             // The leader's share of the gear is the best of it.
             let mut finds = vec![
                 Find::plain(if i == 0 {
-                    ItemKind::Sword
+                    // Every captain has a taste of their own.
+                    [ItemKind::Sword, ItemKind::Falchion, ItemKind::Flail][r % 3]
                 } else {
                     ItemKind::Dagger
                 }),

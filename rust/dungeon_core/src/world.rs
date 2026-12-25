@@ -1923,7 +1923,7 @@ impl World {
                         out.push((target, Interaction::Attack(Blow::Aimed(location))));
                     }
                 }
-                if self.can_shoot(a) {
+                if self.can_shoot(a) || (self.could_load() && self.can_aim_at(a)) {
                     out.push((target, Interaction::Attack(Blow::Shot)));
                 }
                 for m in self.moves_against(a) {

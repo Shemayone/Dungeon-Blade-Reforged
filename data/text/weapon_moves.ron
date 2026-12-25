@@ -13,7 +13,9 @@
     room: "There is nowhere to step back to.",
     flight: "That needs a clear line, between two and {n} tiles.",
     shot: "You have no clear shot.",
-    arrows: "You have not the arrows for that.",
+    arrows: "You have not enough to shoot for that.",
+    muzzle: "That is for something within two tiles.",
+    another: "You take the next javelin in hand.",
     opening: "The {name} is too well covered. Catch it open, unaware or with its hands full.",
 
     // What a move did beside the blow.
@@ -94,7 +96,7 @@
         ),
         WideCut: (
             name: "Wide cut",
-            label: "Your axe goes on into the {name}",
+            label: "Your swing goes on into the {name}",
             note: "Three tiles in one swing: the target and what stands to each side of it.",
         ),
         Fell: (
@@ -121,6 +123,66 @@
             name: "Two arrows",
             label: "You loose at the {name}",
             note: "One for the target and one for the next nearest, or both for one alone.",
+        ),
+        SnapShot: (
+            name: "Snap shot",
+            label: "You snap a shot at the {name}",
+            note: "Half a turn for a hurried shot.",
+        ),
+        Skewer: (
+            name: "Skewer",
+            label: "You send an arrow through the {name}",
+            note: "An arrow with enough behind it for whatever stands behind the target as well.",
+        ),
+        BracedShot: (
+            name: "Braced shot",
+            label: "You rest the stock, breathe out and shoot at the {name}",
+            note: "The stock on a knee or a stone, and no hurry. It seldom misses.",
+        ),
+        PointBlank: (
+            name: "Point-blank",
+            label: "You let the crossbow off into the {name}",
+            note: "At two tiles or less. It hits harder and throws the target back a tile.",
+        ),
+        HeadStone: (
+            name: "Stone to the head",
+            label: "You sling a stone at the {name}'s head",
+            note: "Always at the head. A wound staggers it and breaks off a heavy move.",
+        ),
+        LongWhirl: (
+            name: "Long whirl",
+            label: "You whirl the sling and let go at the {name}",
+            note: "Two turns for one stone that hits much harder.",
+        ),
+        Lop: (
+            name: "Lop",
+            label: "You chop at the {name}'s arms",
+            note: "Always at the arms. Any wound maims them.",
+        ),
+        FindTheJoint: (
+            name: "Find the joint",
+            label: "You feel for a joint in the {name}'s armour",
+            note: "Slowly, at the body, and past nearly any armour.",
+        ),
+        Cast: (
+            name: "Cast",
+            label: "You throw at the {name}",
+            note: "The javelin itself, up to five tiles. The next one carried comes to hand.",
+        ),
+        SpikeSide: (
+            name: "Spike side",
+            label: "You turn the hammer and swing the beak at the {name}",
+            note: "The beak at the back of the head. It counts as a point and goes past nearly any armour.",
+        ),
+        ChainWrap: (
+            name: "Chain wrap",
+            label: "You swing the chain round the {name}",
+            note: "Little harm, but the chain catches, and what it caught is left wide open.",
+        ),
+        LegSweep: (
+            name: "Leg sweep",
+            label: "You sweep the staff at the {name}'s legs",
+            note: "Always at the legs. A wound costs it a whole turn.",
         ),
     },
 )

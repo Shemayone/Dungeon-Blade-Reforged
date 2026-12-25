@@ -307,9 +307,9 @@
                 (
                     heading: "The attack roll",
                     list: [
-                        "With a weapon in hand: 2d6 + [[strength|Strength]] + [[melee|Melee]] + the weapon's metal and condition. A light weapon goes by [[agility|Agility]] where that is higher. Swords, daggers, knives and spears are light.",
+                        "With a weapon in hand: 2d6 + [[strength|Strength]] + [[melee|Melee]] + the weapon's metal and condition. A light weapon goes by [[agility|Agility]] where that is higher. Most swords, daggers, knives, spears and staves are light.",
                         "Bare-handed: 2d6 + Strength + [[might|Might]], for 1 damage before Strength.",
-                        "With a bow: 2d6 + [[agility|Agility]] + [[marksmanship|Marksmanship]]. See [[shooting]].",
+                        "With a bow, a sling or a crossbow: 2d6 + [[agility|Agility]] + [[marksmanship|Marksmanship]]. See [[shooting]].",
                         "Double six always hits, and counts one degree higher. Double one is a fumble: the looter is off balance until their next turn, and a rusted weapon snaps.",
                         "Every full 3 points over the Defence is a degree, worth 2 more damage.",
                     ],
@@ -383,7 +383,9 @@
                 (
                     heading: "Reach and doorways",
                     list: [
-                        "A [[spear]] strikes 2 tiles away, and gets a free strike at whatever walks up to it.",
+                        "A [[spear]] or a [[halberd]] strikes 2 tiles away, and gets a free strike at whatever walks up to it.",
+                        "A [[pike]] strikes 3 tiles away and gets its free strike a tile sooner, but has -3 at whatever is adjacent.",
+                        "A looter's own hired hands can stand in between. Anybody else is in the way.",
                         "Shooting at one enemy with others adjacent gives each of those a free strike.",
                         "Things that grab, such as the [[shambler]], hold on with their first hit. After that they hurt the looter every turn without rolling. Might breaks the hold, and so does killing it.",
                     ],
@@ -426,10 +428,11 @@
                     heading: "Opening them",
                     text: ["The first move of a weapon opens at a rating of 1 and the second at 3, in [[melee|Melee]] for most. Some weapons answer to a second skill as well, and the better rating counts."],
                     list: [
-                        "Daggers and knives: Melee or [[stealth|Stealth]].",
+                        "Daggers, knives and short swords: Melee or [[stealth|Stealth]].",
                         "Two-handed weapons: Melee or [[might|Might]].",
                         "Pickaxes, shovels and crowbars: Melee or [[toil|Toil]]. They have one move each.",
-                        "Bows: [[marksmanship|Marksmanship]].",
+                        "Bows, crossbows and the sling: [[marksmanship|Marksmanship]].",
+                        "Javelins: Melee or Marksmanship.",
                     ],
                 ),
                 (
@@ -441,11 +444,11 @@
                     heading: "Using them",
                     list: [
                         "Parting cut and Slip past leave a tile marked by a heavy move, and strike on the way. Neither gives a free strike.",
-                        "Drive back, Send flying and Hook break off a heavy move when they hit. Ringing blow and Ground-shaker do when they wound. The creature is left wide open.",
-                        "Hook also opens a creature that had nothing coming. Split is made for that opening.",
-                        "Full circle, Wide cut, Ground-shaker and Run through roll against each creature separately. They pass by hired hands and anybody who is not fighting the looter.",
+                        "Drive back, Send flying, Point-blank, Hook and Chain wrap break off a heavy move when they hit. Ringing blow, Ground-shaker and Stone to the head do when they wound. The creature is left wide open.",
+                        "Hook and Chain wrap also open a creature that had nothing coming. Split is made for that opening.",
+                        "Full circle, Wide cut, Ground-shaker, Run through and Skewer roll against each creature separately. They pass by hired hands and anybody who is not fighting the looter.",
                         "A creature with a Might of 10 or more cannot be pushed, pulled round or staggered, and neither can a swarm or a spirit.",
-                        "A thrown blade has to be picked up again, and a failed throw cannot be pushed.",
+                        "A thrown blade or [[javelin]] has to be picked up again, and a failed throw cannot be pushed.",
                     ],
                 ),
             ],
@@ -457,17 +460,30 @@
             title: "Shooting and throwing",
             group: "Fighting",
             lead: [
-                "A [[bow]] needs both hands, an [[arrows|arrow]] and a target that is lit and in view. Someone else, or something, has to hold the light: a lamp set down on the floor, a hired torchbearer, or the [[wizard_light_orb]].",
+                "What is shot at has to be lit and in view. A [[bow]] or a [[crossbow]] needs both hands, so someone else, or something, has to hold the light: a lamp set down on the floor, a hired torchbearer, or the [[wizard_light_orb]]. A [[sling]] and a [[hand_crossbow]] leave a hand free for a torch.",
             ],
             sections: [
                 (
                     heading: "The shot",
                     list: [
-                        "2d6 + [[agility|Agility]] + [[marksmanship|Marksmanship]] + the bow's quality, against Defence.",
-                        "-1 for each 3 tiles past the first 5, and -1 at a target in dim light.",
-                        "A bow cannot be used on something adjacent. Shooting past an adjacent enemy gives it a free strike.",
-                        "1 stamina a shot. About half of the arrows can be picked up again.",
-                        "Arrows are pointed, so bone halves them and plain ones do nothing to spirits.",
+                        "2d6 + [[agility|Agility]] + [[marksmanship|Marksmanship]] + any quality the weapon has, against Defence.",
+                        "-1 for each 3 tiles past the first 5 with a plain bow, and -1 at a target in dim light.",
+                        "Shooting at one enemy with others adjacent gives each of those a free strike.",
+                        "1 stamina a shot. About half of what is shot can be picked up again.",
+                        "Arrows and bolts are pointed, so bone halves them. Stones are blunt and it does not. Plain ones do nothing to spirits.",
+                    ],
+                ),
+                (
+                    heading: "Bows",
+                    text: ["A bow is drawn and loosed in one action and adds the looter's [[strength|Strength]] to its damage. The [[horn_bow]] is the quickest, and the [[long_bow]] hits hardest and carries furthest."],
+                ),
+                (
+                    heading: "Crossbows",
+                    list: [
+                        "A crossbow has to be loaded before each shot. Loading takes 1 stamina and from 1 to 3 turns, and the shot after it half a turn.",
+                        "The shoot key loads a crossbow that is not ready. So does a right click on it in the pack.",
+                        "A loaded one stays loaded, in the hand or in the pack, so the first shot of a fight can be got ready long before it.",
+                        "It hits with its own strength. The looter's is not added.",
                     ],
                 ),
                 (
@@ -480,7 +496,7 @@
                     ],
                 ),
             ],
-            see_also: ["combat", "bow"],
+            see_also: ["combat", "bow", "crossbow", "sling", "javelin"],
         ),
         (
             id: "wounds",
@@ -3397,15 +3413,16 @@
         (
             id: "marksmanship",
             kind: Skill,
-            brief: "Shooting the bow, throwing pots and salt.",
+            brief: "Shooting bows, slings and crossbows, throwing pots and salt.",
             lead: [
-                "Marksmanship is shooting and throwing. It is added to [[agility|Agility]] for shots with the [[bow]] and for throwing pots, dust and salt.",
+                "Marksmanship is shooting and throwing. It is added to [[agility|Agility]] for shots with a [[bow]], a [[sling]] or a [[crossbow]] and for throwing pots, dust and salt.",
             ],
             sections: [
                 (
                     heading: "Uses",
                     list: [
-                        "Shooting a bow. Each shot spends an [[arrows|arrow]], which can sometimes be picked up again. Turning the bow on one enemy gives any others beside the looter a free strike.",
+                        "Shooting. Each shot spends an [[arrows|arrow]], a [[bolts|bolt]] or a [[sling_stones|stone]], which can sometimes be picked up again. Shooting at one enemy gives any others beside the looter a free strike.",
+                        "Throwing a [[javelin]] or a knife, where it is better than [[melee|Melee]].",
                         "Throwing a [[fire_pot]], [[smoke_pot]], [[sleep_dust]] or [[ghost_salt]] at a tile up to 5 away.",
                     ],
                 ),
@@ -3525,7 +3542,8 @@
                         "Picking a lock with [[lockpicks]] (Standard).",
                         "Working the mechanisms of puzzle vaults.",
                         "Making [[torch|torches]], [[bandage|bandages]], an [[alarm_line]], a [[probing_pole]] and [[bright_oil]]; see [[brewing]].",
-                        "Setting a salvaged [[crossbow_works|crossbow mechanism]] or a deadfall as a trap.",
+                        "Setting a salvaged [[crossbow_works|crossbow mechanism]] or a deadfall as a trap, or putting the mechanism on a stock for a [[crossbow]].",
+                        "Making [[arrows]] and [[bolts]] out of feathers and firewood.",
                     ],
                 ),
             ],
@@ -3722,11 +3740,15 @@
                 (
                     heading: "What each is good for",
                     list: [
-                        "Swords, daggers, knives and spears are light: [[agility|Agility]] serves as well as Strength to hit and to parry with them.",
-                        "Swords, daggers and knives are easy to place, for 1 less off an aimed blow.",
-                        "Axes and the [[two_handed_sword]] hew: 2 more damage to arms and legs.",
-                        "The [[two_handed_axe]] and the [[two_handed_mace]] go through 1 more point of armour.",
-                        "A [[spear]] reaches 2 tiles.",
+                        "Most swords, daggers, knives, spears, the [[javelin]] and the [[quarterstaff]] are light: [[agility|Agility]] serves as well as Strength to hit and to parry with them.",
+                        "The [[sword]], the [[short_sword]], the [[estoc]], daggers and knives are easy to place, for 1 less off an aimed blow.",
+                        "Axes, the [[falchion]], the [[halberd]], the [[two_handed_sword]] and the [[great_sword]] hew: 2 more damage to arms and legs.",
+                        "The [[two_handed_axe]] and the [[two_handed_mace]] go through 1 more point of armour, and the [[estoc]] and the [[war_hammer]] through 2.",
+                        "A [[spear]] and a [[halberd]] reach 2 tiles, and a [[pike]] 3.",
+                        "A [[long_sword]] does 2 more damage while the other hand is empty.",
+                        "A [[flail]] goes round a shield.",
+                        "A [[great_sword]] asks for Strength 4 and a [[long_bow]] for 3. Each point short is -1 to hit.",
+                        "Bows, crossbows and the sling are told of under [[shooting|Shooting and throwing]].",
                     ],
                 ),
                 (
@@ -3843,13 +3865,13 @@
             id: "sword",
             kind: Item,
             lead: [
-                "The sword is the best all-round weapon the smith sells and the dearest one-handed one. It hits as hard as an axe and adds 1 to the wielder's Defence when parrying, which makes it the usual choice of a looter who fights in a doorway with a shield or torch in the other hand.",
+                "The sword is the best all-round weapon the smith sells. It hits as hard as an axe and adds 1 to the wielder's Defence when parrying, which makes it the usual choice of a looter who fights in a doorway with a shield or torch in the other hand.",
             ],
             notes: [
                 "As an edged weapon it does half damage to bone. Against a [[bone_walker]] a [[mace]] is better.",
                 "Steel swords are sold once [camp] has a palisade.",
             ],
-            see_also: ["two_handed_sword", "weapons"],
+            see_also: ["short_sword", "long_sword", "falchion", "estoc", "two_handed_sword"],
         ),
         (
             id: "dungeon_blade",
@@ -3939,14 +3961,14 @@
             id: "spear",
             kind: Item,
             lead: [
-                "The spear is the only weapon with reach. It strikes 2 tiles away, so its wielder can strike over a [[shield]]-bearer's shoulder or at something stepping toward them before it arrives.",
+                "The spear strikes 2 tiles away, so its wielder can strike over a [[shield]]-bearer's shoulder or at something stepping toward them before it arrives.",
             ],
             notes: [
                 "Cheap for what it does, at 20 silver.",
                 "Pointed, so it does half damage to bone.",
                 "At 4 cells long it is awkward in a small pack.",
             ],
-            see_also: ["weapons"],
+            see_also: ["pike", "halberd", "javelin", "weapons"],
         ),
         (
             id: "axe",
@@ -3960,16 +3982,16 @@
             id: "two_handed_sword",
             kind: Item,
             lead: [
-                "The two-handed sword is the dearest weapon at the smithy. It hits for 5 and takes one and a half turns to swing, and it needs both hands, so the looter cannot hold a light or shield with it.",
+                "The two-handed sword hits for 5 and takes one and a half turns to swing, and it needs both hands, so the looter cannot hold a light or shield with it.",
             ],
             notes: ["A heavy blow with any two-handed weapon costs 2 stamina, not 3."],
-            see_also: ["sword"],
+            see_also: ["sword", "great_sword"],
         ),
         (
             id: "two_handed_axe",
             kind: Item,
             lead: [
-                "The two-handed axe hits harder than any other weapon that can be bought, for 6, at the cost of both hands and one and a half turns a swing. It is 2 cells wide and 4 tall in the pack.",
+                "The two-handed axe hits for 6 and goes through a point of armour, at the cost of both hands and one and a half turns a swing. It is 2 cells wide and 4 tall in the pack.",
             ],
             see_also: ["axe", "two_handed_mace"],
         ),
@@ -3977,15 +3999,15 @@
             id: "mace",
             kind: Item,
             lead: [
-                "The mace is the cheapest blunt weapon the smith sells. It ignores 1 point of armour and breaks bone at full damage, which makes it the best answer in the shop to the [[bone_walker]], the [[grave_beetle]] and most of the barrows' other dead.",
+                "The mace is a plain blunt weapon. It ignores 1 point of armour and breaks bone at full damage, which makes it a cheap answer to the [[bone_walker]], the [[grave_beetle]] and most of the barrows' other dead.",
             ],
-            see_also: ["two_handed_mace", "weapons"],
+            see_also: ["war_hammer", "flail", "two_handed_mace", "weapons"],
         ),
         (
             id: "two_handed_mace",
             kind: Item,
             lead: [
-                "The two-handed mace does 5 blunt damage, ignores a point of armour, and is the heaviest weapon in the game at 8 stones.",
+                "The two-handed mace does 5 blunt damage, ignores a point of armour, and weighs 8 stones.",
             ],
             notes: ["Blunt, so a [[stone_warden]] does not turn the extra 3 points it turns from blades."],
             see_also: ["mace"],
@@ -3994,13 +4016,222 @@
             id: "bow",
             kind: Item,
             lead: [
-                "The bow is the only weapon that shoots. It uses [[marksmanship|Marksmanship]] and spends an [[arrows|arrow]] each shot. It needs both hands, so the looter needs a light that does not have to be held, or a companion carrying one.",
+                "The bow is the plain hunting bow. It uses [[marksmanship|Marksmanship]] and spends an [[arrows|arrow]] each shot. It needs both hands, so the looter needs a light that does not have to be held, or a companion carrying one.",
             ],
             notes: [
                 "Shooting with enemies adjacent gives each of them a free strike.",
                 "Sold by the outfitter, not the smith.",
             ],
-            see_also: ["arrows", "marksmanship"],
+            see_also: ["horn_bow", "long_bow", "crossbow", "sling", "marksmanship"],
+        ),
+        (
+            id: "horn_bow",
+            kind: Item,
+            lead: [
+                "The horn bow is a short bow that shoots in three quarters of a turn, against a whole one for the [[bow]], for 1 less damage. It shoots without a penalty up to 4 tiles.",
+            ],
+            notes: [
+                "2 cells tall, so it fits a small pack.",
+            ],
+            see_also: ["bow", "long_bow", "shooting"],
+        ),
+        (
+            id: "long_bow",
+            kind: Item,
+            lead: [
+                "The long bow does 4 damage, ignores 1 more point of armour, and shoots 8 tiles without a penalty. After that it loses 1 for each 4 tiles. It asks for [[strength|Strength]] 3, and each point short is -1 to hit.",
+            ],
+            notes: [
+                "Best in the open, or down a long lit passage. Few rooms underground are 8 tiles across.",
+                "At 4 cells long it is awkward in a small pack.",
+            ],
+            see_also: ["bow", "horn_bow", "shooting"],
+        ),
+        (
+            id: "sling",
+            kind: Item,
+            lead: [
+                "The sling is the cheapest weapon that shoots, at 3 silver, and it takes one hand. It throws [[sling_stones]], which are blunt, so it does full damage to bone where an arrow does half.",
+                "Under the open sky it needs no stones from the pack. There are always some underfoot.",
+            ],
+            notes: [
+                "The other hand can hold a [[torch]] or a [[shield]].",
+            ],
+            see_also: ["sling_stones", "shooting"],
+        ),
+        (
+            id: "hand_crossbow",
+            kind: Item,
+            lead: [
+                "The hand crossbow is shot with one hand, so the other can hold a [[torch]] or a [[shield]]. It does 5 damage whoever holds it and takes 1 turn to load. Past 3 tiles it loses 1 for each 3.",
+            ],
+            notes: [
+                "It is loaded with the other hand full as well. The looter manages.",
+            ],
+            see_also: ["crossbow", "bolts", "shooting"],
+        ),
+        (
+            id: "crossbow",
+            kind: Item,
+            lead: [
+                "The crossbow does 8 damage, whatever the [[strength|Strength]] of the looter who holds it, and ignores 1 more point of armour. It has to be loaded before each shot, which takes one and a half turns.",
+                "Loaded before a fight, it gives one hard shot at the start of it. It stays loaded in the pack.",
+            ],
+            notes: [
+                "It needs both hands.",
+                "One can be made with [[crafting|Crafting]] from a [[crossbow_works|crossbow mechanism]] and a [[plank]].",
+            ],
+            see_also: ["hand_crossbow", "heavy_crossbow", "bolts", "shooting"],
+        ),
+        (
+            id: "heavy_crossbow",
+            kind: Item,
+            lead: [
+                "The heavy crossbow does 11 damage and ignores 3 more points of armour. It is wound with a crank for 3 turns before each shot, so few looters get a second one in a fight.",
+            ],
+            notes: [
+                "At 9 stones and 9 cells it takes up a good part of a pack.",
+                "Sold once [camp] has a palisade.",
+            ],
+            see_also: ["crossbow", "bolts", "shooting"],
+        ),
+        (
+            id: "short_sword",
+            kind: Item,
+            lead: [
+                "The short sword strikes in three quarters of a turn for 2 damage, and does 1 more to a target that is unaware, wide open or has hold of the looter. It parries as well as a [[sword]].",
+            ],
+            notes: [
+                "2 cells tall in the pack.",
+            ],
+            see_also: ["sword", "dagger"],
+        ),
+        (
+            id: "long_sword",
+            kind: Item,
+            lead: [
+                "The long sword does 3 damage with one hand on it and 5 with both. It is held in one hand, and counts as held in both while the other is empty.",
+            ],
+            notes: [
+                "Putting the [[torch]] down before a fight is worth 2 damage.",
+                "Steel ones are sold once [camp] has a palisade.",
+            ],
+            see_also: ["sword", "great_sword"],
+        ),
+        (
+            id: "falchion",
+            kind: Item,
+            lead: [
+                "The falchion is a one-handed chopping sword. It does 4 damage, and 2 more to arms and legs. It gives nothing to a parry and is not light, so it goes by [[strength|Strength]].",
+            ],
+            see_also: ["sword", "axe"],
+        ),
+        (
+            id: "estoc",
+            kind: Item,
+            lead: [
+                "The estoc is a stiff thrusting sword with no edge. It ignores 2 points of armour beside what every point does, which makes it a weapon for anything in mail or shell.",
+            ],
+            notes: [
+                "Pointed, so it does half damage to bone.",
+                "Sold once [camp] has a palisade.",
+            ],
+            see_also: ["sword", "war_hammer"],
+        ),
+        (
+            id: "great_sword",
+            kind: Item,
+            lead: [
+                "The great sword does 6 damage and 2 more to arms and legs, in one and a half turns a swing. It asks for [[strength|Strength]] 4, and each point short is -1 to hit.",
+            ],
+            notes: [
+                "It takes 8 cells in the pack and weighs 8 stones.",
+            ],
+            see_also: ["two_handed_sword", "long_sword"],
+        ),
+        (
+            id: "pike",
+            kind: Item,
+            lead: [
+                "The pike strikes 3 tiles away, further than any other hand weapon. Whatever steps within 2 tiles of a looter with a level pike takes a free strike. At something adjacent it has -3 to hit.",
+            ],
+            notes: [
+                "[[weapon_moves|Drive back]] puts a creature that got inside the point back in front of it.",
+                "It can strike past the looter's own hired hands, so somebody with a shield in front of it makes the most of it.",
+                "It needs both hands.",
+                "Pointed, so it does half damage to bone.",
+            ],
+            see_also: ["spear", "halberd"],
+        ),
+        (
+            id: "halberd",
+            kind: Item,
+            lead: [
+                "The halberd is an axe with the reach of a [[spear]]. It does 5 damage at up to 2 tiles, and 2 more to arms and legs, in one and a half turns a swing. It needs both hands.",
+            ],
+            notes: [
+                "Sold once [camp] has a palisade.",
+            ],
+            see_also: ["spear", "two_handed_axe"],
+        ),
+        (
+            id: "javelin",
+            kind: Item,
+            lead: [
+                "The javelin is a light spear for throwing, at 8 silver. Its first move, [[weapon_moves|Cast]], throws it up to 5 tiles for 2 more damage and past 1 more point of armour. When it has left the hand, the next one in the pack takes its place.",
+                "It is thrown with [[melee|Melee]] or [[marksmanship|Marksmanship]], whichever is better.",
+            ],
+            notes: [
+                "In the hand it does 3 damage, like a spear with no reach.",
+                "It will spear fish.",
+            ],
+            see_also: ["spear", "shooting"],
+        ),
+        (
+            id: "war_hammer",
+            kind: Item,
+            lead: [
+                "The war hammer does 3 blunt damage and ignores 2 points of armour beside the 1 that every blunt weapon does. Its second move turns the beak on the back of the head to the target.",
+            ],
+            see_also: ["mace", "estoc"],
+        ),
+        (
+            id: "flail",
+            kind: Item,
+            lead: [
+                "The flail does 4 blunt damage, and its chain carries the head round a shield. The shield of an [[oathman]] does not stop it.",
+            ],
+            notes: [
+                "It gives nothing to a parry.",
+            ],
+            see_also: ["mace"],
+        ),
+        (
+            id: "quarterstaff",
+            kind: Item,
+            lead: [
+                "The quarterstaff is a two-handed length of oak for 5 silver. It does 2 blunt damage and adds 2 to a parry. It is light, so it goes by [[agility|Agility]] where that is higher.",
+            ],
+            notes: [
+                "Wood, so it does not rust and has no metal to better it.",
+            ],
+            see_also: ["mace"],
+        ),
+        (
+            id: "bolts",
+            kind: Item,
+            lead: [
+                "Bolts for the [[crossbow]], the [[hand_crossbow]] and the [[heavy_crossbow]], sold in bundles of 20 that share one cell. One goes into the weapon each time it is loaded. About half can be picked up again.",
+            ],
+            see_also: ["crossbow"],
+        ),
+        (
+            id: "sling_stones",
+            kind: Item,
+            lead: [
+                "Round stones for the [[sling]], sold in bundles of 20 that share one cell. They are only needed underground.",
+            ],
+            see_also: ["sling"],
         ),
         (
             id: "shield",
@@ -4227,7 +4458,7 @@
             kind: Item,
             quote: "A short heavy bow on a stock with no butt, a trigger meant for a cord and not a finger, and one bolt. The builders set it in a niche; it will sit as well between two stones.",
             lead: [
-                "A crossbow mechanism is salvaged from a disarmed crossbow trap. With [[crafting|Crafting]] it can be set again as a trap of the looter's own, aimed down a passage to fire on the next creature that comes along.",
+                "A crossbow mechanism is salvaged from a disarmed crossbow trap. With [[crafting|Crafting]] it can be set again as a trap of the looter's own, aimed down a passage to fire on the next creature that comes along. With a [[plank]] for a stock it makes a [[crossbow]] to carry.",
             ],
         ),
         (
@@ -4329,7 +4560,7 @@
             id: "arrows",
             kind: Item,
             lead: [
-                "Arrows for the [[bow]], sold in bundles of 20 that share one cell. Each shot spends one. An arrow that misses or kills may be lying on the ground to pick up again.",
+                "Arrows for the [[bow]], the [[horn_bow]] and the [[long_bow]], sold in bundles of 20 that share one cell. Each shot spends one. An arrow that misses or kills may be lying on the ground to pick up again.",
             ],
         ),
         (

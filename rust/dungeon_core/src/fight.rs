@@ -6,7 +6,7 @@ use crate::actor::{ActorId, ActorKind};
 use crate::ai::State;
 use crate::check::{self, CheckResult, Difficulty, Modifier};
 use crate::combat::{self, AttackRoll, Edge, WeaponStats, UNARMED};
-use crate::entity::{Condition, EquipSlot, ItemId, ItemKind, ItemLocation, StructureId};
+use crate::entity::{Condition, EquipSlot, ItemId, ItemKind, StructureId};
 use crate::geom::GridPos;
 use crate::light::DIM_LIGHT;
 use crate::melee::{Against, Heavy, Shape};
@@ -15,7 +15,7 @@ use crate::path;
 use crate::perk::{self, Perk};
 use crate::rules::{Attribute, Skill};
 use crate::schedule::TURN;
-use crate::weapon_moves::{Needs, WeaponMove};
+use crate::weapon_moves::WeaponMove;
 use crate::world::{Event, World};
 use crate::wound::{self, Hurt, Location, Severity, Wound};
 
@@ -28,7 +28,8 @@ pub enum Blow {
     Heavy,
     /// -2 to hit; the attacker picks the location.
     Aimed(Location),
-    /// An arrow from a bow.
+    /// An arrow from a bow, or whatever else the weapon in hand shoots.
+    /// With a crossbow that is not ready it readies it instead.
     Shot,
     /// A spear's free strike at something stepping up: no stamina.
     Reach,
@@ -40,9 +41,9 @@ pub enum Blow {
 }
 
 impl Blow {
-    /// Whether it is an arrow.
+    /// Whether it is an arrow, a bolt or a stone from a sling.
     pub fn is_shot(self) -> bool {
-        matches!(self, Blow::Shot) || matches!(self, Blow::Move(m) if m.rule().needs == Needs::Shot)
+        matches!(self, Blow::Shot) || matches!(self, Blow::Move(m) if m.rule().needs.is_shot())
     }
 }
 
@@ -214,22 +215,20 @@ impl World {
 
     /// The weapon in hand: the main hand first, then the other, then fists.
     pub fn wielded(&self) -> (Option<ItemId>, WeaponStats) {
-        [EquipSlot::MainHand, EquipSlot::OffHand]
+        let held = [EquipSlot::MainHand, EquipSlot::OffHand].map(|s| self.held(s));
+        let (item, mut weapon) = held
             .into_iter()
-            .filter_map(|s| self.player().equipment[s.index()])
+            .flatten()
             .find_map(|i| self.item(i).kind.weapon().map(|w| (Some(i), w)))
-            .unwrap_or((None, UNARMED))
+            .unwrap_or((None, UNARMED));
+        if held.contains(&None) {
+            weapon.damage += weapon.both;
+        }
+        (item, weapon)
     }
 
     fn held(&self, slot: EquipSlot) -> Option<ItemId> {
         self.player().equipment[slot.index()]
-    }
-
-    /// Arrows somewhere on the looter.
-    pub fn arrows(&self) -> Option<ItemId> {
-        self.carried_items()
-            .into_iter()
-            .find(|i| self.item(*i).kind == ItemKind::Arrows && self.item(*i).count > 0)
     }
 
     /// Damage stopped at a location by what the looter wears there.
@@ -337,7 +336,10 @@ impl World {
         let p = self.player();
         let ch = &p.character;
         let (item, weapon) = self.wielded();
-        let skill = if blow.is_shot() {
+        // A blade that leaves the hand goes by the eye or by the arm.
+        let thrown = matches!(blow, Blow::Move(m) if m.flies())
+            && ch.skill(Skill::Marksmanship) > ch.skill(Skill::Melee);
+        let skill = if blow.is_shot() || thrown {
             Skill::Marksmanship
         } else if item.is_none() {
             Skill::Might
@@ -366,6 +368,10 @@ impl World {
             self.held(EquipSlot::OffHand).is_some() && self.held(EquipSlot::OffHand) != item;
         if weapon.two_handed && off_hand_full {
             parts.push(Modifier::new("one-handed grip", -2));
+        }
+        let short = weapon.strong as i32 - ch.attribute(Attribute::Strength) as i32;
+        if short > 0 {
+            parts.push(Modifier::new("too strong a weapon", -short));
         }
         if ch.fear() >= 2 {
             parts.push(Modifier::new("haunted by dread", -1));
@@ -403,15 +409,18 @@ impl World {
         let there = self.actor(target).pos;
         let light = self.sight().brightness(there);
         if blow.is_shot() {
-            let far = p.pos.distance(there) as i32;
-            if far > 5 {
-                parts.push(Modifier::new("range", -((far - 5 + 2) / 3)));
+            let far = weapon.too_far(p.pos.distance(there) as i32);
+            if far > 0 {
+                parts.push(Modifier::new("range", -far));
             }
             if light <= DIM_LIGHT {
                 parts.push(Modifier::new("dim light", -1));
             }
         } else if light == 0 {
             parts.push(Modifier::new("darkness", -3));
+        }
+        if weapon.close != 0 && p.pos.is_adjacent(there) {
+            parts.push(Modifier::new("inside the point", weapon.close));
         }
         if self.blinded() && !parts.iter().any(|m| m.label == "darkness") {
             parts.push(Modifier::new("blinded", -3));
@@ -442,7 +451,8 @@ impl World {
     }
 
     /// True if the target can be struck from where the looter stands:
-    /// next to them, or two tiles off in a clear line with a reach weapon.
+    /// next to them, or as far off as the weapon reaches in a clear line.
+    /// A hand of the looter's own leans out of the way of the shaft.
     pub fn in_melee_reach(&self, target: ActorId) -> bool {
         let (here, there) = (self.player().pos, self.actor(target).pos);
         if here.level != there.level {
@@ -452,24 +462,12 @@ impl World {
             return true;
         }
         let (dx, dy) = ((there.x - here.x).abs(), (there.y - here.y).abs());
-        self.wielded().1.reach
-            && dx.max(dy) == 2
+        dx.max(dy) <= self.wielded().1.tiles()
             && path::line_clear((here.x, here.y), (there.x, there.y), |x, y| {
                 let cell = GridPos::new(here.level, x, y);
-                !self.is_passable(cell) || self.actor_at(cell).is_some()
-            })
-    }
-
-    /// True if the looter could loose an arrow at the target.
-    pub fn can_shoot(&self, target: ActorId) -> bool {
-        let (here, there) = (self.player().pos, self.actor(target).pos);
-        self.wielded().1.ranged
-            && self.arrows().is_some()
-            && self.is_visible(there)
-            && !self.barrier_between(here, there)
-            && self.sight().brightness(there) > 0
-            && path::line_clear((here.x, here.y), (there.x, there.y), |x, y| {
-                self.blocks_sight(GridPos::new(here.level, x, y))
+                let stands = self.actor_at(cell);
+                let body = stands.is_some_and(|a| a != target && self.hand_of(a).is_none());
+                !self.is_passable(cell) || body
             })
     }
 
@@ -502,17 +500,20 @@ impl World {
         let (_, weapon) = self.wielded();
         if blow == Blow::Shot {
             if !weapon.ranged {
-                return fail("You have no bow in hand.");
+                return fail(&crate::shooting::words().nothing);
             }
-            if self.arrows().is_none() {
-                return fail("You have no arrows.");
+            if self.must_load() {
+                return self.load_weapon(events);
+            }
+            if let Some(why) = self.nothing_to_shoot() {
+                return fail(&why);
             }
             if !self.can_shoot(target) {
                 return fail("You have no clear shot.");
             }
         } else {
             if weapon.ranged {
-                return fail("A bow is no use at arm's length. Shoot, or change weapon.");
+                return fail(&crate::shooting::words().no_club);
             }
             if !self.in_melee_reach(target) {
                 return fail("You can't reach that.");
@@ -528,7 +529,6 @@ impl World {
         self.strike_out(target, blow, events);
         match blow {
             Blow::Reach | Blow::Opening => cost::FREE,
-            Blow::Shot => cost::STEP,
             // A heavy blow with a one-handed weapon takes no longer.
             _ => weapon.turns_x100,
         }
@@ -561,7 +561,10 @@ impl World {
             Blow::Heavy => format!("You swing hard at the {name}"),
             Blow::Aimed(l) => format!("You aim for the {name}'s {}", l.name()),
             Blow::Shot => format!("You shoot at the {name}"),
-            Blow::Reach => format!("Your spear meets the {name}"),
+            Blow::Reach => {
+                let what = weapon_item.map_or("spear", |i| self.item(i).kind.name());
+                format!("Your {what} meets the {name}")
+            }
             Blow::Opening => format!("You strike at the {name}"),
             Blow::Move(m) => m.words().label.replace("{name}", &name),
         };
@@ -570,7 +573,7 @@ impl World {
         let slot = self.record_attack(ActorId::PLAYER, target, blow, &roll, events);
         let here = self.player().pos;
         let swing = match blow {
-            b if b.is_shot() => Sound::BowShot,
+            b if b.is_shot() => self.shot_sound(),
             Blow::Heavy => Sound::SwingHeavy,
             Blow::Move(m) if m.rule().time >= 150 || m.rule().commits => Sound::SwingHeavy,
             _ => Sound::Swing,
@@ -591,7 +594,7 @@ impl World {
             self.player_mut().fumbled = true;
         }
         if blow.is_shot() {
-            self.spend_arrow(target, events);
+            self.spend_shot(target, events);
         }
         if blow == Blow::Shot {
             if self.perk(Perk::QuickNock) {
@@ -695,34 +698,6 @@ impl World {
         self.player_attack(id, Blow::Opening, events);
     }
 
-    fn spend_arrow(&mut self, target: ActorId, events: &mut Vec<Event>) {
-        let Some(arrows) = self.arrows() else { return };
-        self.items[arrows.0 as usize].count -= 1;
-        if self.item(arrows).count == 0 {
-            self.destroy_item(arrows);
-            events.push(Event::Message("That was your last arrow.".into()));
-        }
-        // One in two arrows can be picked up again where it flew.
-        if self.play_rng.range(1, 6) >= 4 {
-            let pos = self.actor(target).pos;
-            let lying = self.levels[pos.level].cell(pos.x, pos.y).and_then(|c| {
-                c.items
-                    .iter()
-                    .copied()
-                    .find(|i| self.item(*i).kind == ItemKind::Arrows)
-            });
-            match lying {
-                Some(stack) => self.items[stack.0 as usize].count += 1,
-                None => {
-                    if let Some(new) = self.spawn_item(ItemKind::Arrows, ItemLocation::Ground(pos))
-                    {
-                        self.items[new.0 as usize].count = 1;
-                    }
-                }
-            }
-        }
-    }
-
     /// Works out the damage of a blow that hit and what it does.
     fn land_blow(
         &mut self,
@@ -746,7 +721,12 @@ impl World {
             slot.finish(events, Impact::Freed);
             return;
         }
-        let strength = self.player().character.attribute(Attribute::Strength) as i32;
+        // A crossbow is as strong in anybody's hands.
+        let strength = if weapon.load > 0 {
+            0
+        } else {
+            self.player().character.attribute(Attribute::Strength) as i32
+        };
         let degrees = roll.degrees as i32 + caught.unaware as i32;
         let part = match own.and_then(|(_, r)| r.at) {
             Some(at) => self.lands_on(target, Blow::Aimed(at), roll.dice),
@@ -1935,6 +1915,7 @@ mod tests {
     use super::*;
     use crate::action::Action;
     use crate::background::Background;
+    use crate::entity::ItemLocation;
     use crate::geom::Dir8;
     use crate::world::{Interaction, InteractionTarget};
 
@@ -2331,13 +2312,65 @@ mod tests {
         assert!(w.in_melee_reach(walker));
     }
 
+    fn put_in_hand(w: &mut World, kind: ItemKind) -> ItemId {
+        let slot = EquipSlot::MainHand;
+        w.player_mut().equipment[slot.index()] = None;
+        let id = w.spawn_item(kind, ItemLocation::Ground(HERE)).unwrap();
+        w.detach(id);
+        assert!(w.equip(id, slot));
+        id
+    }
+
+    #[test]
+    fn a_pike_keeps_things_further_off_and_is_bad_up_close() {
+        let mut w = arena(Background::Warrior, 4);
+        w.player_mut().equipment[EquipSlot::OffHand.index()] = None;
+        put_in_hand(&mut w, ItemKind::Pike);
+        let walker = foe(&mut w, ActorKind::BoneWalker, 3, 0);
+        assert!(w.in_melee_reach(walker));
+        let inside = |w: &World| {
+            let parts = w.attack_parts(walker, Blow::Strike);
+            parts.iter().any(|m| m.label == "inside the point")
+        };
+        assert!(!inside(&w));
+        // It is met before it is adjacent.
+        let mut met = None;
+        for _ in 0..4 {
+            let events = w.perform(Action::Guard);
+            if events
+                .iter()
+                .any(|e| matches!(e, Event::Attack(r) if r.label.starts_with("Your pike meets")))
+            {
+                met = Some(w.actor(walker).pos.distance(HERE));
+                break;
+            }
+        }
+        assert_eq!(met, Some(2));
+        w.actors[walker.0 as usize].pos = HERE.offset(1, 0);
+        assert!(inside(&w));
+        w.actors[walker.0 as usize].pos = HERE.offset(4, 0);
+        assert!(!w.in_melee_reach(walker));
+    }
+
+    #[test]
+    fn a_long_sword_hits_harder_with_both_hands_on_it() {
+        let mut w = arena(Background::Warrior, 4);
+        w.player_mut().equipment[EquipSlot::OffHand.index()] = None;
+        put_in_hand(&mut w, ItemKind::LongSword);
+        assert_eq!(w.wielded().1.damage, 5);
+        let torch = w.spawn_item(ItemKind::Torch, ItemLocation::Ground(HERE));
+        w.detach(torch.unwrap());
+        assert!(w.equip(torch.unwrap(), EquipSlot::OffHand));
+        assert_eq!(w.wielded().1.damage, 3);
+    }
+
     #[test]
     fn a_shot_spends_an_arrow_and_needs_a_clear_line() {
         let mut w = arena(Background::Ranger, 4);
         assert!(w.wielded().1.ranged, "the ranger carries a bow");
         let rats = foe(&mut w, ActorKind::RatPack, 6, 0);
         w.actors[rats.0 as usize].next_time = 100_000;
-        let arrows = w.arrows().unwrap();
+        let arrows = w.shots().unwrap();
         let before = w.item(arrows).count;
         assert!(w.can_shoot(rats));
         let events = w.perform(Action::Interact(

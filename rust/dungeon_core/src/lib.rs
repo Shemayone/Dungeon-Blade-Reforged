@@ -123,6 +123,7 @@ pub mod save;
 pub mod schedule;
 mod secrets;
 pub mod settlement;
+pub mod shooting;
 pub mod silver;
 pub mod sim;
 pub mod snare;

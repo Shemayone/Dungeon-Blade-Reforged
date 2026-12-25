@@ -185,6 +185,11 @@ pub(crate) fn place(w: &mut World, seed: u64) {
             continue;
         };
         let at = w.actor(id).pos;
+        // The dead a hand of the lich chose for itself stay as it had them.
+        let kept = |h: &crate::hand::Hand| h.home.level == at.level && h.home.distance(at) <= 6;
+        if w.hands().iter().any(kept) {
+            continue;
+        }
         let n = there
             .entry((at.level, w.zone_at(at), row.kind))
             .or_default();
@@ -603,6 +608,7 @@ impl World {
             || part == Some(Location::Legs)
             || caught.unaware
             || caught.open
+            || weapon.round
         {
             return None;
         }
@@ -1091,6 +1097,12 @@ mod tests {
         let events = hit(&mut w, id, Blow::Aimed(Location::Head));
         assert!(said(&events, "shield takes it"), "{events:?}");
         assert_eq!(w.actor(id).hits_taken, 0);
+        // A chain goes round it and leaves it whole.
+        arm(&mut w, ItemKind::Flail);
+        let events = hit(&mut w, id, Blow::Aimed(Location::Head));
+        assert!(!said(&events, "shield"), "{events:?}");
+        assert!(w.actor(id).masked);
+        w.actors[id.0 as usize].hits_taken = 0;
         // An axe is what splits one.
         arm(&mut w, ItemKind::TwoHandedAxe);
         let events = hit(&mut w, id, Blow::Aimed(Location::Head));

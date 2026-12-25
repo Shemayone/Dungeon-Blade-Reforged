@@ -560,6 +560,45 @@
    "use": "Bow loosed"
   },
   {
+   "id": "crossbow_shot",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -3,
+   "files": [
+    "res://audio/sfx/crossbow_shot_1.wav",
+    "res://audio/sfx/crossbow_shot_2.wav"
+   ],
+   "use": "Crossbow let off"
+  },
+  {
+   "id": "crossbow_wind",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/crossbow_wind_1.wav",
+    "res://audio/sfx/crossbow_wind_2.wav"
+   ],
+   "use": "Crossbow drawn: creak, ratchet and the catch"
+  },
+  {
+   "id": "sling_shot",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -5,
+   "files": [
+    "res://audio/sfx/sling_shot_1.wav",
+    "res://audio/sfx/sling_shot_2.wav"
+   ],
+   "use": "Sling whirled and a stone let go"
+  },
+  {
    "id": "arrow_hit",
    "kind": "sfx",
    "bus": "SFX",
