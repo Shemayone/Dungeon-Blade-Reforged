@@ -10,7 +10,8 @@
 //! generator's own checks find wrong with it is printed.
 //!
 //! With `house` for the ring it is the twelve kept houses of each game that
-//! are drawn, as `house-<name>-<seed>.ppm`, or only checked.
+//! are drawn, as `house-<name>-<seed>.ppm`, or only checked. With `sunk` it
+//! is the sunk tombs, `sunk-<name>-<seed>-<level>.ppm`.
 
 use dungeon_core::entity::StructureKind;
 use dungeon_core::field::{generate, roll, FieldParams};
@@ -34,6 +35,9 @@ fn draw(world: &World, level: usize, file: &std::path::Path) {
                 Tile::Water { deep: false } => [120, 160, 200],
                 Tile::Water { deep: true } => [50, 90, 160],
                 Tile::EarthFloor => [205, 180, 140],
+                Tile::Chasm => [90, 30, 30],
+                Tile::Span { plank: true } => [220, 150, 60],
+                Tile::Span { plank: false } => [250, 220, 120],
                 Tile::Doorway => [190, 140, 80],
                 Tile::StairsUp | Tile::StairsDown => [60, 200, 80],
                 _ => [232, 228, 220],
@@ -65,6 +69,38 @@ fn draw(world: &World, level: usize, file: &std::path::Path) {
     let mut out = format!("P6\n{w} {h}\n255\n").into_bytes();
     out.extend(px);
     std::fs::write(file, out).expect("the picture is written");
+}
+
+/// The sunk tombs of one game, floor by floor.
+fn sunk(dir: &str, seed: u64) {
+    for (h, tomb) in dungeon_core::wayside::all_tombs(seed) {
+        if !tomb.is_sunk() {
+            continue;
+        }
+        let start = std::time::Instant::now();
+        let (world, wrong) = dungeon_core::wild::first_roll(seed, h).expect("a tomb");
+        let up = world.actors().count() - 1;
+        println!(
+            "{seed} {tomb:?} at {h} in {:?}, {} levels, {} traps, {up} creatures",
+            start.elapsed(),
+            world.levels.len(),
+            world.traps().len(),
+        );
+        for line in wrong {
+            println!("  WRONG {line}");
+        }
+        if dir != "-" {
+            let dir = std::path::Path::new(dir);
+            std::fs::create_dir_all(dir).expect("the folder is made");
+            for level in 1..world.levels.len() - 1 {
+                draw(
+                    &world,
+                    level,
+                    &dir.join(format!("sunk-{tomb:?}-{seed}-{level}.ppm")),
+                );
+            }
+        }
+    }
 }
 
 /// The kept houses of one game.
@@ -107,6 +143,12 @@ fn main() {
         eprintln!("maze_map <outdir, or - to only check> <ring> <seed>...");
         std::process::exit(2);
     };
+    if ring == "sunk" {
+        for seed in seeds {
+            sunk(dir, seed.parse().expect("a seed is a number"));
+        }
+        return;
+    }
     if ring == "house" {
         for seed in seeds {
             houses(dir, seed.parse().expect("a seed is a number"));

@@ -1,0 +1,52 @@
+// Words for the builders' engines and for what happens over a chasm
+// (rust engines.rs and drop.rs). {name} is a creature.
+(
+    // The swinging blade.
+    blade_cuts: "You are standing where the blade goes, and it goes there now.",
+    blade_missed: "You lean back from it. It takes a thread out of your sleeve.",
+    blade_creature: "The blade comes across and goes through the {name}.",
+    // Grave fire.
+    fire_burns: "The holes under your feet cough, and blue fire stands up out of them to your knees.",
+    fire_missed: "You feel it draw breath, and you are off the holes before it lets go.",
+    fire_creature: "Blue fire comes up out of the floor round the {name}.",
+    // The rolling stone.
+    stone_loosed: "The flag sinks under your heel. Along the passage something that has been held back for a very long time is let go. It is round, it fills the passage from wall to wall, and it is coming.",
+    stone_hits: "The stone does not slow down for you.",
+    stone_missed: "You press yourself flat into the angle of the wall and the floor. It goes over with a finger to spare.",
+    stone_creature: "The stone goes over the {name}.",
+    stone_rests: "The stone strikes the end of its track and breaks there. The dust takes a long time to settle.",
+    stone_falls: "The stone runs out of floor. You count, and then you hear it.",
+    stone_heard: "Somewhere behind the walls a great stone rolls, stops, and is quiet.",
+    // The volley.
+    volley_loosed: "A flag clicks. At the end of the line a stone face opens its mouth, and you hear strings drawn.",
+    volley_hits: "An arrow comes down the line and finds you.",
+    volley_missed: "An arrow comes down the line. You turn side on and it goes by.",
+    volley_shield: "An arrow comes down the line and stands in your shield.",
+    volley_creature: "An arrow comes down the line and stands in the {name}.",
+    volley_spent: "The mouth of the stone face clicks on nothing. It has no more.",
+    // A plate somebody knows of and is creeping over.
+    stepped_over: "You set your foot down on the far side of the plate, and then the other one.",
+    not_stepped_over: "Your heel comes down on the edge of the plate.",
+    // Floor that will bear nobody twice.
+    cracks: "The stone under you cracks across and drops a hand's width. It will not hold. Get off it.",
+    gives: "The cracked stone goes. It is some time before it lands.",
+    // Over the chasm.
+    edge: ("Nothing there but air. The floor below is one storey down.",
+           "Nothing there but air. It is {floors} storeys to the bottom."),
+    plank_bends: "The planks bend under your load and something in them lets go. They will not hold you.",
+    wavers: "Halfway through the step there is nothing where your foot wants to be. You go down on your hands and knees and stay there for a breath.",
+    grips: "You go over the side and your hands do not. You hang by them, and then, by bits, you are up again (3 stamina).",
+    slips: "Your hands do not hold.",
+    falls: ("You fall one storey, onto stone.",
+            "You fall, long enough to know it. {floors} storeys."),
+    falls_wet: "You fall {floors}, and black water takes half of it. You come up under it, find the side, and get out with every light drowned.",
+    storey: "one storey",
+    storeys: "{floors} storeys",
+    knocked: "The blow turns you round on a way as wide as your foot.",
+    creature_falls: "The {name} goes over the edge without a sound. The sound comes later.",
+    creature_shoved: "You put your shoulder into the {name}, and there is no floor behind it.",
+    drops: "What was lying there goes down into the dark.",
+    // What the map calls a floor of a sunk tomb.
+    floor: "{tomb}, floor {n}",
+    travel_stops: "There is something ahead that wants watching. From here you pick your own time.",
+)

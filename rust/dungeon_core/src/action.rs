@@ -8,6 +8,7 @@
 use crate::actor::ActorId;
 use crate::check::{self, Difficulty};
 use crate::container::ContainerId;
+use crate::drop::Footing;
 use crate::entity::{EquipSlot, ItemId, ItemLocation, OpenState};
 use crate::entity::{StructureId, StructureKind, Stuck};
 use crate::fight::{Blow, Pending};
@@ -711,7 +712,7 @@ impl World {
             if let Some(spent) = self.sap(target, events) {
                 return spent;
             }
-            events.push(Event::Blocked);
+            events.push(self.at_the_edge(target).unwrap_or(Event::Blocked));
             return cost::FREE;
         }
         // Nose for it: the gas is smelled before the foot comes down.
@@ -831,10 +832,19 @@ impl World {
         if self.player().pos == target {
             self.tread(from, forewarned, events);
         }
+        if self.player().pos == target {
+            let how = match gait {
+                Gait::Sneak | Gait::Back => Footing::Creep,
+                Gait::Walk => Footing::Walk,
+                Gait::Run => Footing::Run,
+            };
+            self.step_out(from, how, events);
+        }
         self.glance_about(events);
         self.pass_lurks(events);
         let probing = gait == Gait::Sneak && self.probe_in_hand();
         self.glance_for_traps(probing, events);
+        self.glance_for_unmarked(events);
         step
     }
 
@@ -1768,6 +1778,7 @@ impl World {
     /// Charges the player `spent` hundredths of a turn and runs every other
     /// actor that is due before the player may act again.
     pub(crate) fn pass_time(&mut self, spent: u32, events: &mut Vec<Event>) {
+        self.topple(events);
         let before = self.time;
         self.start_recovery();
         let fuel_before = self.carried_light().map(|i| (i, self.item(i).fuel));
@@ -1846,6 +1857,8 @@ impl World {
         self.provisions_turn(events);
         self.lore_turn(events);
         self.flood_turn(turns, events);
+        self.engines_turn(turns, events);
+        self.topple(events);
         self.breathe(turns, events);
         self.raise_alarm(turns, events);
         self.cairn_turn(turns, events);

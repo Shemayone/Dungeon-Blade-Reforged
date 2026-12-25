@@ -194,7 +194,9 @@ pub fn crypts_are_whole(world: &World, _: &FieldProfile) -> Vec<String> {
     let c = content();
     let mut wrong = Vec::new();
     let crypts = &world.levels[CRYPTS];
-    let mouths: Vec<(i32, i32)> = world.mounds().iter().map(|(m, _)| (m.x, m.y)).collect();
+    let mut mouths: Vec<(i32, i32)> = world.mounds().iter().map(|(m, _)| (m.x, m.y)).collect();
+    // The graves nothing marks have a way in of their own.
+    mouths.extend(world.engines.unmarked.iter().map(|u| (u.at.x, u.at.y)));
     let under = flood(crypts, &mouths, |x, y| crypts.tile(x, y).is_walkable());
     for y in 0..crypts.height {
         for x in 0..crypts.width {

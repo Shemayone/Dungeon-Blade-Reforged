@@ -1,0 +1,17 @@
+// Burials nothing on the surface tells of (rust unmarked.rs).
+(
+    // To a field, least and most.
+    count: (2, 3),
+    // From how many tiles off one may be noticed in passing, and what a low
+    // sun adds: for so many turns after dawn, and before dark.
+    glance: 3,
+    low_sun: 3,
+    low_turns: 600,
+    // Chambers besides the first, least and most.
+    chambers: (1, 2),
+    noticed: "The grass is a shade greener here, and the edge of the green is straight. Nothing in a field has straight edges but what somebody dug. There is no mound over it.",
+    searched: "You part the turf with your fingers and find a seam in it. It was cut in squares once, and laid back with care. Something is down there that was not meant to be known about.",
+    opened: "The shovel rings. Under the turf lies a slab, and under the slab are steps going down. Whoever is at the foot of them was put here to be forgotten.",
+    name: "Unmarked grave",
+    look: "Turf that was cut once and laid back, a shade greener than the rest. It wants a shovel.",
+)

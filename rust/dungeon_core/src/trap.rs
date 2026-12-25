@@ -38,10 +38,20 @@ pub enum TrapKind {
     Ward,
     /// A stone that shuts the room's doors and lets the water in.
     Water,
+    /// A blade that swings over one tile by the clock (`engines.rs`).
+    Pendulum,
+    /// A plate that lets a great round stone go down the passage.
+    RollingStone,
+    /// A plate that has arrows sent down the whole line.
+    Volley,
+    /// Fire out of the floor, by the clock.
+    GraveFire,
+    /// Floor over a chasm that bears one step.
+    Cracked,
 }
 
 impl TrapKind {
-    pub const ALL: [TrapKind; 14] = [
+    pub const ALL: [TrapKind; 19] = [
         Self::Pit,
         Self::SpikedPit,
         Self::LiddedPit,
@@ -56,6 +66,11 @@ impl TrapKind {
         Self::Slab,
         Self::Ward,
         Self::Water,
+        Self::Pendulum,
+        Self::RollingStone,
+        Self::Volley,
+        Self::GraveFire,
+        Self::Cracked,
     ];
 
     pub fn name(self) -> &'static str {
@@ -74,6 +89,11 @@ impl TrapKind {
             Self::Slab => "falling slab",
             Self::Ward => "warded seal",
             Self::Water => "rising water",
+            Self::Pendulum => "swinging blade",
+            Self::RollingStone => "rolling stone",
+            Self::Volley => "arrow volley",
+            Self::GraveFire => "grave fire",
+            Self::Cracked => "cracked floor",
         }
     }
 
@@ -107,6 +127,21 @@ impl TrapKind {
             Self::Water => {
                 "One flagstone stands a finger proud of the rest, and the foot of every wall is pierced with holes the width of a thumb, stained green below. Tread here and the room shuts and fills."
             }
+            Self::Pendulum => {
+                "A blade as long as a man hangs from a slot in the roof and swings across the passage, one stroke in three turns. It has worn a groove in the floor."
+            }
+            Self::RollingStone => {
+                "One flagstone sits on a lip of air, and the floor along the passage is worn hollow down the middle, as if something round had been tried there. This plate lets it go."
+            }
+            Self::Volley => {
+                "One flagstone sits on a lip of air. At the end of the line, in the wall, there is a stone face with its mouth open."
+            }
+            Self::GraveFire => {
+                "Three flagstones are drilled through like a sieve and burnt black round the holes. Blue fire stands up out of them, goes down, and is a while coming back."
+            }
+            Self::Cracked => {
+                "This stone is cracked across and has nothing under it. It will bear one step, and it will not bear standing on."
+            }
         }
     }
 
@@ -121,18 +156,28 @@ impl TrapKind {
                 (3, 5)
             }
             Self::Water => (4, 5),
+            Self::Pendulum | Self::RollingStone | Self::Volley | Self::Cracked => (2, 5),
+            Self::GraveFire => (3, 5),
         }
     }
 
     /// The skill and difficulty of getting out of its way.
     pub fn avoid(self) -> (Skill, Difficulty) {
         match self {
-            Self::Pit | Self::SpikedPit | Self::Spears | Self::Darts => {
-                (Skill::Dodge, Difficulty::Standard)
-            }
-            Self::LiddedPit | Self::Blade | Self::Block | Self::Crossbow | Self::Slab => {
-                (Skill::Dodge, Difficulty::Hard)
-            }
+            Self::Pit
+            | Self::SpikedPit
+            | Self::Spears
+            | Self::Darts
+            | Self::Volley
+            | Self::GraveFire
+            | Self::Cracked => (Skill::Dodge, Difficulty::Standard),
+            Self::LiddedPit
+            | Self::Blade
+            | Self::Block
+            | Self::Crossbow
+            | Self::Slab
+            | Self::Pendulum
+            | Self::RollingStone => (Skill::Dodge, Difficulty::Hard),
             Self::ChokingGas => (Skill::Brawn, Difficulty::Standard),
             Self::SleepingGas => (Skill::Brawn, Difficulty::Hard),
             Self::PanicGas => (Skill::Guts, Difficulty::Hard),
@@ -152,6 +197,9 @@ impl TrapKind {
             Self::ChokingGas | Self::SleepingGas | Self::PanicGas => 1,
             Self::Ward => 0,
             Self::Water => 4,
+            Self::Pendulum | Self::GraveFire => 0,
+            Self::RollingStone => 7,
+            Self::Volley | Self::Cracked => 3,
         }
     }
 
@@ -171,11 +219,12 @@ impl TrapKind {
     fn sound(self) -> Sound {
         match self {
             k if k.is_pit() => Sound::PitOpen,
-            Self::Blade | Self::Spears => Sound::BladeTrap,
-            Self::Darts | Self::Crossbow => Sound::DartTrap,
+            Self::Blade | Self::Spears | Self::Pendulum => Sound::BladeTrap,
+            Self::Darts | Self::Crossbow | Self::Volley => Sound::DartTrap,
             k if k.is_gas() => Sound::GasHiss,
             Self::Ward => Sound::CurseToll,
             Self::Water => Sound::TrapSpring,
+            Self::GraveFire => Sound::FlameLit,
             _ => Sound::RubbleFall,
         }
     }
@@ -319,7 +368,7 @@ impl World {
     /// they are picking their way (sneaking).
     pub(crate) fn known_trap_ahead(&self, pos: GridPos) -> Option<&'static str> {
         let t = &self.traps[self.floor_trap_at(pos)?];
-        (t.found && t.is_armed()).then_some(t.kind.name())
+        (t.found && t.is_armed() && !t.kind.is_open_work()).then_some(t.kind.name())
     }
 
     // ---- finding -------------------------------------------------------
@@ -546,7 +595,12 @@ impl World {
                 "You let yourself down into the open pit. Getting out the other side is a climb."
                     .into(),
             ));
+        } else if self.traps[id].kind.is_open_work() {
+            // It goes by the clock, not by the foot.
         } else if self.traps[id].is_armed() {
+            if forewarned && self.traps[id].kind.has_plate() && self.steps_over(events) {
+                return;
+            }
             self.spring(id, from, forewarned, events);
         }
     }
@@ -563,7 +617,36 @@ impl World {
         }
     }
 
-    fn avoid_roll(&mut self, kind: TrapKind, forewarned: bool, events: &mut Vec<Event>) -> bool {
+    /// Creeping over a plate the looter knows of.
+    fn steps_over(&mut self, events: &mut Vec<Event>) -> bool {
+        let character = self.player().character.clone();
+        let mut modifiers = self.find_modifiers();
+        modifiers.extend(self.burden_modifier());
+        let result = check::check(
+            &mut self.play_rng,
+            &character,
+            Skill::Dodge,
+            Difficulty::Easy,
+            modifiers,
+        );
+        let over = result.success;
+        events.push(Event::Check(result));
+        let t = crate::engines::words();
+        let line = if over {
+            &t.stepped_over
+        } else {
+            &t.not_stepped_over
+        };
+        events.push(Event::Message(line.clone()));
+        over
+    }
+
+    pub(crate) fn avoid_roll(
+        &mut self,
+        kind: TrapKind,
+        forewarned: bool,
+        events: &mut Vec<Event>,
+    ) -> bool {
         let (skill, difficulty) = kind.avoid();
         let character = self.player().character.clone();
         let mut modifiers = Vec::new();
@@ -621,7 +704,18 @@ impl World {
         let on_it = here == trap.pos && !kind.is_attached();
         let in_reach = on_it || here.is_adjacent(trap.pos);
         self.traps[id].found = true;
-        self.traps[id].sprung = kind != TrapKind::Blade;
+        self.traps[id].sprung = kind != TrapKind::Blade && !kind.is_open_work();
+        if kind.is_engine() {
+            self.make_noise(
+                trap.pos,
+                kind.loudness(),
+                kind.sound(),
+                ActorId::PLAYER,
+                true,
+                events,
+            );
+            return self.spring_engine(id, events);
+        }
         self.make_noise(
             trap.pos,
             kind.loudness(),
@@ -821,6 +915,12 @@ impl World {
                 }
             }
             TrapKind::Water => self.start_flood(id, events),
+            // Handed on above.
+            TrapKind::Pendulum
+            | TrapKind::RollingStone
+            | TrapKind::Volley
+            | TrapKind::GraveFire
+            | TrapKind::Cracked => {}
             TrapKind::Ward => {
                 say(
                     events,

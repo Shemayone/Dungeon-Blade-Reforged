@@ -279,6 +279,9 @@ impl World {
                 0
             };
         found += self.search_for_traps(probed, critical, events);
+        if success {
+            found += self.search_for_unmarked(events);
+        }
         if found == 0 {
             events.push(Event::Message(
                 "You go over the floor and the walls around you and find nothing.".into(),

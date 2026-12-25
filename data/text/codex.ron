@@ -1668,7 +1668,7 @@
             title: "Traps",
             group: "Inside",
             lead: [
-                "Traps are built into the floors, doors and lids of anything the builders wanted left alone. There are fourteen kinds. A found trap is marked on the floor and can be stepped round, disarmed or set off from a distance.",
+                "Traps are built into the floors, doors and lids of anything the builders wanted left alone. There are nineteen kinds. A found trap is marked on the floor and can be stepped round, disarmed or set off from a distance.",
             ],
             sections: [
                 (
@@ -1705,7 +1705,107 @@
                     after: ["The dead know where the traps are. The living do not: a gang or a scavenger can be led over one."],
                 ),
             ],
-            see_also: ["detection", "crafting", "reading_a_cairn"],
+            see_also: ["builders_engines", "detection", "crafting", "reading_a_cairn"],
+        ),
+        (
+            id: "builders_engines",
+            kind: Page,
+            title: "Engines of the old builders",
+            group: "Inside",
+            lead: [
+                "Some traps do not go off once and have done. They go on working, or they set something going that takes a few turns to arrive. The tiles that will be struck when the looter has made the next move are hatched in red, so what counts is where one stands, not how one rolls.",
+                "They are set in straight passages one tile wide, in great barrows and in the maze, from tier 2 down, and on the ways across the chasms of the [[sunk_tombs|sunk tombs]].",
+            ],
+            sections: [
+                (
+                    heading: "By the clock",
+                    list: [
+                        "A swinging blade hangs in plain sight and crosses its one tile every third turn, for 10 damage to whoever is under it. Two or three hang in a row, with a tile between them to wait on.",
+                        "Grave fire comes up through three pierced flagstones every fourth turn, for 6 damage to the legs that armour does nothing about.",
+                        "Nobody is stopped from walking under either. Both can be disarmed from beside them.",
+                    ],
+                ),
+                (
+                    heading: "By a plate, once",
+                    list: [
+                        "A rolling stone is let go behind whoever trod on the plate and comes down the passage at three tiles a turn. It does 14 damage, and armour is no help. Get round a corner or out at the end. It is loud from the first turn to the last.",
+                        "An arrow volley comes out of a stone face at the end of the line: four flights, one every second turn, 6 damage each. The first body on the line stops the arrow. So does a shield, for a looter on guard.",
+                        "A plate that has been found can be stepped over when sneaking, with an Easy [[dodge|Dodge]] roll.",
+                    ],
+                ),
+                (
+                    heading: "Cracked floor",
+                    text: ["A cracked stone over a chasm bears one step. It falls on the turn after, with whatever is on it, and is gone for good."],
+                ),
+                (
+                    heading: "Other people's feet",
+                    text: ["The engines strike whoever is there. The dead do not look where they are going and can be led through a blade, stood in front of an arrow, or left on the track of a stone. Hired hands and dogs mind themselves. Spirits and swarms are not troubled by any of it."],
+                ),
+            ],
+            see_also: ["traps", "chasms", "sunk_tombs"],
+        ),
+        (
+            id: "chasms",
+            kind: Page,
+            title: "Chasms and narrow ways",
+            group: "Inside",
+            lead: [
+                "A chasm goes down through one floor or several. What is at the bottom shows from the edge, darker the deeper it is, and walking at the edge says how many storeys it is.",
+                "The way over is one tile wide, of stone or of planks.",
+            ],
+            sections: [
+                (
+                    heading: "Crossing",
+                    list: [
+                        "Sneaking (S) asks for no roll at all, only time.",
+                        "Walking takes one Easy [[dodge|Dodge]] roll with the first step out. Running takes a Hard one with every step.",
+                        "A load, wounds and darkness count against it. A burdened looter rolls even when sneaking.",
+                        "Missing by 1 or 2 costs a turn on hands and knees. Missing by 3 or more means hanging by the hands: a [[brawn|Brawn]] roll and 3 stamina to get back up, or a fall.",
+                        "Planks do not bear a burdened looter. They break and are gone.",
+                        "A wound taken out there asks for a Standard Dodge roll to keep one's feet.",
+                    ],
+                ),
+                (
+                    heading: "Falling",
+                    list: [
+                        "One storey does 5 damage to the legs, two 9, three 13 and four 17. Armour is no help. Deep water at the bottom takes half of it.",
+                        "Each storey is also 1 dread, and everything near the bottom hears it land.",
+                    ],
+                ),
+                (
+                    heading: "Making use of it",
+                    list: [
+                        "A shove sends whatever has its back to the drop over it, and each storey does it 3 hits. A creature hurt on a narrow way goes over about one time in three.",
+                        "Where a shaft is marked at the edge, a [[rope]] tied there goes straight to the bottom.",
+                        "Anything lying on a floor that falls lies at the bottom afterwards.",
+                    ],
+                ),
+            ],
+            see_also: ["sunk_tombs", "builders_engines", "rope"],
+        ),
+        (
+            id: "unmarked_graves",
+            kind: Page,
+            title: "Unmarked graves",
+            group: "Inside",
+            lead: [
+                "Not everybody was buried to be remembered. A field has two or three graves under level ground, with the turf laid back over them. They are on no map, and nobody at camp counts them among the mounds.",
+            ],
+            sections: [
+                (
+                    heading: "Finding one",
+                    list: [
+                        "The grass over it is a shade greener. Passing within 3 tiles gives one Hard [[detection|Detection]] roll. The light helps by 3 for a while after sunrise and before sunset, when the sun is low.",
+                        "A search (E) within 2 tiles finds it whenever the search itself succeeds.",
+                        "A [[shovel]] opens it (W, on the green square or beside it), and works whether it was noticed first or not.",
+                    ],
+                ),
+                (
+                    heading: "What is in it",
+                    text: ["Two or three small chambers that nobody has been in since. The dead are of tier 1 or 2, among them now and then a priest."],
+                ),
+            ],
+            see_also: ["hidden_burials", "shovel", "burials"],
         ),
         (
             id: "hidden_burials",
@@ -5649,7 +5749,39 @@
                 ),
             ],
             notes: ["No crew digs there and nobody walks past, so a tomb left half done is found as it was."],
-            see_also: ["the_country", "kept_houses", "cairns"],
+            see_also: ["the_country", "sunk_tombs", "kept_houses", "cairns"],
+        ),
+        (
+            id: "sunk_tombs",
+            kind: Page,
+            title: "Sunk tombs",
+            group: "The camp and the road",
+            lead: [
+                "Five hills in the open country have more under them than over them. Below the first crypt lie two to four floors built round a [[chasms|chasm]], and then the bottom. They are the same five in every game, on other hexagons each time, and go on the map as the [[lone_tombs|lone tombs]] do.",
+                "On every floor the stair down is on the far side, so there is no way to the bottom but out over the drop. What guards the crossing is different on each floor. Many have a second way beside the first, of planks or of cracked stone.",
+            ],
+            sections: [
+                (
+                    heading: "The five",
+                    list: [
+                        "The Coin Well, on open ground not far from camp. Tier 2, two floors over the bottom, and water to fall into. It has been given silver for a very long time.",
+                        "The Split Howe, in the woods. Tier 3, three floors along a crack in the rock.",
+                        "The Upside-Down Hill, in the hills. Tier 3, three square floors, each narrower than the one above it.",
+                        "The King on the Post, on marsh or moor. Tier 4, three floors, and a pillar up the middle of all of them with somebody sitting on it.",
+                        "The Long Drop, in the high ground. Tier 5 and four floors.",
+                    ],
+                ),
+                (
+                    heading: "Going down",
+                    list: [
+                        "A shaft is marked at the edge of the first chasm. A [[rope]] tied there goes past every floor to the bottom, and it is also the quickest way out.",
+                        "From tier 3 down an archer may stand on the far side.",
+                        "At the bottom, behind the pit, lies whoever it was dug for, with a [[barrow_lord]] to keep them and the one piece the tomb is known for.",
+                    ],
+                ),
+            ],
+            notes: ["Hired hands who will not go into the maze will not go below the first crypt here either."],
+            see_also: ["chasms", "builders_engines", "lone_tombs"],
         ),
         (
             id: "kept_houses",

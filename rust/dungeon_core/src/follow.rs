@@ -23,7 +23,8 @@ impl World {
     /// the camp or past the maze, and the dead into the open only after
     /// dusk.
     pub(crate) fn may_climb_to(&self, id: ActorId, level: usize) -> bool {
-        if self.camp.level == Some(level) || level > crate::maze::MAZE {
+        if self.camp.level == Some(level) || level > crate::maze::MAZE && self.sunk_here().is_none()
+        {
             return false;
         }
         let Some(stats) = self.actor(id).kind.stats() else {

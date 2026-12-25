@@ -183,6 +183,13 @@ pub enum Tile {
     Boards {
         water: bool,
     },
+    /// Nothing underfoot: the floor of some level below shows at the
+    /// bottom of it (`drop.rs`).
+    Chasm,
+    /// A way over a chasm, one tile wide, of stone or of planks.
+    Span {
+        plank: bool,
+    },
 }
 
 impl Tile {
@@ -215,6 +222,7 @@ impl Tile {
             | Tile::StairsUp
             | Tile::Doorway
             | Tile::Boards { .. }
+            | Tile::Span { .. }
             | Tile::Water { deep: false } => true,
             Tile::Mound(piece) => piece == MOUND_ENTRANCE,
             Tile::Void
@@ -223,6 +231,7 @@ impl Tile {
             | Tile::Bog { .. }
             | Tile::Tree { .. }
             | Tile::Crag { .. }
+            | Tile::Chasm
             | Tile::Water { deep: true } => false,
         }
     }
@@ -231,7 +240,10 @@ impl Tile {
     pub fn is_opaque(self) -> bool {
         match self.growth() {
             Some(growth) => growth.hides(),
-            None => !self.is_walkable() && !matches!(self, Tile::Bog { .. } | Tile::Water { .. }),
+            None => {
+                !self.is_walkable()
+                    && !matches!(self, Tile::Bog { .. } | Tile::Water { .. } | Tile::Chasm)
+            }
         }
     }
 
@@ -249,14 +261,14 @@ impl Tile {
     /// The tile number the GameMaker project used for this tile.
     pub fn legacy_id(self) -> u32 {
         match self {
-            Tile::Void => 0,
+            Tile::Void | Tile::Chasm => 0,
             Tile::Grass { .. }
             | Tile::Path
             | Tile::Bog { .. }
             | Tile::Tree { .. }
             | Tile::Boards { .. }
             | Tile::Crag { .. } => 1,
-            Tile::EarthFloor | Tile::Water { .. } => 10,
+            Tile::EarthFloor | Tile::Water { .. } | Tile::Span { .. } => 10,
             Tile::Pillar => 14,
             Tile::StoneFloor { variant } => 10 + variant as u32,
             Tile::Wall(WallPiece::Horizontal(v)) => 14 + v as u32,

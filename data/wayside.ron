@@ -1,7 +1,7 @@
-// What stands by the way in the open country: the four lone tombs, and
+// What stands by the way in the open country: the lone tombs, and
 // what grows wild (rust/dungeon_core/src/wayside.rs).
 (
-    // Each of the four lies on another hexagon in every new game.
+    // Each of them lies on another hexagon in every new game.
     // ground: the kinds of ground of data/country.ron it can stand on.
     // far: turns on foot from the camp, least and most.
     // footprint: tiles of the hill. plan: how it is laid out inside
@@ -21,6 +21,36 @@
         (tomb: Door, ground: ["hills"], far: (1800, 7200), footprint: (18, 14), plan: "Coil",
          state: "sealed", tier: 4, rank: Noble, lord: true, wet: false, stones: Gate,
          prize: ArmRing, make: Gold),
+        // The five with floors under them, round a chasm (shafts.rs). They
+        // are laid out after all else, so nothing else moved for them.
+        // sunk: how the chasm is cut, half its width and height, whether
+        // water stands at the bottom, and the floors from the top: the way
+        // over that lasts, and the other one, if any.
+        (tomb: Well, ground: ["meadow", "farmland", "moor"], far: (700, 3000), footprint: (14, 12), plan: "Court",
+         state: "buried", tier: 2, rank: Priest, lord: true, wet: false, stones: Ring,
+         prize: Necklace, make: Gold,
+         sunk: Some((shape: Round, half: (6, 6), pool: true,
+                     floors: [(Plain, Some(Planks)), (Blades, None)]))),
+        (tomb: Split, ground: ["oaks", "pines"], far: (1200, 5400), footprint: (18, 12), plan: "Stalls",
+         state: "buried", tier: 3, rank: Warrior, lord: true, wet: false, stones: Avenue,
+         prize: ArmRing, make: Gold,
+         sunk: Some((shape: Rift, half: (5, 12), pool: false,
+                     floors: [(Plain, Some(Planks)), (Arrows, Some(Cracked)), (Blades, Some(Planks))]))),
+        (tomb: Steps, ground: ["hills"], far: (1200, 7200), footprint: (18, 14), plan: "Cross",
+         state: "sealed", tier: 3, rank: Noble, lord: true, wet: false, stones: Gate,
+         prize: Chalice, make: Gold,
+         sunk: Some((shape: Stepped, half: (12, 11), pool: false,
+                     floors: [(Stone, Some(Planks)), (Blades, Some(Cracked)), (Arrows, None)]))),
+        (tomb: Post, ground: ["marsh", "moor"], far: (2000, 9000), footprint: (16, 14), plan: "Coil",
+         state: "sealed", tier: 4, rank: Noble, lord: true, wet: false, stones: Table,
+         prize: Torc, make: Gold,
+         sunk: Some((shape: Post, half: (10, 9), pool: true,
+                     floors: [(Blades, Some(Planks)), (Arrows, Some(Cracked)), (Plain, None)]))),
+        (tomb: Drop, ground: ["mountains", "hills"], far: (3000, 14400), footprint: (18, 14), plan: "PassageGrave",
+         state: "sealed", tier: 5, rank: Royal, lord: true, wet: false, stones: Gate,
+         prize: GemNecklace, make: Gold,
+         sunk: Some((shape: Round, half: (8, 7), pool: false,
+                     floors: [(Blades, Some(Planks)), (Stone, Some(Cracked)), (Arrows, Some(Planks)), (Blades, Some(Cracked))]))),
     ],
     // The chance in percent that a digger met on the way, who has been
     // got to talk, knows of one that is not on the map yet.

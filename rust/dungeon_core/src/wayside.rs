@@ -1,10 +1,11 @@
-//! What stands by the way in the open country: four lone tombs, and what
+//! What stands by the way in the open country: nine lone tombs, and what
 //! grows wild and is worth picking.
 //!
 //! A lone tomb is one great barrow by itself, laid out to a plan of its
 //! own, with stones set before it and something laid inside for whoever
-//! it was raised for. The four are the same in every game and lie in
-//! other places in each ([`lone_tombs`]). They go on the map when they
+//! it was raised for. Five of them are sunk: built down round a chasm
+//! ([`crate::shafts`]). The nine are the same in every game and lie in
+//! other places in each ([`all_tombs`]). They go on the map when they
 //! come in sight, or when somebody tells of one ([`World::hear_of_tomb`]).
 //!
 //! Plants stand on the ground of the hexagons, each kind on its own kind
@@ -14,7 +15,7 @@
 //! They can be looked for from the map as well ([`World::forage`]).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
@@ -32,17 +33,38 @@ use crate::tile::Tile;
 use crate::world::{Event, World};
 use crate::wound::Severity;
 
-/// One of the four lone tombs.
+/// One of the lone tombs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Tomb {
     Howe,
     Table,
     Ring,
     Door,
+    /// The five with a chasm under them (`shafts.rs`).
+    Well,
+    Split,
+    Steps,
+    Post,
+    Drop,
 }
 
 impl Tomb {
-    pub const ALL: [Tomb; 4] = [Self::Howe, Self::Table, Self::Ring, Self::Door];
+    pub const ALL: [Tomb; 9] = [
+        Self::Howe,
+        Self::Table,
+        Self::Ring,
+        Self::Door,
+        Self::Well,
+        Self::Split,
+        Self::Steps,
+        Self::Post,
+        Self::Drop,
+    ];
+
+    /// Whether floors lie under its crypt, round a chasm.
+    pub fn is_sunk(self) -> bool {
+        self.def().sunk.is_some()
+    }
 
     pub(crate) fn def(self) -> &'static TombDef {
         let found = data().tombs.iter().find(|t| t.tomb == self);
@@ -137,9 +159,17 @@ pub(crate) struct TombDef {
     stones: Stones,
     prize: ItemKind,
     make: Make,
+    /// What lies under the crypt, if anything does.
+    #[serde(default)]
+    pub sunk: Option<crate::shafts::Sunk>,
 }
 
 impl TombDef {
+    #[cfg(test)]
+    pub(crate) fn prize_kind(&self) -> ItemKind {
+        self.prize
+    }
+
     pub fn hill(&'static self) -> Hill {
         Hill {
             footprint: self.footprint,
@@ -184,6 +214,11 @@ impl WaysideData {
             };
             if plan_named(&row.plan).is_none() {
                 return bad(&format!("no floor plan is called {}", row.plan));
+            }
+            if let Some(sunk) = &row.sunk {
+                if !(1..=4).contains(&sunk.floors.len()) || sunk.half.0 < 5 || sunk.half.1 < 5 {
+                    return bad(&format!("{tomb:?} has no chasm that can be cut"));
+                }
             }
             if row.footprint.0 < 8 || row.footprint.1 < 8 {
                 return bad(&format!("{tomb:?} is too small for a crypt"));
@@ -331,14 +366,48 @@ pub struct Rambles {
     pub(crate) calmed: Option<u64>,
 }
 
-/// Where the four tombs lie in a game of this seed.
+/// Where the four tombs that are not sunk lie in a game of this seed.
 pub fn lone_tombs(seed: u64) -> BTreeMap<Hex, Tomb> {
-    let m = map();
     let cairns = crate::wild::lone_cairns(seed);
+    let rng = stage_rng(seed, "lone tombs");
+    spread(false, rng, |h| cairns.contains_key(h))
+}
+
+/// Where the sunk ones lie: chosen after everything else that stands in
+/// the open country, so that nothing of it had to move for them.
+fn sunk_tombs(seed: u64) -> BTreeMap<Hex, Tomb> {
+    let mut held: BTreeSet<Hex> = crate::wild::lone_cairns(seed).into_keys().collect();
+    held.extend(lone_tombs(seed).into_keys());
+    held.extend(crate::landmarks::landmarks(seed).into_keys());
+    held.extend(crate::delves::kept_houses(seed).into_keys());
+    held.extend(crate::homes::homes(seed).into_keys());
+    let rng = stage_rng(seed, "sunk tombs");
+    spread(true, rng, |h| held.contains(h))
+}
+
+/// Every tomb that lies by itself in the country, the sunk ones too. It is
+/// asked for with every step over the map, so the last answer is kept.
+pub fn all_tombs(seed: u64) -> BTreeMap<Hex, Tomb> {
+    static LAST: Mutex<Option<(u64, BTreeMap<Hex, Tomb>)>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, tombs)) = last.as_ref().filter(|(s, _)| *s == seed) {
+        return tombs.clone();
+    }
+    let mut tombs = lone_tombs(seed);
+    tombs.extend(sunk_tombs(seed));
+    *last = Some((seed, tombs.clone()));
+    tombs
+}
+
+fn spread(
+    sunk: bool,
+    mut rng: crate::rng::Rng,
+    held: impl Fn(&Hex) -> bool,
+) -> BTreeMap<Hex, Tomb> {
+    let m = map();
     let near = m.near_camp();
-    let mut rng = stage_rng(seed, "lone tombs");
     let mut found: BTreeMap<Hex, Tomb> = BTreeMap::new();
-    for def in &data().tombs {
+    for def in data().tombs.iter().filter(|t| t.sunk.is_some() == sunk) {
         let fit = |h: &Hex, least: u64, most: u64| {
             def.ground.contains(&m.ground(*h).key)
                 && m.from_camp(*h)
@@ -346,7 +415,7 @@ pub fn lone_tombs(seed: u64) -> BTreeMap<Hex, Tomb> {
                 && !m.on_road(*h)
                 && !m.is_place(*h)
                 && !near.contains(h)
-                && !cairns.contains_key(h)
+                && !held(h)
                 && !found.contains_key(h)
                 && !m.beside(*h).iter().any(|b| found.contains_key(b))
         };
@@ -502,7 +571,7 @@ impl World {
 
     /// The lone tomb on a hexagon, known or not.
     pub(crate) fn tomb_on(&self, h: Hex) -> Option<Tomb> {
-        lone_tombs(self.region.as_ref()?.seed).get(&h).copied()
+        all_tombs(self.region.as_ref()?.seed).get(&h).copied()
     }
 
     /// The lone tombs on the map, and whether each has been gone into.
@@ -511,7 +580,7 @@ impl World {
             return Vec::new();
         };
         let known = &self.wayside.rambles;
-        lone_tombs(region.seed)
+        all_tombs(region.seed)
             .into_iter()
             .filter(|(_, t)| known.tombs.contains(t))
             .map(|(h, t)| (h, t, known.entered.contains(&t)))
@@ -523,7 +592,7 @@ impl World {
         let Some(region) = &self.region else {
             return;
         };
-        let all = lone_tombs(region.seed);
+        let all = all_tombs(region.seed);
         if self.wayside.rambles.tombs.len() == all.len() {
             return;
         }
@@ -538,7 +607,7 @@ impl World {
 
     /// The lone tomb nearest to the camp that is not on the map.
     pub(crate) fn unheard_tomb(&self) -> Option<(Hex, Tomb)> {
-        lone_tombs(self.region.as_ref()?.seed)
+        all_tombs(self.region.as_ref()?.seed)
             .into_iter()
             .filter(|(_, t)| !self.wayside.rambles.tombs.contains(t))
             .min_by_key(|(h, _)| map().from_camp(*h))
@@ -546,7 +615,7 @@ impl World {
 
     /// Marks every lone tomb on these hexagons, and names the new ones.
     pub(crate) fn mark_tombs(&mut self, view: &BTreeSet<Hex>) -> Vec<String> {
-        let all = self.region.as_ref().map(|r| lone_tombs(r.seed));
+        let all = self.region.as_ref().map(|r| all_tombs(r.seed));
         let near = all.unwrap_or_default().into_iter();
         near.filter(|(h, t)| view.contains(h) && self.wayside.rambles.tombs.insert(*t))
             .map(|(_, t)| t.words().name.clone())
@@ -827,7 +896,7 @@ impl World {
         let on_map = if let Some(n) = what.strip_prefix("tomb ") {
             let n: usize = n.parse().unwrap_or(0);
             let seed = self.region.as_ref().map_or(0, |r| r.seed);
-            lone_tombs(seed)
+            all_tombs(seed)
                 .into_iter()
                 .find(|(_, t)| Tomb::ALL.get(n) == Some(t))
                 .map(|(h, _)| h)
@@ -928,13 +997,13 @@ mod tests {
     }
 
     #[test]
-    fn four_tombs_lie_apart_on_ground_of_their_own_and_elsewhere_every_game() {
+    fn the_tombs_lie_apart_on_ground_of_their_own_and_elsewhere_every_game() {
         let m = map();
         let mut places = BTreeSet::new();
         for seed in 0..60 {
-            let all = lone_tombs(seed);
-            assert_eq!(all.len(), 4, "seed {seed}");
-            assert_eq!(all, lone_tombs(seed));
+            let all = all_tombs(seed);
+            assert_eq!(all.len(), Tomb::ALL.len(), "seed {seed}");
+            assert_eq!(all, all_tombs(seed));
             let cairns = wild::lone_cairns(seed);
             for (h, tomb) in &all {
                 let def = tomb.def();
@@ -951,7 +1020,7 @@ mod tests {
     #[test]
     fn every_tomb_is_one_great_barrow_as_its_row_has_it() {
         for seed in 1..4 {
-            for (h, tomb) in lone_tombs(seed) {
+            for (h, tomb) in all_tombs(seed) {
                 let def = tomb.def();
                 let w = wild::generate(seed, h);
                 assert_eq!(wild::faults(&w), Vec::<String>::new(), "{seed} {tomb:?}");
@@ -986,7 +1055,7 @@ mod tests {
     #[test]
     fn a_tomb_goes_on_the_map_when_it_is_in_sight_or_told_of() {
         let mut w = abroad(7, map().camp());
-        let all = lone_tombs(seed_of(&w));
+        let all = all_tombs(seed_of(&w));
         assert!(w.tombs_known().is_empty());
         let (h, tomb) = all.iter().next().unwrap();
         let mut events = Vec::new();
@@ -998,7 +1067,7 @@ mod tests {
             assert!(!line.contains('['));
             told += 1;
         }
-        assert_eq!(before + told, 4);
+        assert_eq!(before + told, Tomb::ALL.len());
         assert!(w.tombs_known().iter().all(|(h, ..)| w.country_seen(*h)));
         let kept: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
         assert_eq!(kept.wayside, w.wayside);
@@ -1007,7 +1076,7 @@ mod tests {
     #[test]
     fn a_looter_goes_down_to_a_tomb_and_what_they_know_goes_home_with_them() {
         let mut w = abroad(7, map().camp());
-        let (h, tomb) = lone_tombs(seed_of(&w)).into_iter().next().unwrap();
+        let (h, tomb) = all_tombs(seed_of(&w)).into_iter().next().unwrap();
         w.country.at = Some(h);
         let mut shelf = MemoryShelf::default();
         let events = wild::enter(&mut w, &mut shelf, &mut |_| {}).unwrap();
@@ -1022,14 +1091,15 @@ mod tests {
         w.within_tomb(h, &mut events);
         assert_eq!(said(&events), tomb.words().within);
         wild::to_map(&mut w, &mut shelf).unwrap();
-        assert_eq!(w.tombs_known(), vec![(h, tomb, true)]);
+        let been: Vec<_> = w.tombs_known().into_iter().filter(|t| t.2).collect();
+        assert_eq!(been, vec![(h, tomb, true)]);
     }
 
     #[test]
     fn ground_walked_before_there_were_tombs_is_made_again_with_one() {
         let mut w = abroad(7, map().camp());
         let seed = seed_of(&w);
-        let h = *lone_tombs(seed).keys().next().unwrap();
+        let h = *all_tombs(seed).keys().next().unwrap();
         let mut bare = wild::generate(seed, nearest("hills"));
         bare.mounds.clear();
         bare.wild.ground = Some(h);

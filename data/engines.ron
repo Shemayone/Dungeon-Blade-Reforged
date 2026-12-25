@@ -1,0 +1,40 @@
+// The builders' engines, and what a narrow way over a chasm asks of
+// whoever crosses it (rust/dungeon_core/src/engines.rs and drop.rs). Their
+// words are in data/text/engines.ron. What each is called and what gives it
+// away is with the other traps, in trap.rs.
+(
+    // The swinging blade comes across its one tile every so many turns, in
+    // plain sight. harm: what it does to a looter, before armour. hits: to
+    // anything else.
+    blade: (every: 3, harm: 10, hits: 2),
+    // Grave fire comes up out of its row of holes the same way.
+    fire: (every: 4, harm: 6, hits: 2),
+    // speed: tiles the stone rolls in a turn. Armour is no help under it.
+    // loud: how far it is heard as it rolls, and where it stops.
+    stone: (speed: 3, harm: 14, hits: 6, loud: 7),
+    // Arrows down the whole line, one flight every so many turns, so many
+    // times over, and then it is empty.
+    volley: (every: 2, flights: 4, harm: 6, hits: 1),
+
+    // Falling: harm to the legs for so many floors at once, one to four.
+    // Deep enough water at the bottom halves it. hits: to anything else,
+    // for each floor. dread: for each floor.
+    fall: (harm: (5, 9, 13, 17), hits: 3, dread: 1),
+    // The step out over nothing: what a looter who walks, and one who runs,
+    // must reach. Creeping asks for no check, unless the load is too much.
+    // grip: the turns and the stamina it takes to get back up after hanging
+    // on by the hands. topple: chance in a hundred that a creature that is
+    // hurt out there goes over the side.
+    span: (grip_stamina: 3, topple: 35),
+
+    // Where they are set in a new field, on a stream of their own. Only in
+    // straight passages one tile wide. For each kind: the tiers it is built
+    // in, the shortest passage, the chance in a hundred for a passage that
+    // would do, and the most of them under one mound or in one district.
+    places: [
+        (kind: Pendulum, tiers: (2, 5), least: 5, share: 16, most: 2),
+        (kind: RollingStone, tiers: (2, 5), least: 11, share: 45, most: 1),
+        (kind: Volley, tiers: (2, 5), least: 8, share: 22, most: 1),
+        (kind: GraveFire, tiers: (3, 5), least: 6, share: 14, most: 1),
+    ],
+)

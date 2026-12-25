@@ -362,6 +362,7 @@ pub struct World<
     Hound = crate::dog::Kennel,
     Yard = crate::homes::Yard,
     Stalls = crate::beasts::Stable,
+    Works = crate::engines::Engines,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -670,6 +671,9 @@ pub struct World<
     pub(crate) yard: Yard,
     /// The looter's horses and mules (`beasts.rs`).
     pub(crate) stable: Stalls,
+    /// The builders' engines (`engines.rs`), and the burials nothing on
+    /// the surface tells of (`unmarked.rs`).
+    pub(crate) engines: Works,
 }
 
 impl World {
@@ -822,6 +826,7 @@ impl World {
             kennel: Default::default(),
             yard: Default::default(),
             stable: Default::default(),
+            engines: Default::default(),
         }
     }
 

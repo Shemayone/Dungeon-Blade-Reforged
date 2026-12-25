@@ -941,6 +941,7 @@ impl World {
             self.mourner_strikes(target, events);
         }
         self.necro_hurt(target, hits, events);
+        self.rocked(target);
         let stats = self.combat_stats(target).expect("creatures have stats");
         let kind = self.actor(target).kind;
         let name = kind.name();
@@ -1126,6 +1127,8 @@ impl World {
             events.push(Event::Message(
                 perk::words().say("heave", &[("name", name)]),
             ));
+        } else if self.shoved_over(target, beyond, events) {
+            // It is told where it goes.
         } else if open(self, beyond) {
             self.actors[target.0 as usize].pos = beyond;
             events.push(Event::ActorMoved {
@@ -1569,6 +1572,9 @@ impl World {
             let cause = format!("Finished where they lay by {}", from.name());
             self.die(cause, events);
             return Impact::Fell;
+        }
+        if wounded {
+            self.rocked(ActorId::PLAYER);
         }
         let place = location.name();
         let stopped = if armour > 0 {

@@ -190,7 +190,7 @@ impl World {
 
     pub(crate) fn finish_dig(&mut self, at: GridPos, events: &mut Vec<Event>) {
         self.dug.push(at);
-        if self.open_odd_grave(at, events) {
+        if self.dig_into_unmarked(at, events) || self.open_odd_grave(at, events) {
             return;
         }
         let r = rules();

@@ -1311,7 +1311,7 @@ mod tests {
     }
 
     #[test]
-    fn the_four_lone_tombs_hold_somebody_with_a_name() {
+    fn the_lone_tombs_with_no_floors_under_them_hold_somebody_with_a_name() {
         for (tomb, who) in &rules().tombs {
             let mut w = room();
             let id = grave(&mut w, StructureKind::Sarcophagus, 1, Lying::Restless);
@@ -1321,7 +1321,8 @@ mod tests {
             assert_eq!(w.dead_in(coffin).and_then(Dead::who), Some(*who));
             assert_eq!(w.structure(id).burial.unwrap().lying, Some(Lying::Quiet));
         }
-        assert_eq!(rules().tombs.len(), Tomb::ALL.len());
+        let level = Tomb::ALL.into_iter().filter(|t| !t.is_sunk());
+        assert_eq!(rules().tombs.len(), level.count());
     }
 
     #[test]

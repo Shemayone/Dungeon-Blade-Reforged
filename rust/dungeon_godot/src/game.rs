@@ -994,10 +994,17 @@ impl INode2D for Game {
                         );
                     }
                 }
+                if pos.level == 0 && self.world.unmarked_at(pos) {
+                    crate::engines::turf(&self.art, &mut canvas, at);
+                }
                 // Traps the looter knows of, and gas hanging in the air.
                 for t in self.world.found_traps_at(pos) {
                     let trap = &self.world.traps()[t];
                     if trap.disarmed && !trap.kind.is_pit() {
+                        continue;
+                    }
+                    let (art, time) = (&self.art, self.anim_time);
+                    if crate::engines::trap(art, &self.world, &mut canvas, t, at, time) {
                         continue;
                     }
                     if !self.art.trap(&mut canvas, trap, hovered, at) {
@@ -1454,6 +1461,7 @@ impl Game {
         }
 
         let coming = self.world.coming();
+        crate::engines::moving(&self.art, &self.world, &mut canvas, self.anim_time);
         crate::melee_ui::ground(&mut canvas, &self.world, &coming, self.anim_time);
         let words = self.theme.as_ref().and_then(|t| t.get_default_font());
 
@@ -2814,6 +2822,18 @@ impl Game {
             }
         }
         GString::from(self.world.homes_line().as_str())
+    }
+
+    /// The sunk tombs and what keeps them, for the test scripts, which can
+    /// put the looter somewhere in one first (`World::qa_sunk`).
+    #[func]
+    fn sunk_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            self.world.qa_sunk(&what.to_string());
+            self.qa_look_again();
+            self.refresh_ui();
+        }
+        GString::from(&self.world.sunk_line())
     }
 
     /// The kept houses, for the test scripts, which can put the looter by
@@ -6104,6 +6124,27 @@ impl Game {
                     continue;
                 }
                 let look = self.ground_look(pos, cell);
+                if matches!(
+                    look.tile,
+                    dungeon_core::Tile::Chasm | dungeon_core::Tile::Span { .. }
+                ) {
+                    crate::engines::chasm(&self.art, &self.world, canvas, pos, look.tile, at);
+                    continue;
+                }
+                // Steps that were under the turf.
+                if level == 0
+                    && look.tile == dungeon_core::Tile::StairsDown
+                    && self.art.tile(
+                        canvas,
+                        dungeon_core::Tile::Grass { variant: 0 },
+                        false,
+                        None,
+                        at,
+                    )
+                    && crate::engines::steps(&self.art, canvas, at)
+                {
+                    continue;
+                }
                 if level == 0
                     && (matches!(
                         look.tile,
@@ -6426,12 +6467,20 @@ impl Game {
         let (x0, y0, x1, y1) = self.chunk_cells(level, cx, cy);
         // Crypt bevels, and the corners of the ground, depend on the
         // remembered neighbour across a chunk edge.
-        let margin = i32::from(level <= 1);
+        let margin = i32::from(level <= 1 || self.world.sunk_here().is_some());
         for y in (y0 - margin).max(0)..(y1 + margin).min(map.height) {
             for x in (x0 - margin).max(0)..(x1 + margin).min(map.width) {
                 let pos = GridPos::new(level, x, y);
                 match map.cell(x, y).filter(|_| self.world.is_remembered(pos)) {
-                    Some(cell) => self.ground_look(pos, cell).hash(&mut hasher),
+                    Some(cell) => {
+                        self.ground_look(pos, cell).hash(&mut hasher);
+                        // What shows through it may fall in too.
+                        if self.world.is_chasm(pos) || self.world.is_span(pos) {
+                            let foot = self.world.floor_under(pos);
+                            foot.map(|p| (p.level, self.world.levels[p.level].tile(p.x, p.y)))
+                                .hash(&mut hasher);
+                        }
+                    }
                     None => 0u8.hash(&mut hasher),
                 }
             }
@@ -7416,6 +7465,7 @@ impl Game {
             _ if self.world.at_camp() => Place::Camp,
             0 => Place::Field,
             1 => Place::Crypt,
+            _ if self.world.sunk_here().is_some() => Place::Maze,
             2 => Place::Maze,
             _ => Place::Deep,
         };
@@ -9638,6 +9688,12 @@ impl Game {
         }
     }
 
+    /// A floor of a sunk tomb: its name, and how far down it is.
+    fn sunk_name(&self, level: usize) -> String {
+        let tomb = self.world.sunk_here().expect("a sunk tomb");
+        dungeon_core::engines::floor_name(&tomb.words().name, level - 1)
+    }
+
     /// What the map of the country calls the open ground in hand.
     fn wild_name(&self) -> Option<String> {
         let h = self.world.in_the_wild()?;
@@ -10028,6 +10084,9 @@ impl Game {
             }
             Tile::StairsDown | Tile::StairsUp => [226, 190, 96],
             Tile::StoneFloor { .. } | Tile::Doorway => stone,
+            Tile::Chasm => [16, 13, 20],
+            Tile::Span { plank: true } => [146, 110, 70],
+            Tile::Span { plank: false } => [198, 186, 160],
             Tile::Void => [0, 0, 0],
         });
         // What is in view now is brighter than what is remembered.
@@ -10202,6 +10261,7 @@ impl Game {
                 0 if self.world.village_ground() => dungeon_core::country::words().village.clone(),
                 0 => self.wild_name().unwrap_or_else(|| "The moor".to_string()),
                 1 => "Under the mounds".to_string(),
+                n if self.world.sunk_here().is_some() => self.sunk_name(n),
                 _ => "The maze".to_string(),
             }
         };

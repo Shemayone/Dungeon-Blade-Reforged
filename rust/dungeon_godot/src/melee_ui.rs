@@ -37,6 +37,7 @@ fn faded(c: Color, a: f32) -> Color {
 pub(crate) fn ground(c: &mut Gd<CanvasItem>, world: &World, coming: &[Coming], time: f64) {
     let beat = (0.5 + 0.5 * (time * 6.0).sin()) as f32;
     let mut marked: Vec<GridPos> = coming.iter().flat_map(|m| m.tiles.clone()).collect();
+    marked.extend(world.struck_next());
     marked.sort_by_key(|p| (p.y, p.x));
     marked.dedup();
     for p in marked {

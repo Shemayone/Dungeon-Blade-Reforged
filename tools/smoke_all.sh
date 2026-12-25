@@ -90,6 +90,7 @@ SECOND=(
   "wayside wayside wayside 7"
   "landmarks landmarks landmarks 7"
   "delves delves delves 7"
+  "sunk sunk sunk 7"
   "surroundings surroundings surroundings 7"
   "wildlife wildlife wildlife 7"
   "spots spots spots 7"

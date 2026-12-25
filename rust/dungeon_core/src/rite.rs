@@ -724,7 +724,7 @@ impl World {
 
     /// The tier of the place a cell is in.
     pub fn tier_at(&self, here: GridPos) -> u8 {
-        if here.level == MAZE {
+        if here.level == MAZE && self.sunk_here().is_none() {
             return self.district_at(here).map_or(1, |d| d.tier).clamp(1, 5);
         }
         (0..self.rooms.len())
