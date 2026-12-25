@@ -57,7 +57,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 88.** From 48 on, every release's save must load in every later build (section 13).
+- **Save version 89.** From 48 on, every release's save must load in every later build (section 13).
 - **Numbers to expect from a clean checkout:** 1422 passing core library tests (9 ignored), the integration tests in `rust/dungeon_core/tests`, 53 front-end tests, 107 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
@@ -372,7 +372,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `mist.rs`, `godot/mist.gdshader` | The moor's fog covers scenery and figures. The `Foreground` node holds targeting, status marks and combat feedback. The `road` run checks drifting pixels, clicks passing through and rain clearing the mist. The `chambers` run uses `qa_mist_crew` to place two torchlit rivals by the cairn, compares them with and without night mist, and checks that the crypt stays clear. |
 | `homes.rs` | The houses of the open country in one piece, with smoke and lit windows, their yards and their people |
 | `dog.rs` | The looter's dog, running from the tile it was on to the one the rules have it on, and its shadow |
-| `beasts.rs` | The looter's horses and mules, standing, grazing, walking behind and ridden (`draw_mount` lays the rider's legs over the beast; the looter's own figure is drawn `SEAT` pixels higher) |
+| `beasts.rs` | The looter's horses and mules, standing, grazing, walking behind and ridden. A gait goes by the ground covered (`BeastView::frame`), so hooves do not slide. `draw_rider` lays the beast, the looter down to the hips (`Art::player_seated`) and the near leg over each other; `BOBS` must match `lift` in `tools/art/horses.py` |
 | `engines.rs` | The floors below seen through a chasm, the ways over it, blades, stones, arrows and fire. Sheets from `tools/art/engines.py` |
 | `sky.rs`, `godot/sky.gdshader` | One layer over the open country and the burial fields: cloud shadows, the colour of the hour (`HOURS`), gusts, morning haze and rain. Looks only. The `sky` run goes through them on two grounds and reads `sky_line` |
 | `airs.rs` | Birds, butterflies, midges, dragonflies, fireflies, bats, an owl, moths round a fire and its smoke, dew, the eyes of animals (`World::eyes_in_the_dark`), falling leaves and the rings of rain on water over the open country, from the clock and the place. Looks only |
