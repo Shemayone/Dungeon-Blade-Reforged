@@ -715,7 +715,7 @@ impl World {
         let (what, n) = what.split_once(' ').unwrap_or((what, "0"));
         let level = CRYPTS + 1 + n.parse::<usize>().unwrap_or(0);
         let unmarked = self.engines.unmarked.first().map(|u| u.at);
-        if !matches!(what, "unmarked" | "notice" | "fall") {
+        if !matches!(what, "unmarked" | "notice" | "fall" | "still") {
             if self.sunk_here().is_none() || level >= self.levels.len() {
                 return;
             }
@@ -777,6 +777,13 @@ impl World {
             "notice" => {
                 if let Some(u) = self.engines.unmarked.first_mut() {
                     u.found = true;
+                }
+                None
+            }
+            "still" => {
+                for n in 0..self.engines.works.len() {
+                    let trap = self.engines.works[n].trap as usize;
+                    self.traps[trap].disarmed = true;
                 }
                 None
             }

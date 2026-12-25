@@ -2961,7 +2961,8 @@ func _run_wayside() -> void:
 	var line := ""
 	for n in 4:
 		line = game.wayside_line("tomb %d" % n)
-		if not line.begins_with("tombs %d " % (n + 1)):
+		# Another may come in sight on the way there.
+		if int(line.get_slice("tombs ", 1)) < n + 1:
 			return _fail("tomb %d is seen and marked: %s" % [n, line])
 		await _shot("wayside_tomb_%d" % n)
 		await _key(KEY_ENTER)
@@ -3830,7 +3831,9 @@ func _run_map() -> void:
 	if not game.map_line().contains("marks 2"):
 		return _fail("a note is written on the map: " + game.map_line())
 	await _shot("124_map_note")
-	# One order, and the looter walks it.
+	# One order, and the looter walks it. (A blade on the way would stop
+	# them in front of it.)
+	game.sunk_line("still")
 	await _key(KEY_ENTER)
 	if game.map_line().begins_with("open"):
 		return _fail("setting out rolls the map up")
