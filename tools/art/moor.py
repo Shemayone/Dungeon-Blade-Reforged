@@ -469,12 +469,12 @@ def ground_patch(kind):
     for y in range(side*3):
         for x in range(side*3):
             u, v = x % side, y % side
-            t = len(tones)/2 + (1.5*sin(v*pi/4) if kind == 'plough' else 0) + 1.1*n1(u, v) + .8*n2(u, v) + grit[v][u]
+            t = len(tones)/2 + (1.1*sin(v*pi/4+1.3*n1(u, v)) if kind == 'plough' else .7*n1(u, v)) + .4*n1(u, v) + .8*n2(u, v) + grit[v][u]
             d.point((x, y), tones[max(0, min(len(tones)-1, int(t)))])
     marks = Random(dice+1)
     things = []
     count = {'heather': 95, 'bracken': 120, 'sedge': 150, 'scree': 62, 'high_turf': 210,
-             'peat': 40, 'plough': 60, 'rock': 90, 'bog': 70, 'shallow': 60, 'deep': 26}[kind]
+             'peat': 40, 'plough': 150, 'rock': 90, 'bog': 70, 'shallow': 60, 'deep': 26}[kind]
     for _ in range(count):
         things.append((marks.randrange(side), marks.randrange(side), marks.randrange(1 << 30)))
     for y, x, die in sorted((y, x, die) for x, y, die in things):
@@ -500,8 +500,10 @@ def ground_patch(kind):
                 elif kind == 'plough':
                     # Clods, and the green of what was sown.
                     b = b//8*8+2
-                    d.line((a, b, a+m.randint(1, 4), b), SOIL[m.choice([4, 5])])
-                    if m.random() < .4:
+                    k = a+m.randint(1, 4)
+                    d.line((a, b, k, b), SOIL[m.choice([3, 4, 4, 5])])
+                    d.line((a, b+1, k, b+1), SOIL[m.choice([1, 2])])
+                    if m.random() < .2:
                         d.line((a, b-1, a+1, b-3), TURF[m.randint(5, 8)])
                 elif kind == 'rock':
                     rock(d, m, a, b, m.randint(9, 24), m.randint(6, 13), m.choice([-2, -1, -1, 0]))

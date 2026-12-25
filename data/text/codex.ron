@@ -2196,6 +2196,8 @@
                         "By night, or after a looter who is bleeding, a pack that notices somebody within 14 tiles howls and follows 6 tiles off. After about 25 turns it comes in from more than one side.",
                         "It does not come within 3 tiles of a burning campfire. With a light in the hand each wolf dares only 2 times in 100 each turn.",
                         "It gives up after 260 turns, or 60 tiles from where it began.",
+                        "With no looter on its mind a pack goes for [[sheep]] or [[deer]] within 16 tiles. One kill feeds it for a day.",
+                        "The first wolf a looter kills in a day adds 1 to the village's opinion.",
                     ],
                 ),
                 (
@@ -2273,6 +2275,26 @@
             ],
             notes: ["A dead one gives 1 cut of [[raw_meat|raw meat]] and [[feathers]]."],
             see_also: ["hunting", "duck", "snare"],
+        ),
+        (
+            id: "sheep",
+            kind: Creature,
+            lead: [
+                "Sheep graze in flocks of 4 to 7 on meadows, on the hills and on farmland. They belong to people in [[ashlode|the village]].",
+            ],
+            sections: [
+                (
+                    heading: "Behaviour",
+                    list: [
+                        "Sheep let a looter come within 3 tiles, and then run no further than about 12.",
+                        "A dog of the looter's own takes no notice of them.",
+                        "Each one killed takes 2 off what the village thinks of the looter, who saw it or not. Its notch is known.",
+                        "[[wolf|Wolves]] take them where both live on a hexagon. What a wolf has killed is nobody's fault, and can be butchered.",
+                    ],
+                ),
+            ],
+            notes: ["A dead sheep gives 3 cuts of [[raw_meat|raw meat]] and a [[fleece]]. It takes 35 turns to butcher."],
+            see_also: ["hunting", "fleece"],
         ),
         (
             id: "duck",
@@ -4329,6 +4351,25 @@
             see_also: ["hunting", "living_out"],
         ),
         (
+            id: "fleece",
+            kind: Item,
+            lead: [
+                "The wool of a [[sheep]] with the skin on, taken off whole with [[crafting|Crafting]] at Easy. The outfitter buys it at full value and asks nothing.",
+                "Three of them make a [[fur_blanket|blanket]] in 150 turns, with Crafting at Easy. Carried in the pack a fleece slows the cold down, as any hide or pelt does.",
+            ],
+            see_also: ["sheep", "living_out"],
+        ),
+        (
+            id: "field_greens",
+            kind: Item,
+            lead: [
+                "Cabbages, onions and turnips out of the strips of the farmland. An armful is pulled up in 6 turns, and the row is bare for 8 days.",
+                "They are eaten raw and count as two handfuls of [[berries]] toward a day's food. They keep for 5 days.",
+                "They belong to somebody. By day it is seen, and costs 1 of the village's opinion, once a day. After dark nobody sees it.",
+            ],
+            see_also: ["living_out", "berries"],
+        ),
+        (
             id: "wolf_pelt",
             kind: Item,
             lead: [
@@ -4382,7 +4423,7 @@
             id: "fur_blanket",
             kind: Item,
             lead: [
-                "Skins sewn edge to edge. Whoever knows [[crafting|Crafting]] makes one in 150 turns from three [[rabbit_skin|rabbit skins]] and a [[deer_hide]] or a [[fox_pelt]].",
+                "Skins sewn edge to edge. Whoever knows [[crafting|Crafting]] makes one in 150 turns from three [[rabbit_skin|rabbit skins]] and a [[deer_hide]] or a [[fox_pelt]], or from three [[fleece|fleeces]].",
             ],
             sections: [
                 (
@@ -5880,6 +5921,7 @@
                         "Pine forest and oak wood have the most, about 20 herds to a hexagon. Oaks have more boar, pines more deer and foxes.",
                         "Every hexagon that borders on a wood has about half as many, most of them on the side nearest the trees. This includes the land round a burial field.",
                         "[[grouse|Grouse]] live on moor, hills and rock, [[duck|ducks]] by rivers and marsh, [[elk]] in pines and marsh, and rabbits on farmland too, with or without a wood near by.",
+                        "The [[sheep]] on the meadows, the hills and the farmland are somebody's.",
                         "A few hexagons have a pack of [[wolf|wolves]] or a [[bear]].",
                         "A hexagon keeps the same number of animals for the whole game. What runs over its edge is back the next morning. What is killed is replaced after two days for rabbits, six for deer and foxes, and eight for boar.",
                     ],
@@ -5956,7 +5998,16 @@
                         "[[berries|Berries]] and [[mushrooms]] are picked from the undergrowth.",
                         "The water of a hexagon gives five fish a day, to a [[fishing_rod|rod and line]] or a [[spear]].",
                         "A [[snare]] catches small game while nobody is there, and a [[withy_trap|withy trap]] fish.",
+                        "The fields have [[field_greens|greens]], which belong to somebody.",
                         "[[hunting|Hunting]] brings in the most.",
+                    ],
+                ),
+                (
+                    heading: "Over a river",
+                    list: [
+                        "With a light pack a looter can swim straight over deep water, up to 14 tiles of it. It takes 12 turns, and 3 stamina and one more for each 4 tiles.",
+                        "It wants the Stamina skill at Easy, or at Standard from 7 tiles on. A failure ends on the bank it began from.",
+                        "Lights go out, and whoever comes out is well on the way to being cold.",
                     ],
                 ),
             ],
@@ -5973,10 +6024,20 @@
             ],
             sections: [
                 (
+                    heading: "From a treetop",
+                    list: [
+                        "By day an oak or a pine can be climbed, in 60 turns and for 4 stamina. It wants [[dodge|Dodge]] at Easy. A bad fall is a light wound to the legs.",
+                        "From the top the log tells which way the small places, a roof, water and the larger animals within 48 tiles lie, and the map of the ground marks the places.",
+                        "Nobody climbs in the dark, in fog or with a heavy pack.",
+                    ],
+                ),
+                (
                     heading: "In the woods",
                     list: [
                         "Bee tree, in the oaks: [[honeycomb]]. A burning light or a fire close by keeps the bees off. Without one it wants [[lore|Lore]] at Standard, or the stings cost 5 stamina. It fills again in thirty days.",
                         "Hollow oak, charcoal clamp and hunter's hide: wood, food for the bow, a [[snare]] now and then.",
+                        "Windfall: the roots of a fallen spruce, with a dry hollow under them and a great deal of wood.",
+                        "Pitfall: dug for elk by somebody else. Every twelve days there may be something in it.",
                         "Den: if a [[bear]] lives on the hexagon, this is where.",
                     ],
                 ),
@@ -5987,6 +6048,8 @@
                         "Peat cutting and sheepfold, on the moor and the hills.",
                         "Rock shelter: a dry floor under a cliff.",
                         "Haystack: a dry bed among the fields.",
+                        "Scarecrow and plough, in the fields: what was left in the pockets or on the handles.",
+                        "Eyrie, on the hills and the mountains: feathers, and what shines.",
                         "Old camp: anywhere that people walk.",
                     ],
                 ),
@@ -5994,6 +6057,7 @@
                     heading: "By the water",
                     list: [
                         "Fish trap: fish, and again every four days.",
+                        "Landing stage: rope, and sometimes a line with a fish on it. Again every twenty-five days.",
                         "Stranded boat and sunken cart: rope, wood, and what went down with them.",
                         "Spring, in high country: good water for the skins.",
                     ],
@@ -6002,11 +6066,12 @@
                     heading: "Where people leave things",
                     list: [
                         "At a boundary stone, a wayside shrine, a spring or the bog posts a looter can leave a silver, once a day at each. It takes 2 points off [[dread]].",
+                        "A share of the catch does the same: raw meat, raw fish or a honeycomb. For three days every [[snare]] on that hexagon takes something 15 times more in a hundred, and animals notice a looter less easily (+1 to Stealth).",
                     ],
                 ),
                 (
                     heading: "A roof for the night",
-                    text: ["The bothy, the hide, the rock shelter, the haystack and the boat keep rain and wind off as a lean-to does, and a looter can sleep there after dark ([[living_out|Living off the land]]). None of them is warm without a fire."],
+                    text: ["The bothy, the hide, the rock shelter, the haystack, the windfall and the boat keep rain and wind off as a lean-to does, and a looter can sleep there after dark ([[living_out|Living off the land]]). None of them is warm without a fire."],
                 ),
             ],
             see_also: ["the_country", "living_out", "hunting", "households"],

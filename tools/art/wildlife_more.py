@@ -1,4 +1,4 @@
-"""The animals further out: wolf, bear, elk, black grouse and duck, drawn as
+"""The animals further out: wolf, bear, elk, black grouse, duck and sheep, drawn as
 `wildlife.py` draws the deer and with the same five frames, looking right:
 at ease, the breath, at a run or on the wing, dead, and the last by kind (a
 wolf with its head down, a bear on its hind legs, the others feeding).
@@ -6,6 +6,7 @@ wolf with its head down, a bear on its hind legs, the others feeding).
     python3 tools/art/wildlife_more.py              # writes godot/art/creatures
     python3 tools/art/wildlife_more.py --board X    # and a proof sheet at X
 """
+import math
 import sys
 
 import wildlife
@@ -204,6 +205,50 @@ def bird(pose, duck):
     return f
 
 
+def fleece(f, name, spots, over=()):
+    """Wool, in curls that lie over one another."""
+    f.limb(name, spots, "bone", over, bias=.2, gain=.6)
+    k = 0
+    for x, y, r in spots:
+        for step in range(9):
+            a = step * 2.4
+            d = r * (.25 + .75 * (step / 8) ** .5) * .86
+            px, py = x + math.cos(a) * d, y + math.sin(a) * d * .9
+            f.lump(f"{name}{k}", px, py, 2.6, 2.2, "bone", joins=(name,), bias=.40 - .34 * (py - y + r) / (2 * r), gain=.42, line=0)
+            k += 1
+
+
+def sheep(pose):
+    """A cloud with a black face."""
+    f = Fig(79)
+    c = "black"
+    run, down = pose == RUN, pose == FEED
+    lift = -2 if run else 0
+    if run:
+        legs = [("farhind", [(21, 48), (14, 52), (9, 54)]), ("farfore", [(39, 48), (46, 51), (51, 53)]),
+                ("hind", [(18, 48), (13, 53), (9, 58)]), ("fore", [(37, 48), (43, 53), (46, 58)])]
+    else:
+        legs = [("farhind", [(23, 50), (24, 54), (23.6, 58.4)]), ("farfore", [(40, 50), (40.6, 54), (40.8, 58.4)]),
+                ("hind", [(18, 50), (18.4, 54.6), (17.6, 59)]), ("fore", [(36, 50), (36.2, 54.6), (36, 59)])]
+    for part, pts in legs:
+        shank(f, part, pts, (2.2, 1.6, 1.4), c, -.2 if part.startswith("far") else .06)
+    fleece(f, "body", [(18, 43 + lift, 8.2), (27, 41.4 + lift, 9.2), (36, 42 + lift, 8.4)])
+    f.lump("tail", 10, 43 + lift, 2.2, 3, "bone", bias=-.12)
+    hx, hy = (45, 34.6 + lift) if not down else (47, 48)
+    f.limb("neck", [(39, 39 + lift, 5.6), ((39 + hx) / 2 + .6, (39 + hy) / 2, 4.8), (hx - 1.4, hy, 4)], "bone", ("body",), bias=-.06)
+    f.limb("farear", [(hx - .6, hy - 1.6, 1.3), (hx + 1.6, hy - 4.6, .6)], c, (), bias=-.05, line=1)
+    tip = (hx + 6.4, hy + 5) if not down else (hx + 3.6, hy + 8)
+    f.limb("head", [(hx, hy, 3.4), (*tip, 2.1)], c, ("neck",), bias=-.14, line=2)
+    f.lump("cap", hx - 1.2, hy - 2.8, 3, 2.2, "bone", joins=("head", "neck"), bias=.06, line=1)
+    f.limb("ear", [(hx - 1.6, hy - .4, 1.5), (hx - 5.6, hy + 1.6, .7)], c, (), bias=.2, line=1)
+    f.dot(hx + 2, hy, "f6d25a"); f.dot(hx + 3, hy, "0c070b")
+    f.dot(tip[0] + 1, tip[1], "0c070b")
+    if down:
+        for k in (-2, 0, 2):
+            f.stroke([(tip[0] + k, tip[1] + 3), (tip[0] + k * 1.6, tip[1] + 1)], .3, .7, "head")
+    return f
+
+
 def dead(name):
     f = Fig(73)
     if name == "wolf":
@@ -251,6 +296,16 @@ def dead(name):
         f.limb("head", [(47, 51, 3.8), (51.6, 53.8, 3), (56.6, 56.4, 2.7)], c, ("neck",), bias=.04, line=2)
         f.dot(49, 51, "0c070b"); f.dot(50, 51, "0c070b"); f.dot(58, 56, "0c070b")
         x, y = 27, 47
+    elif name == "sheep":
+        for part, pts in (("farleg", [(20, 53), (27, 57), (32, 56.4)]), ("farfore", [(37, 53), (44, 57), (49, 56.4)]),
+                          ("leg", [(17, 55), (23, 59), (28, 59.4)]), ("fore", [(35, 55), (41, 59), (46, 59.4)])):
+            shank(f, part, pts, (2.2, 1.6, 1.3), "black", -.1)
+        fleece(f, "body", [(16, 51, 7), (25, 50, 7.8), (34, 51, 7)])
+        f.limb("head", [(42, 53.6, 3.3), (48.6, 57.4, 2)], "black", ("body",), bias=-.14, line=2)
+        f.lump("cap", 41, 51, 2.6, 2, "bone", joins=("head", "body"), bias=.04, line=1)
+        f.limb("ear", [(42, 51.6, 1.3), (39.6, 48, .5)], "black", (), bias=.2, line=1)
+        f.dot(45, 54, HEX["bone"][5])
+        x, y = 26, 50
     else:
         duck = name == "duck"
         c = "stone" if duck else "black"
@@ -271,7 +326,7 @@ def dead(name):
 
 
 ALL = {"wolf": wolf, "bear": bear, "elk": elk,
-       "grouse": lambda p: bird(p, False), "duck": lambda p: bird(p, True)}
+       "grouse": lambda p: bird(p, False), "duck": lambda p: bird(p, True), "sheep": sheep}
 
 if __name__ == "__main__":
     wildlife.ALL, wildlife.dead = ALL, dead

@@ -54,7 +54,7 @@
     work_left: "You leave the work.",
 
     // On the bar over the map, and what a tile is called.
-    doing: ("gathering", "cutting wood", "fishing", "building a fire", "building a lean-to", "smoking meat", "busy", "setting a snare", "weaving a trap", "at the trap"),
+    doing: ("gathering", "cutting wood", "fishing", "building a fire", "building a lean-to", "smoking meat", "busy", "setting a snare", "weaving a trap", "at the trap", "climbing", "swimming"),
     wood_name: "dead wood",
     log_name: "fallen trunk",
     tree_name: "tree",
@@ -81,9 +81,10 @@
     ate_honey: "You eat it wax and all, and lick your fingers, and look round for somebody to tell ({n} stamina).",
     dawn_smoked: "You chew a strip of smoked meat as the day turns.",
     dawn_berries: "There is no bread in the pack as the day turns. You eat berries until there are none.",
+    dawn_greens: "There is no bread in the pack as the day turns. You eat what you had out of the field.",
     turned_fish: "The raw fish in the pack has turned. You leave it for the crows and walk upwind.",
     turned_roast: "The roast meat in the pack has gone green at the edges. You throw it out.",
-    turned_berries: "The berries in the pack have gone to juice and wasps. You shake them out.",
+    turned_berries: "What you picked has gone to juice and wasps in the pack. You shake it out.",
     eaten: "You have eaten today.",
 
     // Sleep and cold.
@@ -115,7 +116,45 @@
     sprung_name: "sprung snare",
     sprung_look: "The sapling stands straight again. Something was here, and hanged itself, or was hanged and then fetched.",
 
+    // Out of somebody's field: cabbages, onions, turnips.
+    pull: ("Pull up {what}", "{n} turns. They belong to somebody. By day it is seen."),
+    crops: ("cabbages", "onions", "turnips"),
+    pulled: (
+        "You twist a cabbage off its stalk. It squeaks, and sounds very loud: {what}.",
+        "The onions come up in a bunch, with a smell that will be in your sleeves for a week: {what}.",
+        "You lean back on the leaves until the turnip lets go of the ground: {what}.",
+    ),
+    seen_pulling: "Two fields off somebody straightens up from the furrow and stands looking at you. They will have a story to tell in the village.",
+    eat_greens: ("Eat field greens", "Raw, off the knife. As good as two handfuls of berries."),
+    ate_greens: "It is cold and it crunches, and there is sand in it.",
+
+    // Through the river.
+    swim: ("Swim over", "{wide} tiles of deep water, {n} turns, stamina, and cold afterwards. Not with a heavy pack."),
+    swimming: (
+        loaded: "Not with that load. You would walk over along the bottom.",
+        spent: "You are too tired to come out again on the other side. Rest first.",
+        over: "You tie everything you own on top of your head and go in. The cold takes your breath and keeps it until halfway. Then there is mud under your feet, and it is the other side.",
+        back: "You tie everything you own on top of your head and go in. The river has other ideas, and puts you out on the bank you came from.",
+        knocked: "On the way it showed you one of its stones.",
+    ),
+
     // Traps for fish.
+    climb: ("Climb it and look about", "{n} turns and some stamina, by day. From the top you see what lies round about."),
+    treetop: (
+        dark: "There is nothing to see from up there until it is light.",
+        fog: "You would only be higher up in the same fog.",
+        loaded: "Not with that load. The first bough would have you off by the straps.",
+        spent: "Your arms shake before you have your foot off the ground. Rest first.",
+        slip: "A branch goes under your foot with a crack. You slide down with bark in both hands and stand there until your heart has caught up.",
+        fall: "The branch you trust is dead. You meet most of the others on the way down.",
+        // what: a list of at, below. at: one thing and where it lies.
+        seen: "You go up until the trunk begins to move with you, and put your head out over the crowns. You make out {what}.",
+        seen_none: "You go up until the trunk begins to move with you, and put your head out over the crowns. There is a great deal of country, and nobody in it.",
+        at: "{what} to the {way}",
+        roof: "smoke over a roof",
+        water: "water shining",
+        several: ("wolves", "bears", "wild boar", "elk", "a herd of deer", "a flock of sheep"),
+    ),
     weave: ("Weave a withy trap", "{n} turns, out of the rods of this willow."),
     woven: "You cut the straightest rods, stick them in the turf in a ring and weave the rest round them. The second half goes better than the first.",
     set_trap: ("Set a withy trap in", "{n} in 100 for a fish each night, by the look of the place. Deep water and reeds are best."),

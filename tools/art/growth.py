@@ -32,6 +32,7 @@ PALE = ["#2c3626", "#43512d", "#5e6d35", "#7d883f", "#9da04a", "#bcb659", "#d8cd
 GOLD = ["#4a3620", "#6d4d24", "#94692a", "#b98a34", "#d6a944", "#e9c65f", "#f5dd8a"]
 SILVER = ["#25302d", "#36463d", "#4c5f4d", "#66795e", "#839473", "#a3ae88", "#c3c8a2"]
 BARK = ["#3a3a3c", "#8f8f88", "#c9c7ba", "#ecebdd"]
+SNOW = ["#7f8a97", "#aab4bd", "#cbd3d7"]
 RED = ["#4a2a20", "#7a4229", "#a55c35", "#c67b48"]
 BLACK = ["#1b2024", "#252e2c", "#313d33", "#414f3a", "#566344", "#6f7a50", "#8c9560"]
 
@@ -353,7 +354,23 @@ def stump(n):
 
 def crags():
     """The top of the rock lies most of a tile above the ground: what it
-    drops to in the south is a face, and on the other sides a lit lip."""
+    drops to in the south is a face, and on the other sides a lit lip.
+    Three sets side by side: the rock that stands on the ground, the paler
+    rock on top of that, and the highest, where snow lies all year."""
+    sets = [crag_set(k) for k in range(3)]
+    sheet = Image.new("RGBA", (sets[0].width * 3, sets[0].height))
+    for k, part in enumerate(sets):
+        sheet.paste(part, (k * part.width, 0))
+    return sheet
+
+
+def bend(x, open_west, open_east, reach=22, off=17):
+    """How far a corner of the rock is taken off in a column of a tile."""
+    t = min(x if open_west else 99, 31 - x if open_east else 99)
+    return 0 if t >= reach else round(off * (1 - t / reach) ** 1.8)
+
+
+def crag_set(height):
     tall, side = 56, 128
     r = Random(8650)
     slow, fast = noise(r, (side, side), 26), noise(r, (side, side), 7)
@@ -365,10 +382,15 @@ def crags():
             # Beds of stone, tilted, with cracks where one goes under the next.
             h = slow(x, y) * 1.5 + fast(x, y) * 0.7
             bed = (h * 2.2) % 1
-            k = 4.6 + h * 0.9 - (1.9 if bed < 0.12 else 0) + (0.9 if bed > 0.86 else 0) + r.uniform(-0.6, 0.6)
+            k = 4.6 + height * 0.8 + h * 0.9 - (1.9 if bed < 0.12 else 0) + (0.9 if bed > 0.86 else 0) + r.uniform(-0.6, 0.6)
             top[y, x] = tones[int(min(9, max(2, k)))]
-            if slow(x, y) - fast(x, y) * 0.5 > 0.42 and r.random() < 0.7:
+            if height < 2 and slow(x, y) - fast(x, y) * 0.5 > 0.42 and r.random() < 0.7:
                 top[y, x] = grass[r.randint(3, 6)]
+            # Snow in the hollows, and blown off what stands up.
+            if height == 2 and slow(x, y) * 1.2 + fast(x, y) * 0.8 < 0.1 + r.uniform(-0.06, 0.06):
+                top[y, x] = rgb(SNOW[2 if fast(x, y) < 0.1 else 1])
+                if slow(x, y - 1) * 1.2 + fast(x, y - 1) * 0.8 >= 0.1:
+                    top[y, x] = rgb(SNOW[0])
     sheet = Image.new("RGBA", (32 * 16, tall * 16))
     for mask in range(16):
         n, e, s_, w = (bool(mask >> k & 1) for k in range(4))
@@ -389,19 +411,25 @@ def crags():
                         shade = r.uniform(-1, 1)
                     lip = min(36, max(28, lip + r.choice([-1, 0, 0, 0, 1]) + (r.choice([-3, 3]) if r.random() < 0.1 else 0)))
                     foot = min(tall - 2, max(tall - 7, foot + r.choice([-1, 0, 0, 1])))
-                    lips.append(int(lip))
-                    foots.append(int(foot))
+                    up = bend(min(x, 31), not w, not e)
+                    lips.append(int(lip) - up)
+                    foots.append(int(foot) - up)
                     deep.append(shade)
                 for x in range(32):
                     turn = deep[x + 1] - deep[x]
                     for y in range(lips[x], foots[x] + 1):
                         down = (y - lips[x]) / (foots[x] - lips[x] + 1)
-                        k = 4.4 + deep[x] - down * 2 + fast((x * 3 + look * 32) % side, (y * 2) % side) + r.uniform(-0.5, 0.5)
+                        k = 4.4 + height * 0.5 + deep[x] - down * 2 + fast((x * 3 + look * 32) % side, (y * 2) % side) + r.uniform(-0.5, 0.5)
                         if turn and 0.12 < down:
                             k = 1 if turn < 0 else k + 1.4
                         if y == lips[x]:
                             k = 7.6
                         d.point((x, y), fill=STONE[int(min(8, max(1, k)))])
+                        if height == 2 and y - lips[x] < 2 + deep[x]:
+                            d.point((x, y), fill=SNOW[1])
+                    if lips[x] < 28:
+                        # The corner of the top that the face has cut off.
+                        d.line((x, foots[x] + 1, x, tall), fill=(0, 0, 0, 0))
                 for x in range(1, 30):
                     if r.random() < 0.14:
                         y = r.randint(lips[x] + 3, foots[x] - 2)
@@ -410,7 +438,8 @@ def crags():
                         if r.random() < 0.4:
                             d.line((x, y - 1, x + 2, y - 1), fill=TURF[r.randint(4, 7)])
                 for _ in range(3):
-                    rock(d, r, r.randint(3, 28), tall - 1, r.randint(5, 11), r.randint(3, 7), r.choice([-1, 0]))
+                    x = r.randint(3, 28)
+                    rock(d, r, x, tall - 1 - bend(x, not w, not e), r.randint(5, 11), r.randint(3, 7), r.choice([-1, 0]))
             a = np.array(image)
             # Worn edges where it ends.
             wear, across = [2], [2]
@@ -427,7 +456,7 @@ def crags():
                     a[y, 31 - wear[-1 - y], :3] = tones[1]
             if not n:
                 for x in range(32):
-                    cut = 4 + across[x]
+                    cut = 4 + across[x] + bend(x, not w, not e)
                     a[:cut, x] = 0
                     if a[cut, x, 3]:
                         a[cut, x, :3] = tones[8]

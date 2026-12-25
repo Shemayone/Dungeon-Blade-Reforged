@@ -387,8 +387,13 @@ impl World {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn village_word(&self) -> i8 {
+        self.jobs.word
+    }
+
     /// Moves the village's opinion, and says so if it is now another one.
-    fn village_thinks(&mut self, by: i8, events: &mut Vec<Event>) {
+    pub(crate) fn village_thinks(&mut self, by: i8, events: &mut Vec<Event>) {
         let was = self.village_regard();
         self.jobs.word = (self.jobs.word + by).clamp(-10, 10);
         let now = self.village_regard();

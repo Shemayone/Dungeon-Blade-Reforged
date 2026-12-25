@@ -535,6 +535,67 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### A share of the catch, 25 December 2026 (save 87)
+
+- **Built:** `SpotAct::Share` in `spots.rs`, `share` in `data/spots.ron`, a line in the article "Small places". The day is kept where the day of a coin is kept, so nothing new is saved.
+- **The places where people leave a silver take a share of the catch as well:** raw meat, raw fish or a honeycomb. It takes the same 2 off dread, and for three days the hexagon is kinder to a hunter: 15 more in a hundred for every snare and +1 to going unnoticed by the animals.
+- **It gives hunting a beginning and an end.** Somebody who lives off the land for a week has a reason to go back to the stone, and what it costs is food.
+
+### Over the river, 25 December 2026 (save 87)
+
+- **Built:** `swim.rs`, `Work::Swim`, `swimming` in `data/bushcraft.ron` and `data/text/bushcraft.ron`, a section in the article "Living off the land".
+- **Deep water was a wall.** A looter had to walk along it to a ford or a bridge, however near the other side was. With a light pack they can now swim straight over, up to 14 tiles, from the bank or from the shallows.
+- **It costs what a river costs:** 12 turns, 3 stamina and one more for each 4 tiles, every light goes out, and they come out most of the way to cold, so a swim at dusk wants a fire after it. Stamina at Easy, at Standard from 7 tiles on. A failure puts them back on the bank they came from, and a fumble adds a light wound.
+- **Never past the edge of freezing.** Going in is a choice with a price and does not kill by itself.
+- **The otter clasp is still worth finding:** it swims without a check, without the cold and in the drowned halls.
+
+### Strips in the fields, and what grows on them, 25 December 2026 (save 87)
+
+- **Built:** `Plot::strip` in `ground.rs`, `Work::Pull` in `bushcraft.rs`, `ItemKind::FieldGreens` with its article and picture, `field` in `data/bushcraft.ron`.
+- **A field was one sheet of one crop,** 40 tiles by 26. It is now three strips, each under a crop of its own, with a tile of grass and flowers between them and room at the ends to turn an ox. Ground walked in an older save keeps its fields.
+- **Cabbages, onions and turnips can be pulled up,** in 6 turns, for food: two armfuls are a day's. They belong to somebody. By day it is seen and takes 1 off the village's opinion, once a day; after dark nobody sees it. So hunger near the village is a question of when, and the fields are worth crossing at night.
+
+### Six more small places, 25 December 2026 (save 87)
+
+- **Built:** `Scarecrow`, `Plough`, `Pitfall`, `Windfall`, `Landing` and `Eyrie` in `spots.rs`, their rows in `data/spots.ron`, words, pictures from `tools/art/spots.py`, lines in the article "Small places".
+- **Farmland, rock and rivers had the fewest.** The fields get a scarecrow and a plough, the hills and the mountains an eyrie, the rivers a landing stage, and the woods a windfall with a dry hollow to sleep in and somebody's pitfall for elk, which may have something in it every twelve days.
+- **They come after the older ones in every list,** so a place that stood somewhere stands there still, and squares that were empty may now hold one.
+
+### Somebody's sheep, 25 December 2026 (save 87)
+
+- **Built:** `ActorKind::Sheep` and `Carcass::Sheep` in `wildlife.rs`, `ItemKind::Fleece`, the recipe `FleeceBlanket`, a bleat, the pictures from `wildlife_more.py` and `items_wilds.py`, the articles "Sheep" and "Fleece".
+- **The words on the meadow spoke of sheep and there were none.** Flocks of four to seven now graze on meadows, three to a hexagon, and one on the hills and on farmland. They let a looter come within 3 tiles and run 12.
+- **They are the easiest meat in the country, and the dearest.** Every one has a notch in its ear. Killing one takes 2 off the village's opinion, on a scale from -10 to 10, whether anybody saw it or not. The same opinion sets prices and beds, so a looter who eats mutton for a week is turned away at the alehouse.
+- **Three cuts of meat and a fleece,** which the outfitter buys for 4 silver without asking. Three fleeces make a blanket.
+- **Wolves hunt.** A pack with no looter on its mind goes for a sheep or a deer within 16 tiles, and one kill feeds it for a day. What it leaves can be butchered and costs no opinion.
+- **The first wolf a looter kills in a day adds 1 to the village's opinion,** so there is a way back for whoever has eaten mutton, and a reason to go after a pack.
+- **The looter's dog lets them be.** He neither points at them nor hunts them.
+
+### Farmland and water, 25 December 2026
+
+- **Built:** the furrows in `tools/art/moor.py`, `Life::Glint`, `Life::Rise` and `Life::Crow` in the front end's `airs.rs`. Looks only.
+- **Bare ploughland was a sheet of stripes.** The furrows are softer and bend a little, clods and stones lie on them, and crows walk there until somebody comes within six tiles.
+- **Water moves.** Light runs along it by day, and now and then a fish rises in the deep.
+
+### Pools instead of boxes, 25 December 2026
+
+- **Built:** `stain` in the front end's `magic.rs`. Looks only.
+- **Blood, oil and water lay on the ground as overlapping boxes.** Now two pools run into one another with a ragged rim, drawn in the art's own pixels. What is spilt behind a tree no longer lies on its crown.
+
+### The rock has height, 25 December 2026
+
+- **Built:** three sets in `surface/crag.png` from `tools/art/growth.py`, `art::storeys`, plants on the ledges. Looks only: rock is rock, and nobody walks on it.
+- **A mountain was one flat slab,** however wide. Rock now goes up in storeys toward its middle, three at the most, each with a face to the south, and along an edge that wanders so that they do not lie like steps of a stair. Snow lies on the third, as it does on the map of the country.
+- **Its corners are taken off.** A crag two tiles wide was a box.
+- **Here and there something grows on a ledge** or a boulder lies there, out of anybody's reach.
+
+### Up a tree, 25 December 2026 (save 87)
+
+- **Built:** `treetop.rs`, `Work::Climb`, `climbing` in `data/bushcraft.ron`, `treetop` in `data/text/bushcraft.ron`, a section in the article "Small places". Nothing new is saved.
+- **In a wood nobody sees past the next trunk,** and the small places of a hexagon were found by walking up and down it. A looter can now climb an oak or a pine: 60 turns, 4 stamina, Dodge at Easy, by day, without fog and without a heavy pack.
+- **From the top one line tells which way things lie** within 48 tiles: the small places, a roof, the nearest water and the larger animals. The places are marked on the map of the ground. It gives directions and no distances, so there is still a way to be found.
+- **It does not show other hexagons.** That stays with the Toll Tower and the high ground.
+
 ### Osk's hut of hot stones, 25 December 2026 (save 87)
 
 - **Built:** `HomeDeal::Steam` in `homes.rs`, `steam` in `data/homes.ron`, the hut in the trapper's yard from `tools/art/homes.py`.

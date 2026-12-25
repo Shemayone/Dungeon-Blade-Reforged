@@ -964,6 +964,20 @@
    "use": "Bear: up on its hind legs, and the roar that goes with it"
   },
   {
+   "id": "bleat",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -9,
+   "files": [
+    "res://audio/sfx/bleat_1.wav",
+    "res://audio/sfx/bleat_2.wav",
+    "res://audio/sfx/bleat_3.wav"
+   ],
+   "use": "Sheep: one of them says something, and it is always the same"
+  },
+  {
    "id": "wing_beat",
    "kind": "sfx",
    "bus": "SFX",

@@ -1027,6 +1027,18 @@ def bear_roar(rng, v):
     return soft_clip(y, 2.0) * adsr(n, 0.09, 0.2, 0.8, 0.5)
 
 
+@sound("bleat", "sfx", "SFX", "Sheep: one of them says something, and it is always the same", variants=3, volume_db=-9)
+def bleat(rng, v):
+    n = secs(rng.uniform(0.55, 0.85))
+    t = np.linspace(0, 1, n)
+    f = (rng.uniform(300, 350) if v < 2 else rng.uniform(430, 480)) * np.interp(t, [0, 0.15, 0.8, 1], [0.9, 1.05, 1.0, 0.86])
+    # The shake in it is what makes it a sheep.
+    shake = sine(np.full(n, rng.uniform(7.5, 9.5)))
+    voice = saw(f * (1 + 0.03 * shake)) + 0.15 * pink(n, rng)
+    y = formant(voice, [(620, 1.0), (1350, 0.8), (2500, 0.35)], q=4.0) * (0.72 + 0.28 * shake)
+    return soft_clip(y, 1.3) * adsr(n, 0.05, 0.1, 0.8, 0.2) * 0.7
+
+
 @sound("wing_beat", "sfx", "SFX", "Grouse and duck: wings clapping up out of the heather", variants=3, volume_db=-8)
 def wing_beat(rng, v):
     x = np.zeros(secs(0.95))

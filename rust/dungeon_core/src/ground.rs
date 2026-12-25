@@ -290,9 +290,18 @@ pub enum Crop {
     Stubble,
 }
 
-/// The hedges and the plots of the farmland: whether a place is on a hedge,
-/// and the number of the plot it lies in.
-fn plot_at(seed: u64, (x, y): Place) -> Option<(bool, u32)> {
+/// A place among the fields.
+struct Plot {
+    hedge: bool,
+    /// The number of the plot, which says whether it is under the plough.
+    kind: u32,
+    /// The number of the strip within it, and none on the grass where the
+    /// ox is turned and between one strip and the next.
+    strip: Option<u32>,
+}
+
+/// The hedges, the plots and the strips of the farmland.
+fn plot_at(seed: u64, (x, y): Place) -> Option<Plot> {
     if swell(seed, 24, 58, x, y) * 0.75 + swell(seed, 25, 13, x, y) * 0.25 < 0.42 {
         return None;
     }
@@ -311,13 +320,17 @@ fn plot_at(seed: u64, (x, y): Place) -> Option<(bool, u32)> {
     };
     let hedge =
         (py == 0 && !gate(px, 40, 22, column, row)) || (px == 0 && !gate(py, 26, 23, column, row));
-    Some((hedge, kind))
+    let turf = !(3..38).contains(&px) || py == 0 || py % 8 == 1;
+    Some(Plot {
+        hedge,
+        kind,
+        strip: (!turf).then(|| roll(seed, 89, column * 4 + (py - 1).div_euclid(8), row)),
+    })
 }
 
 /// What grows in the furrows at a place that is under the plough.
 pub(crate) fn crop_at(seed: u64, at: Place) -> Option<Crop> {
-    let (_, kind) = plot_at(seed, at)?;
-    Some(match kind / 5 % 12 {
+    Some(match plot_at(seed, at)?.strip? % 12 {
         0..=3 => Crop::Wheat,
         4 | 5 => Crop::Green,
         6 => Crop::Cabbage,
@@ -630,7 +643,7 @@ impl Sheet {
         self.swell(19, 30, x, y) > 0.66
     }
 
-    fn plot(&self, x: i32, y: i32) -> Option<(bool, u32)> {
+    fn plot(&self, x: i32, y: i32) -> Option<Plot> {
         plot_at(self.seed, (self.from.0 + x, self.from.1 + y))
     }
 
@@ -813,8 +826,8 @@ impl Sheet {
                 let plot = (self.letter[i] == b'a' && shore[i] >= 2 && self.road[i].off > 2.)
                     .then(|| self.plot(x, y))
                     .flatten();
-                if let Some((hedge, kind)) = plot {
-                    out.push(if hedge {
+                if let Some(plot) = plot {
+                    out.push(if plot.hedge {
                         // An oak left standing in it, now and then.
                         let tree = if look.is_multiple_of(23) {
                             Growth::Oak
@@ -822,7 +835,7 @@ impl Sheet {
                             Growth::Hedge
                         };
                         tree.tile(look >> 8)
-                    } else if kind % 5 < 3 {
+                    } else if plot.kind % 5 < 3 && plot.strip.is_some() {
                         Cover::Plough.over(grass)
                     } else {
                         Tile::Grass { variant: grass }

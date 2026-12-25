@@ -26,16 +26,18 @@ use crate::entity::{ItemId, ItemKind, OpenState, StructureId, StructureKind};
 use crate::field::SURFACE;
 use crate::flora::Under;
 use crate::geom::{Dir8, GridPos};
-use crate::ground;
+use crate::ground::{self, Crop};
 use crate::light::{day_phase, DayPhase, DAY_TURNS, NIGHT_TURNS};
 use crate::loot::Find;
 use crate::noise::Sound;
 use crate::road::Weather;
 use crate::rules::Skill;
 use crate::spots::Spot;
+use crate::swim::{SwimWords, Swimming};
 use crate::task::{Job, Task};
 use crate::tile::{Cover, Growth, Tile};
 use crate::tracks::Print;
+use crate::treetop::{climbable, Climbing, TreeWords};
 use crate::world::{Event, Interaction, InteractionTarget, World};
 use crate::wound::{Location, Severity};
 
@@ -131,9 +133,19 @@ struct Trapping {
     holds: u32,
 }
 
+/// What is taken out of the fields.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pulling {
+    turns: u32,
+    opinion: i8,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Rules {
+    climbing: Climbing,
+    swimming: Swimming,
     wood: WoodRules,
     fire: FireRules,
     lean_to: ShelterRules,
@@ -146,6 +158,7 @@ struct Rules {
     smoke: SmokeRules,
     snare: Snaring,
     trap: Trapping,
+    field: Pulling,
     cold: ColdRules,
     good_night: i32,
 }
@@ -215,6 +228,7 @@ pub struct Words {
     ate_honey: String,
     dawn_smoked: String,
     dawn_berries: String,
+    dawn_greens: String,
     turned_fish: String,
     turned_roast: String,
     turned_berries: String,
@@ -252,13 +266,23 @@ pub struct Words {
     set_trap: Line,
     trap_set: String,
     empty_trap: String,
+    climb: Line,
+    pull: Line,
+    swim: Line,
+    swimming: SwimWords,
+    pulled: [String; 3],
+    seen_pulling: String,
+    eat_greens: Line,
+    ate_greens: String,
+    crops: [String; 3],
+    treetop: TreeWords,
     trap_emptied: String,
     trap_up: String,
     trap_name: String,
     trap_look: String,
     full_name: String,
     full_look: String,
-    doing: [String; 10],
+    doing: [String; 12],
     willow_name: String,
     wood_name: String,
     log_name: String,
@@ -278,6 +302,22 @@ static WORDS: LazyLock<Words> = LazyLock::new(|| {
 /// How snares do, for `tracks.rs`.
 pub(crate) fn snare_rules() -> &'static Snaring {
     &RULES.snare
+}
+
+pub(crate) fn climbing() -> &'static Climbing {
+    &RULES.climbing
+}
+
+pub(crate) fn swimming() -> &'static Swimming {
+    &RULES.swimming
+}
+
+pub(crate) fn swim_words() -> &'static SwimWords {
+    &WORDS.swimming
+}
+
+pub(crate) fn tree_words() -> &'static TreeWords {
+    &WORDS.treetop
 }
 
 pub fn words() -> &'static Words {
@@ -346,6 +386,12 @@ pub enum Work {
     Weave,
     SetTrap,
     Empty,
+    /// Up a tree, for a look round.
+    Climb,
+    /// Somebody else's cabbages.
+    Pull,
+    /// Through the deep water to the other side (`swim.rs`).
+    Swim,
 }
 
 impl Work {
@@ -368,13 +414,16 @@ impl Work {
             Self::Weave => &t.weave.0,
             Self::SetTrap => &t.set_trap.0,
             Self::Empty => &t.empty_trap,
+            Self::Climb => &t.climb.0,
+            Self::Pull => &t.pull.0,
+            Self::Swim => &t.swim.0,
         }
     }
 
     /// The work as the bar over the map names it.
     pub fn doing(self) -> &'static str {
         let n = match self {
-            Self::Gather => 0,
+            Self::Gather | Self::Pull => 0,
             Self::Chop => 1,
             Self::Fish => 2,
             Self::BuildFire => 3,
@@ -383,6 +432,8 @@ impl Work {
             Self::SetSnare | Self::Reset => 7,
             Self::Weave => 8,
             Self::SetTrap | Self::Empty => 9,
+            Self::Climb => 10,
+            Self::Swim => 11,
             _ => 6,
         };
         &WORDS.doing[n]
@@ -400,6 +451,9 @@ impl Work {
             Self::Feed | Self::PutOut | Self::Sleep | Self::TakeDown | Self::Drink => 5,
             Self::SetSnare | Self::Reset => r.snare.turns,
             Self::Weave => r.trap.weave,
+            Self::Climb => r.climbing.turns,
+            Self::Pull => r.field.turns,
+            Self::Swim => r.swimming.turns,
             Self::SetTrap | Self::Empty => r.trap.turns,
         }
     }
@@ -452,6 +506,16 @@ fn fruit(what: Under) -> Option<usize> {
         Under::Crowberry => Some(1),
         Under::Cloudberry => Some(2),
         Under::Cep => Some(3),
+        _ => None,
+    }
+}
+
+/// What is pulled up in one piece, by its place in the words.
+fn pulled(crop: Crop) -> Option<usize> {
+    match crop {
+        Crop::Cabbage => Some(0),
+        Crop::Onion => Some(1),
+        Crop::Turnip => Some(2),
         _ => None,
     }
 }
@@ -600,12 +664,18 @@ impl World {
         if self.pickable(at).is_some() {
             out.push((ground, Interaction::Outdoors(Work::Gather)));
         }
+        if self.crop_on(at).and_then(pulled).is_some() {
+            out.push((ground, Interaction::Outdoors(Work::Pull)));
+        }
         let tile = self.levels[SURFACE].tile(at.x, at.y);
         if choppable(tile) && self.axe().is_some() {
             out.push((ground, Interaction::Outdoors(Work::Chop)));
         }
         if tile.growth() == Some(Growth::Willow) && !self.picked_bare(at) {
             out.push((ground, Interaction::Outdoors(Work::Weave)));
+        }
+        if climbable(tile) {
+            out.push((ground, Interaction::Outdoors(Work::Climb)));
         }
         if self.carried_count(ItemKind::WithyTrap) > 0 && self.trap_goes_in(at) {
             out.push((ground, Interaction::Outdoors(Work::SetTrap)));
@@ -615,6 +685,9 @@ impl World {
         }
         if matches!(tile, Tile::Water { .. }) && self.fishing_gear(at).is_some() {
             out.push((ground, Interaction::Outdoors(Work::Fish)));
+        }
+        if self.far_bank(at).is_some() {
+            out.push((ground, Interaction::Outdoors(Work::Swim)));
         }
         out
     }
@@ -631,6 +704,9 @@ impl World {
         let t = &*WORDS;
         if let Some(what) = self.pickable(at) {
             return fruit(what).map_or(&t.wood_name, |n| &t.berries[n]);
+        }
+        if let Some(n) = self.crop_on(at).and_then(pulled) {
+            return &t.crops[n];
         }
         match self.levels[at.level].tile(at.x, at.y) {
             Tile::Water { .. } => &t.water_name,
@@ -829,6 +905,8 @@ impl World {
                 (self.carried_count(ItemKind::Snare) == 0).then(|| t.no_snare.clone())
             }
             Work::Chop if self.player().stamina < r.wood.chop_stamina => Some(t.spent.clone()),
+            Work::Climb if self.cannot_climb().is_some() => self.cannot_climb(),
+            Work::Swim if self.cannot_swim(at).is_some() => self.cannot_swim(at),
             Work::Fish if self.fish_left() == 0 => Some(t.fished_out.clone()),
             _ => {
                 let can = self
@@ -933,6 +1011,9 @@ impl World {
                 (st.state, st.base_turns) = (OpenState::Open, today);
                 say(events, &WORDS.trap_set);
             }
+            Work::Climb => self.climb_tree(at, events),
+            Work::Pull => self.pull_up(at, events),
+            Work::Swim => self.swim_over(at, events),
             Work::Empty => {
                 if let Some((s, _)) = self.raised_at(at) {
                     self.empty_trap(s, events);
@@ -1000,6 +1081,27 @@ impl World {
                 t.picked_poor.clone()
             },
         );
+    }
+
+    /// An armful out of somebody's field. By day somebody is always looking,
+    /// and it is told in the village once a day.
+    fn pull_up(&mut self, at: GridPos, events: &mut Vec<Event>) {
+        let t = &*WORDS;
+        let Some(n) = self.crop_on(at).and_then(pulled) else {
+            return;
+        };
+        let (now, today) = (self.turn(), self.today());
+        let known = self.bush.patch.picked.iter().any(|(&(x, y), &turn)| {
+            let sown = self.levels[SURFACE].tile(x, y).cover() == Some(Cover::Plough);
+            sown && turn / DAY == today && day_phase(turn) != DayPhase::Night
+        });
+        self.bush.patch.picked.insert((at.x, at.y), now);
+        let got = self.hand_some(ItemKind::FieldGreens, 1, events);
+        say(events, t.pulled[n].replace("{what}", &got));
+        if !self.country_night() && !known {
+            say(events, &t.seen_pulling);
+            self.village_thinks(-RULES.field.opinion, events);
+        }
     }
 
     fn chop(&mut self, at: GridPos, events: &mut Vec<Event>) {
@@ -1286,6 +1388,7 @@ impl World {
         let line = match kind {
             ItemKind::Berries => &t.eat_berries,
             ItemKind::Mushrooms => &t.eat_mushrooms,
+            ItemKind::FieldGreens => &t.eat_greens,
             ItemKind::SmokedMeat => &t.eat_smoked,
             ItemKind::Honeycomb => &t.eat_honey,
             _ => return None,
@@ -1349,6 +1452,10 @@ impl World {
                     self.poison(false, events);
                 }
             }
+            ItemKind::FieldGreens => {
+                say(events, &t.ate_greens);
+                self.some_food(2, events);
+            }
             _ => {
                 say(events, &t.ate_berries);
                 self.some_food(1, events);
@@ -1368,7 +1475,7 @@ impl World {
     }
 
     /// The day turns on a looter with no bread: smoked meat, and after it
-    /// berries, if there are enough of them.
+    /// berries or greens, if there are enough of them.
     pub(crate) fn forage_at_dawn(&mut self, events: &mut Vec<Event>) -> bool {
         if self.carried_count(ItemKind::SmokedMeat) > 0 {
             self.spend(ItemKind::SmokedMeat, 1);
@@ -1379,6 +1486,11 @@ impl World {
         if self.carried_count(ItemKind::Berries) >= wants {
             self.spend(ItemKind::Berries, wants);
             say(events, &WORDS.dawn_berries);
+            return true;
+        }
+        if self.carried_count(ItemKind::FieldGreens) >= 2 {
+            self.spend(ItemKind::FieldGreens, 2);
+            say(events, &WORDS.dawn_greens);
             return true;
         }
         false
@@ -1397,7 +1509,11 @@ impl World {
                 &t.turned_roast,
             ),
             (
-                &[ItemKind::Berries, ItemKind::Mushrooms],
+                &[
+                    ItemKind::Berries,
+                    ItemKind::Mushrooms,
+                    ItemKind::FieldGreens,
+                ],
                 r.berries_keep,
                 &t.turned_berries,
             ),
@@ -1458,6 +1574,7 @@ impl World {
             ItemKind::BoarHide,
             ItemKind::FoxPelt,
             ItemKind::ElkHide,
+            ItemKind::Fleece,
             ItemKind::WolfPelt,
             ItemKind::BearPelt,
         ]
@@ -1487,6 +1604,14 @@ impl World {
     pub(crate) fn refresh_cold(&mut self) {
         let cold = self.is_cold();
         self.player_mut().character.set_cold(cold);
+    }
+
+    /// Wet to the skin, all at once: as cold as can be without harm.
+    pub(crate) fn is_soaked(&mut self, by: i32) {
+        let c = &RULES.cold;
+        let living = &mut self.bush.living;
+        living.cold = living.cold.max((living.cold + by).min(c.freezing - 1));
+        self.refresh_cold();
     }
 
     /// So many turns of it.
@@ -1623,7 +1748,7 @@ impl World {
     // ---- for the test scripts --------------------------------------------------
 
     /// "wood N", "fish N", "berries N" and "rod" fill the pack; "berry",
-    /// "twigs", "cep", "log" and "water" stand the looter beside the
+    /// "twigs", "cep", "greens", "swim", "log" and "water" stand the looter beside the
     /// nearest of them; "fire" and "lean-to" put one up beside them;
     /// "night" and "cold" are what they say.
     pub fn qa_bushcraft(&mut self, what: &str) -> Vec<Event> {
@@ -1671,6 +1796,11 @@ impl World {
                 let here = self.player().pos;
                 let wanted = |w: &World, p: GridPos| match word {
                     "berry" => matches!(w.pickable(p).and_then(fruit), Some(0..=2)),
+                    "greens" => w.crop_on(p).and_then(pulled).is_some(),
+                    "swim" => Dir8::ALL.iter().any(|d| {
+                        let (dx, dy) = d.delta();
+                        w.creature_can_enter(p) && w.bank_beyond(p, p.offset(dx, dy)).is_some()
+                    }),
                     "cep" => w.pickable(p) == Some(Under::Cep),
                     "twigs" => w.pickable(p) == Some(Under::Twigs),
                     "log" => {
@@ -1680,6 +1810,9 @@ impl World {
                     "willow" => {
                         w.levels[SURFACE].tile(p.x, p.y).growth() == Some(Growth::Willow)
                             && w.open_place(p).is_some()
+                    }
+                    "tree" => {
+                        climbable(w.levels[SURFACE].tile(p.x, p.y)) && w.open_place(p).is_some()
                     }
                     "shallows" => w.open_place(p).is_some() && w.trap_goes_in(p),
                     "logs" => w.on_the_logs(p),
@@ -1698,7 +1831,11 @@ impl World {
                             && self.free_near(*p, 1).is_some()
                     })
                     .min_by_key(|p| p.distance(here));
-                if let Some(at) = found.and_then(|p| self.free_near(p, 1)) {
+                let stand = |p| match word {
+                    "swim" => Some(p),
+                    _ => self.free_near(p, 1),
+                };
+                if let Some(at) = found.and_then(stand) {
                     self.player_mut().pos = at;
                 }
             }
@@ -1764,6 +1901,12 @@ impl World {
                 })
             }
             (Work::Weave, _) => turns(&t.weave.1),
+            (Work::Climb, _) => turns(&t.climb.1),
+            (Work::Pull, _) => turns(&t.pull.1),
+            (Work::Swim, InteractionTarget::Ground(at)) => {
+                let wide = self.far_bank(at).map_or(0, |(_, wide)| wide);
+                turns(&t.swim.1).replace("{wide}", &wide.to_string())
+            }
             (Work::SetTrap, InteractionTarget::Ground(at)) => t
                 .set_trap
                 .1
@@ -1797,6 +1940,7 @@ impl World {
                 Work::Gather if self.pickable(at) != Some(Under::Twigs) => {
                     t.pick.0.replace("{what}", self.ground_name(at))
                 }
+                Work::Pull => t.pull.0.replace("{what}", self.ground_name(at)),
                 _ => work.label().to_string(),
             },
             InteractionTarget::Structure(s) => {
@@ -1851,8 +1995,11 @@ pub(crate) mod tests {
         let m = map();
         let h = m
             .hexes()
-            .find(|h| m.ground(*h).key == key && !m.is_place(*h) && !m.on_road(*h))
-            .unwrap();
+            .find(|h| m.ground(*h).key == key && !m.is_place(*h) && !m.on_road(*h));
+        out_on(h.unwrap())
+    }
+
+    fn out_on(h: Hex) -> (World, MemoryShelf) {
         let mut w = abroad(7, h);
         let mut shelf = MemoryShelf::default();
         w.no_wandering = true;
@@ -2105,6 +2252,85 @@ pub(crate) mod tests {
         let day = w.today();
         assert!(work(&mut w, bed, Work::Sleep).contains(&WORDS.not_dark));
         assert_eq!(w.today(), day);
+    }
+
+    #[test]
+    fn a_light_pack_can_be_swum_over_a_river() {
+        let m = map();
+        let h = m
+            .hexes()
+            .find(|h| ground::river_through(*h) && !m.is_place(*h) && !m.on_road(*h));
+        let (mut w, _) = out_on(h.unwrap());
+        w.qa_bushcraft("swim");
+        let here = w.player().pos;
+        let at = Dir8::ALL
+            .iter()
+            .map(|d| here.offset(d.delta().0, d.delta().1))
+            .find(|p| w.far_bank(*p).is_some())
+            .expect("a river to swim");
+        let (bank, wide) = w.far_bank(at).unwrap();
+        assert!(wide > 0 && here.distance(bank) as i32 == wide + 1);
+        let row = InteractionTarget::Ground(at);
+        w.player_mut().stamina = 1;
+        assert!(work(&mut w, row, Work::Swim).contains("too tired"));
+        // Sooner or later the river lets them over, wet to the skin.
+        for _ in 0..20 {
+            w.player_mut().stamina = 30;
+            work(&mut w, row, Work::Swim);
+            if w.player().pos == bank {
+                break;
+            }
+            assert_eq!(w.player().pos, here);
+        }
+        assert_eq!(w.player().pos, bank);
+        assert!(w.bush.living.cold >= RULES.swimming.cold / 2);
+        assert!(w.bush.living.cold < RULES.cold.freezing);
+        // Nobody goes in with a heavy pack.
+        let back = InteractionTarget::Ground(
+            bank.offset((here.x - bank.x).signum(), (here.y - bank.y).signum()),
+        );
+        w.qa_bushcraft("wood 60");
+        if w.is_loaded() {
+            w.player_mut().stamina = 30;
+            assert!(work(&mut w, back, Work::Swim).contains("load"));
+            assert_eq!(w.player().pos, bank);
+        }
+    }
+
+    #[test]
+    fn greens_out_of_a_field_are_seen_by_day_and_not_by_night() {
+        let mut w = on("farmland");
+        w.qa_bushcraft("greens");
+        let word = w.village_word();
+        let row = offering(&w, Work::Pull);
+        let said = work(&mut w, row, Work::Pull);
+        assert!(said.contains(&WORDS.seen_pulling), "{said}");
+        assert_eq!(w.carried_count(ItemKind::FieldGreens), 1);
+        let InteractionTarget::Ground(at) = row else {
+            panic!("on the ground")
+        };
+        assert!(w.crop_on(at).is_none(), "bare earth");
+        // Told once a day, and never of what was done in the dark.
+        w.qa_bushcraft("greens");
+        let row = offering(&w, Work::Pull);
+        assert!(!work(&mut w, row, Work::Pull).contains(&WORDS.seen_pulling));
+        w.qa_bushcraft("night");
+        w.qa_bushcraft("greens");
+        let row = offering(&w, Work::Pull);
+        assert!(!work(&mut w, row, Work::Pull).contains(&WORDS.seen_pulling));
+        assert_eq!(w.village_word(), word - RULES.field.opinion);
+        // Two of them are a meal.
+        w.larder.ate = None;
+        w.bush.living.handfuls = (0, 0);
+        for _ in 0..2 {
+            let id = w
+                .carried_items()
+                .into_iter()
+                .find(|i| w.item(*i).kind == ItemKind::FieldGreens)
+                .unwrap();
+            w.perform(Action::UseItem(id));
+        }
+        assert!(w.has_eaten());
     }
 
     #[test]

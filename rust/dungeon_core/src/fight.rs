@@ -1004,6 +1004,11 @@ impl World {
                 // The looter it was lies there again.
             } else if kind.way().is_some() {
                 self.beast_falls(target, at);
+                match kind {
+                    ActorKind::Sheep if looters => self.a_sheep_is_killed(events),
+                    ActorKind::Wolf if looters => self.a_wolf_is_killed(events),
+                    _ => {}
+                }
             } else if !self.necro_servant(target) && !self.gang_drops(target, at) {
                 let remains = self.leave_remains(at, kind);
                 self.necro_record_fall(target, remains);

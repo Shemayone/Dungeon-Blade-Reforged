@@ -519,9 +519,182 @@ def offerings():
     return s
 
 
+def scarecrow():
+    s = Sheet(29)
+    s.shadow(15, 5, 35, 88)
+    s.logs([(32, 89, 32, 34)], WOOD, 4)
+    s.logs([(7, 47, 57, 44)], WOOD, 3)
+    # A coat on it, with straw at the cuffs and the hem.
+    cloth = ramp("#2a2126", "#3b2e33", "#503e41", "#675150", "#80685f", "#9a8172")
+    s.shape([(13, 43), (26, 40), (38, 39), (51, 41), (52, 50), (41, 52), (44, 73), (37, 70), (32, 75), (27, 71), (21, 74), (24, 53), (13, 52)],
+            cloth, 0.55, (1, 4), 0.1, 0.1, 0.3)
+    s.outline()
+    image, d = s.draw()
+    r = s.r
+    for x, y in ((11, 47), (54, 45)):
+        for _ in range(9):
+            away = -1 if x < 32 else 1
+            d.line((x, y + r.randint(-2, 2), x + away * r.randint(3, 7), y + r.randint(-2, 6)), fill=r.choice(["#cba850", "#8d6c2c", "#e2c670"]))
+    for x in range(23, 43, 3):
+        d.line((x, 71, x + r.randint(-2, 2), 77 + r.randint(0, 3)), fill=r.choice(["#cba850", "#ae8a3b"]))
+    d.line((32, 42, 32, 68), fill="#2a2126")
+    d.rectangle((25, 58, 30, 63), fill="#7d6a3c", outline="#2a2126")
+    s.take(image)
+    # A turnip for a head, and a hat.
+    s.ball(32, 31, 8, 8, SAND, 0.58, 0.06)
+    s.shape([(20, 26), (45, 25), (47, 28), (18, 29)], BARK, 0.5, (3, 0.6), 0.08)
+    s.shape([(25, 26), (27, 15), (37, 14), (40, 25)], BARK, 0.62, (1, 1), 0.1, 0.2)
+    s.outline()
+    image, d = s.draw()
+    d.rectangle((28, 30, 29, 32), fill="#1c1713")
+    d.rectangle((35, 30, 36, 32), fill="#1c1713")
+    d.line([(28, 36), (31, 37), (36, 36)], fill="#5c3d2a")
+    d.line((26, 24, 39, 23), fill="#8a3a2c", width=2)
+    # The crow.
+    d.polygon([(46, 41), (47, 35), (51, 32), (54, 34), (53, 38), (57, 43), (50, 42)], fill="#1a1c24", outline="#0b0c10")
+    d.line((54, 34, 57, 35), fill="#5e5750")
+    d.point((52, 34), fill="#c9ccd2")
+    d.line((49, 38, 52, 41), fill="#343947")
+    s.take(image)
+    s.tufts([(26, 91), (39, 90)])
+    return s
+
+
+def plough():
+    s = Sheet(30)
+    s.ball(34, 86, 29, 6, PEAT, 0.3, 0.12, (3, 0.6))
+    s.a[s.a[..., 3] > 0, 3] = 210
+    # The beam, the two handles, and the wheel under the front of it.
+    s.logs([(58, 70, 20, 66)], WOOD, 4)
+    s.logs([(27, 84, 5, 50), (32, 82, 12, 46)], WOOD, 3)
+    s.logs([(30, 68, 33, 84), (42, 69, 40, 82)], WOOD, 3)
+    s.shape([(24, 86), (34, 74), (45, 80), (54, 88), (36, 90)], ROCK, 0.62, (3, 0.7), 0.1, 0.3, 0.3)
+    s.outline()
+    image, d = s.draw()
+    d.ellipse((50, 72, 63, 88), outline="#17120f", width=4)
+    d.ellipse((51, 73, 62, 87), outline="#82603b", width=2)
+    d.line((56, 74, 56, 86), fill="#62452b")
+    d.line((51, 80, 62, 80), fill="#62452b")
+    d.line([(28, 85), (40, 80), (52, 87)], fill="#aeb0a2")
+    # The traces, let fall.
+    d.line([(20, 66), (16, 72), (19, 78), (12, 84), (15, 90)], fill="#a37e50")
+    d.line([(9, 55), (13, 54)], fill="#c39d69")
+    s.take(image)
+    for x, y, a, b in ((14, 88, 5, 3), (47, 91, 6, 3), (30, 92, 5, 2)):
+        s.ball(x, y, a, b, PEAT, 0.6, 0.12)
+    s.tufts([(4, 91), (60, 92)])
+    return s
+
+
+def pitfall():
+    s = Sheet(31)
+    s.ball(32, 79, 29, 13, PEAT, 0.5, 0.12, (2, 0.8))
+    s.shape([(9, 80), (17, 70), (38, 68), (55, 76), (52, 86), (30, 90), (13, 87)], SOOT, 0.12, rough=0.05, down=-0.2)
+    s.logs([(20, 88, 21, 76), (29, 89, 29, 74), (39, 88, 38, 75)], WOOD, 2)
+    image, d = s.draw()
+    for x, y in ((21, 74), (29, 72), (38, 73)):
+        d.polygon([(x - 1, y + 4), (x, y), (x + 1, y + 4)], fill="#c39d69")
+    s.take(image)
+    # What is left of the cover, over the far half and the right side.
+    s.logs([(6, 74, 48, 66), (10, 70, 56, 70), (43, 90, 58, 68), (36, 91, 52, 66)], BARK, 2)
+    s.shape([(38, 68), (52, 64), (62, 74), (59, 86), (46, 91), (44, 80)], TURF, 0.5, (1.4, 1), 0.16)
+    s.shape([(5, 73), (18, 64), (36, 64), (34, 69), (17, 71), (9, 79)], TURF, 0.58, (1.4, 1), 0.16)
+    s.outline()
+    s.logs([(46, 84, 58, 72), (22, 67, 34, 62)], BARK, 2)
+    s.tufts([(52, 66), (12, 66), (58, 86), (30, 64), (6, 88)], LEAF)
+    return s
+
+
+def windfall():
+    s = Sheet(32)
+    s.shadow(31, 8, 33, 87)
+    # The trunk goes off behind; the plate of the roots stands on edge.
+    s.shape([(34, 60), (62, 50), (63, 62), (40, 74)], BARK, 0.5, (6, 0.8), 0.12, 0.2)
+    s.outline()
+    s.shape([(4, 86), (3, 60), (9, 38), (22, 26), (37, 28), (49, 42), (53, 64), (50, 86), (38, 88)], PEAT, 0.56, (1.6, 1.6), 0.14, 0.15, 0.3)
+    s.outline()
+    s.shape([(12, 89), (14, 74), (25, 67), (38, 70), (43, 88)], SOOT, 0.08, rough=0.03, down=-0.2)
+    image, d = s.draw()
+    r = s.r
+    # Roots out of the earth, all round from the middle.
+    for k in range(17):
+        t = 2 * pi * k / 17 + r.uniform(-0.15, 0.15)
+        if 0.9 < t < 2.2:
+            continue
+        x, y = 27 + cos(t) * 9, 52 + sin(t) * 9
+        far = r.uniform(17, 27)
+        mid = (27 + cos(t + 0.12) * far * 0.7, 52 + sin(t + 0.12) * far * 0.8)
+        end = (27 + cos(t - 0.1) * far, 52 + sin(t - 0.1) * far * 1.12)
+        d.line([(x, y), mid, end], fill="#231a14", width=4)
+        d.line([(x, y), mid, end], fill=r.choice(["#665036", "#836a48", "#4c3a28"]), width=2)
+    s.take(image)
+    s.ball(27, 52, 9, 9, BARK, 0.62, 0.12)
+    rocks(s, [(13, 60, 4, 3), (41, 50, 3, 3), (20, 36, 3, 2)])
+    s.shape([(8, 40), (22, 25), (38, 27), (47, 38), (36, 33), (22, 31)], TURF, 0.6, (2, 0.8), 0.14)
+    s.tufts([(12, 34), (24, 25), (34, 26), (44, 35), (4, 90), (50, 90)], LEAF)
+    return s
+
+
+def landing():
+    s = Sheet(33)
+    s.logs([(19, 40, 19, 28), (41, 40, 41, 28)], BARK, 3)
+    s.logs([(15, 72, 15, 60), (46, 72, 46, 60), (11, 94, 11, 84), (50, 94, 50, 84)], BARK, 4)
+    s.shape([(12, 91), (19, 34), (41, 34), (49, 91)], WOOD, 0.62, (6, 0.6), 0.13)
+    s.outline()
+    image, d = s.draw()
+    y, n = 37.0, 0
+    while y < 90:
+        half = 11 + (y - 34) * 7.5 / 57
+        d.line((30 - half, y, 30 + half, y), fill="#2b1d13")
+        d.line((31 - half, y + 1, 29 + half, y + 1), fill="#c39d69" if n % 3 else "#a37e50")
+        if n == 5:
+            d.polygon([(27, y + 1), (30 + half, y + 1), (30 + half, y + 4), (29, y + 4)], fill="#1a3440")
+        y, n = y + 4 + n * 0.22, n + 1
+    d.ellipse((41, 70, 48, 77), outline="#2c3035", width=2)
+    d.arc((41, 70, 48, 77), 120, 300, fill="#90948c")
+    d.line([(44, 77), (41, 82), (36, 81), (33, 85), (38, 87)], fill="#e2c670")
+    s.take(image)
+    s.dots([(s.r.choice([9, 10, 13, 52, 53, 48]), s.r.randint(88, 94), "#7ba6ad") for _ in range(8)])
+    return s
+
+
+def eyrie():
+    s = Sheet(34)
+    s.shadow(27, 8, 35, 87)
+    s.shape([(8, 88), (11, 66), (15, 48), (24, 40), (44, 40), (52, 52), (57, 72), (59, 88)], ROCK, 0.55, (1.2, 3), 0.12, 0.35, 0.35)
+    s.outline()
+    image, d = s.draw()
+    r = s.r
+    for line in ([(22, 86), (25, 70), (22, 56)], [(44, 84), (42, 70), (47, 58)], [(33, 88), (34, 76)]):
+        d.line(line, fill="#2c3035")
+    # White down one side.
+    for _ in range(26):
+        x = r.randint(38, 49)
+        y = r.randint(42, 64)
+        d.line((x, y, x + r.randint(-1, 1), y + r.randint(3, 9)), fill=r.choice(["#cfc8b4", "#e4dfcf", "#aeb0a2"]))
+    # Sticks, laid any way they would go.
+    for k in range(90):
+        x, y = min(46, max(16, r.gauss(31, 9))), min(38, max(28, r.gauss(33, 3)))
+        long, up = r.uniform(5, 13), r.uniform(-4, 4)
+        c = r.choice(["#36281d", "#4c3a28", "#665036", "#836a48", "#a08760"] if k > 30 else ["#231a14", "#36281d"])
+        d.line((x - long / 2, y + up / 2, x + long / 2, y - up / 2), fill=c, width=2 if k < 40 else 1)
+    d.ellipse((18, 24, 45, 32), fill="#231a14")
+    for _ in range(22):
+        x = r.randint(17, 44)
+        d.line((x, 31 + r.randint(-1, 2), x + r.randint(-6, 6), 29 + r.randint(-1, 3)), fill=r.choice(["#836a48", "#a08760", "#665036"]))
+    d.ellipse((24, 25, 29, 30), fill="#d9d0b6", outline="#5c5238")
+    d.ellipse((30, 26, 35, 31), fill="#e4dbc4", outline="#5c5238")
+    d.point([(39, 27), (40, 28)], fill="#ffe37a")
+    s.take(image)
+    rocks(s, [(7, 89, 5, 3), (58, 90, 4, 3), (49, 91, 4, 2)])
+    s.tufts([(14, 90), (54, 88), (20, 50)])
+    return s
+
+
 FRAMES = [
     old_camp, hide, charcoal, bee_tree, hollow_oak, den, boundary, peat, bothy,
     fold, spring, overhang, cart, weir, boat, haystack, shrine, offerings,
+    scarecrow, plough, pitfall, windfall, landing, eyrie,
 ]
 
 

@@ -153,8 +153,9 @@ impl World {
     /// What is sown on a tile of ploughed land.
     pub fn crop_on(&self, at: GridPos) -> Option<Crop> {
         let (seed, place) = self.open_place(at)?;
-        (self.levels[SURFACE].tile(at.x, at.y).cover() == Some(Cover::Plough))
-            .then(|| crop_at(seed, place))?
+        let sown = self.levels[SURFACE].tile(at.x, at.y).cover() == Some(Cover::Plough);
+        // What was pulled up leaves bare earth.
+        (sown && !self.picked_bare(at)).then(|| crop_at(seed, place))?
     }
 
     /// What grows or lies low on a tile, and which of its looks it has.
@@ -240,9 +241,9 @@ fn under(seed: u64, (x, y): Place, tile: Tile, near: &Round) -> Option<Under> {
         // What the plough turned up and what came in from the hedge.
         return match lot {
             _ if crop_at(seed, (x, y)).is_some() => None,
-            ..0.007 => Some(Under::MossStone),
-            ..0.018 => Some(Under::Thistle),
-            ..0.03 => Some(Under::Tussock),
+            ..0.014 => Some(Under::MossStone),
+            ..0.03 => Some(Under::Thistle),
+            ..0.05 => Some(Under::Tussock),
             _ => None,
         };
     }
@@ -467,5 +468,11 @@ mod tests {
             }
         }
         assert!(crops.len() >= 3, "{crops:?}");
+        // The strips lie apart, with grass at their ends and between them.
+        let ploughed = |p: GridPos| w.levels[SURFACE].tile(p.x, p.y).cover() == Some(Cover::Plough);
+        for p in all(&w).filter(|p| ploughed(*p)) {
+            let deep = (0..9).take_while(|d| ploughed(p.offset(0, *d))).count();
+            assert!(deep <= 8, "no field without a balk: {p:?}");
+        }
     }
 }

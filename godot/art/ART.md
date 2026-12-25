@@ -135,7 +135,7 @@ cloth at the neck, the `foul_skin` is slack and crusted.
 
 `tools/art/items_outdoors.py` draws what is lived on in the open country:
 `firewood`, `berries`, `mushrooms`, `raw_fish`, `roast_fish`, `smoked_meat`,
-`honeycomb` and `rod_and_line`. `tools/art/items_wilds.py` draws `elk_hide`,
+`honeycomb` and `rod_and_line`. `tools/art/items_wilds.py` draws `fleece`, `elk_hide`,
 `bear_pelt`, `wolf_pelt`, `feathers` the `snare`, the `withy_trap` and the `fur_blanket`.
 
 `tools/art/blade.py` draws everything of the Dungeon Blade: the items
@@ -315,7 +315,7 @@ carcass, and the third is the boar's charge. The game picks stag or hind by the
 animal's number. Run `python3 tools/art/wildlife.py` to redraw them.
 
 `tools/art/wildlife_more.py` draws the ones further out with the same five
-frames: `wolf.png`, `bear.png`, `elk.png`, `grouse.png` and `duck.png`. The
+frames: `wolf.png`, `bear.png`, `elk.png`, `grouse.png`, `duck.png` and `sheep.png`. The
 last frame goes by kind: a wolf with its head down, a bear on its hind legs, the
 others feeding.
 
@@ -565,7 +565,7 @@ after a change to any of them.
 | `circle.png` | 14 frames of 64×96 from `landmarks.py`: the twelve of the Counting Stones from the north round by the east, the one in the middle, the soft earth. The tile it stands on is at the middle of the foot |
 | `tower.png` | 9×17 frames of 64×96 from `landmarks.py`: the Toll Tower a tile to a frame as its plan in `data/landmarks.ron` has it, then its floor the same way, then four frames of the fire. Paint it again after changing the plan |
 | `growth.png` | 8×14 frames of 64×72 from `growth.py` (`ONLY=growth python3 tools/art/build.py --extra`), eight looks across, one row for each `Growth` in `tile.rs` and a last one with a single crag, for where `crag.png` is missing. The tile it stands on is at the middle of its foot, and `Art::growth` lets it lean over the tiles behind. |
-| `crag.png` | 32×56 frames from `growth.py`: across, which sides have rock beside them (north 1, east 2, south 4, west 8); down, the looks |
+| `crag.png` | Three sets of 16×16 frames of 32×56 side by side, from `growth.py`: the rock on the ground, the paler rock a storey up, and the highest with snow on it. In each, down the sheet, which sides have rock as high beside them (north 1, east 2, south 4, west 8); across, the 4×4 tiles after which the beds repeat. `art::storeys` says how high the rock on a tile goes, and each storey is drawn 20 pixels above the last |
 | `undergrowth.png` | 4×18 frames of 32×32 from `undergrowth.py`, a row for each `Under` in `flora.rs` |
 | `../creatures/dog.png` | Five 64×64 frames from `dog.py`: at ease, the breath, at a run, asleep, nose down |
 | `ground_corners.png` | From `moor.py`, for each kind in `ground.png` but the rock four rows of sixteen 48×48 frames: what rounds off the corner of a tile that has that ground on two sides (north-east, south-east, south-west, north-west), for each tile of the 4×4 patch, with 8 pixels more all round |
@@ -575,7 +575,7 @@ after a change to any of them.
 | `tracks.png` | 5×8 frames of 32×32 from `tracks.py`: the split hoof of a deer or a boar, an elk, a fox, a wolf, a bear across, and the eight ways they point down, from north by east |
 | `withy.png` | Six 32×32 frames from `tracks.py`: a willow trap in the shallows, empty and twice with a fish in it, and the three under the pointer |
 | `snare.png` | Four 32×32 frames from `tracks.py`: a snare set, one sprung, and both under the pointer |
-| `spots.png` | 18×2 frames of 64×96 from `spots.py`, a small place each in the order of `Spot::ALL`, and the same under the pointer |
+| `spots.png` | 24×2 frames of 64×96 from `spots.py`, a small place each in the order of `Spot::ALL`, and the same under the pointer |
 | `birds.png` | 4×5 frames of 48×48 from `birds.py`: four beats of the wing across; raven, kite, heron, goose and the small ones down, flying right. The shadow is the same frame in black |
 | `homes.png` | 6×2 frames of 176×176 from `homes.py` (`ONLY=homes python3 tools/art/build.py --extra`), a house each in the order of `Home`, by day and with a light in the window. It stands on the foot of the frame, 8 pixels in from the left |
 | `home_things.png` | 18 frames of 64×72 from `homes.py`, what stands about the yards, in the order of the letters in `data/homes.ron`. The tile is at the middle of the foot |

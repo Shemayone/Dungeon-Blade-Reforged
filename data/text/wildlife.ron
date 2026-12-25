@@ -11,6 +11,7 @@
         (Bear, "The bear drops on all fours and goes, faster than you would have thought.", "The bears go off through the trees."),
         (Elk, "The elk swings away at a trot, all legs, and nothing in its way slows it.", "The elk go off at a long trot, one behind the other."),
         (Grouse, "A blackcock goes up from the heather with a clatter, and your heart with it.", "The heather comes apart in wings. The grouse are away."),
+        (Sheep, "The sheep trots off a little way and turns round to see what you do next.", "The sheep bunch up, run a little way together and turn round to look at you."),
         (Duck, "A duck gets up off the water, running on it for the first few yards.", "The ducks go up together, and the water rocks where they were."),
     ],
     // A looter moving quietly.
@@ -23,6 +24,7 @@
         (Bear, "The bear turns a stone over and licks what lives there."),
         (Elk, "The elk strips a branch from end to end and thinks about the next."),
         (Grouse, "The grouse pick about in the heather."),
+        (Sheep, "The sheep goes on tearing at the grass."),
         (Duck, "The ducks go on dabbling, tails up."),
     ],
     // Those that stand their ground: the warning, the leaving off, the charge.
@@ -41,6 +43,11 @@
     wolves_go: "The wolves have gone. You did not see them go.",
     wolves_to_a_sleeper: "Something breathes, and it is not you. There is no fire, and there are wolves round the place where you lie.",
     fox_kills: "The fox pounces, and comes up with a rabbit hanging from its jaws.",
+
+    // A sheep, and a deer.
+    wolves_kill: ("The wolves have a sheep down before the others have finished turning round.", "The wolves have a deer by the leg, and then by the throat."),
+    wolf_dead: "That is one that will not be among the sheep tonight. The village will hear of it.",
+    marked: "There is a notch cut in its ear, and in the village they know every notch. It will get about.",
 
     no_edge: "It wants a blade to open it: a knife, a dagger, a sword or an axe.",
     out_of_reach: "You can't reach that.",
@@ -88,6 +95,7 @@
         (Bear, "dead bear", "A bear. It takes up the ground like a fallen tree, and you wait a while before you touch it."),
         (Elk, "dead elk", "An elk, more meat than one looter can carry."),
         (Grouse, "dead blackcock", "A blackcock, blue-black, the tail spread like a harp. A meal, and feathers for arrows."),
+        (Sheep, "dead sheep", "A sheep on its side with its legs out straight. There is a notch in one ear that somebody cut with some care."),
         (Duck, "dead duck", "A duck with its green head on the grass. A meal, and feathers for arrows."),
     ],
 )

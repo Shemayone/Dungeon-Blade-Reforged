@@ -4,6 +4,9 @@
     not_now: "Not with the {who} coming for you.",
     search: "Go over",
     offer: "Leave a coin at",
+    share: "Leave a share of the catch at",
+    shared: "You lay it down where others have, and walk off without looking round, as one should. Behind you something small is already at it. For some days the ground will be kinder to a hunter.",
+    favour: "a share was left",
     // What is found, and what is not.
     more: "You take your time over it, and there is more here than there looked to be.",
     silver: "Pushed down where a hand would not go by chance, a twist of cloth with {silver} silver in it.",
@@ -128,6 +131,42 @@
             look: "Three posts in a row out of the wet, and each has been given a face and a mouth. Things are hung on them: a buckle, a comb, a small shoe.",
             sight: "Three posts stand in the bog, and somebody has carved them faces.",
             found: "",
+        ),
+        Scarecrow: (
+            name: "scarecrow",
+            look: "Two poles crossed, a coat with straw coming out at the cuffs, and a turnip for a head. Somebody has given it a better hat than yours. A crow is sitting on it.",
+            sight: "Somebody stands in the field with both arms out, and does not move. It is a scarecrow.",
+            found: "You go through its pockets. It looks over your shoulder the whole time.",
+        ),
+        Plough: (
+            name: "plough",
+            look: "A wooden plough with an iron nose, left standing in its last furrow. The furrow stops here, in the middle of the field.",
+            sight: "A plough stands in the furrow with nobody behind it and nothing in front.",
+            found: "You look over the beam and the traces, and what hangs from the handles.",
+        ),
+        Pitfall: (
+            name: "pitfall",
+            look: "A pit deeper than you are, with stakes at the bottom, laid over with branches and moss. One side of the cover has gone in. It is meant for elk.",
+            sight: "The moss ahead is too even. There are cut branches under it, and under them there is a pit.",
+            found: "You lift the cover away and let yourself down between the stakes.",
+        ),
+        Windfall: (
+            name: "windfall",
+            look: "A great spruce, laid flat by some winter, and its roots have come up with the ground still in them, a wall of earth higher than a door. It is dry underneath.",
+            sight: "A big tree has come down here, and its roots stand up on end with a hollow under them.",
+            found: "You break off what is dead and dry, and feel about in the hole where the roots were.",
+        ),
+        Landing: (
+            name: "landing stage",
+            look: "Four posts and some planks, going a few steps out over the water. A ring for a rope is worn thin on one side.",
+            sight: "A landing stage goes out over the water, with no boat at it.",
+            found: "You lie down on the planks and feel along the posts under them.",
+        ),
+        Eyrie: (
+            name: "eyrie",
+            look: "A heap of sticks as wide as a cart on top of a rock, white all down one side. Things that shine have been brought here from a long way off.",
+            sight: "High on a rock there is a nest of sticks as wide as a cart. Nothing is sitting on it.",
+            found: "You climb up with one eye on the sky and put your hand in over the edge.",
         ),
     },
 )

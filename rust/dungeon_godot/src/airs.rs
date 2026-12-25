@@ -1,6 +1,7 @@
 //! What moves over the open country of itself: birds crossing, butterflies
 //! on the flowers, midges on the bog, dragonflies by the water, fireflies in
-//! the wood at night, and leaves coming down. None of it is in the rules.
+//! the wood at night, leaves coming down, light on the water, fish that
+//! rise to it and crows on the ploughland. None of it is in the rules.
 
 use dungeon_core::flora::{LandSound, Under};
 use dungeon_core::road::Weather;
@@ -58,6 +59,11 @@ enum Life {
     /// Where the rain falls on water, and on the ground.
     Ripple,
     Splash,
+    /// The light on running water, and the ring where a fish has risen.
+    Glint,
+    Rise,
+    /// On ploughland, as long as nobody comes near.
+    Crow,
 }
 
 fn mix(a: i32, b: i32) -> u32 {
@@ -294,6 +300,10 @@ fn lives_on(world: &World, at: GridPos, night: bool, dry: bool, odds: u32) -> Op
     if !dry {
         return None;
     }
+    let deep = matches!(tile, dungeon_core::Tile::Water { deep: true });
+    if deep && odds > 27 {
+        return Some(Life::Rise);
+    }
     if night {
         let trees = world.land_sound(at) == Some(LandSound::Wood);
         return (odds < if trees { 5 } else { 0 } + if shore { 7 } else { 0 })
@@ -303,8 +313,13 @@ fn lives_on(world: &World, at: GridPos, night: bool, dry: bool, odds: u32) -> Op
         return match odds {
             0..=2 => Some(Life::Dragonfly),
             3..=6 => Some(Life::Midges),
+            7..=26 if matches!(tile, dungeon_core::Tile::Water { .. }) => Some(Life::Glint),
             _ => None,
         };
+    }
+    if tile.cover() == Some(dungeon_core::tile::Cover::Plough) {
+        let scared = at.distance(world.player().pos) < 6;
+        return (odds < 2 && !scared).then_some(Life::Crow);
     }
     let flowers = world
         .undergrowth(at)
@@ -442,6 +457,87 @@ fn small(c: &mut Gd<CanvasItem>, life: Life, at: GridPos, t: f32, blown: f32) {
                 dot(c, at + Vector2::new(out, -out) * DOT, 1.0, 1.0, color);
                 dot(c, at, 1.0, 1.0, color);
             }
+        }
+        Life::Glint => {
+            // A streak drifts with the stream, breaks in two and is gone.
+            let round = 2.6 + 3.0 * own(2);
+            let (turn, part) = ((t / round).floor(), (t % round) / 1.5);
+            if part >= 1.0 {
+                return;
+            }
+            let spot = mix(hash as i32, turn as i32);
+            let at = middle + within(spot) + Vector2::new(part * 7.0, 0.0);
+            let light = (part * std::f32::consts::PI).sin();
+            let color = Color::from_rgba(0.74, 0.86, 0.88, 0.5 * light);
+            let wide = 3.0 + (light * 5.0).floor();
+            if part < 0.6 {
+                dot(c, at, wide, 1.0, color);
+            } else {
+                dot(c, at, 2.0, 1.0, color);
+                dot(c, at + Vector2::new(5.0 * DOT, 0.0), 3.0, 1.0, color);
+            }
+        }
+        Life::Rise => {
+            let round = 11.0 + 14.0 * own(2);
+            let (turn, part) = ((t / round).floor(), (t % round) / 2.2);
+            if part >= 1.0 {
+                return;
+            }
+            let spot = mix(hash as i32, turn as i32);
+            let at = middle + within(spot);
+            if part < 0.08 {
+                let fish = Color::from_rgba(0.62, 0.70, 0.70, 0.9);
+                dot(c, at - Vector2::new(2.0, 2.0) * DOT, 4.0, 1.0, fish);
+                dot(c, at - Vector2::new(1.0, 1.0) * DOT, 3.0, 1.0, fish);
+            }
+            // Two rings, one behind the other.
+            for late in [0.0, 0.18] {
+                let part = part - late;
+                if part <= 0.0 {
+                    continue;
+                }
+                let color = Color::from_rgba(0.76, 0.86, 0.88, 0.5 * (1.0 - part));
+                let (wide, tall) = (3.0 + (part * 14.0).floor(), 1.0 + (part * 5.0).floor());
+                for side in [-1.0, 1.0] {
+                    let line = at + Vector2::new(-wide * 0.5, side * tall) * DOT;
+                    dot(c, line, wide, 1.0, color);
+                    let end = at + Vector2::new(side * (wide * 0.5 + 1.0), 0.0) * DOT;
+                    dot(c, end, 1.0, tall.max(1.0), color);
+                }
+            }
+        }
+        Life::Crow => {
+            // It stands, pecks, and hops on to the next clod.
+            let leg = (t * 0.35).floor();
+            let spot = |k: f32| within(mix(hash as i32, k as i32)) * 1.4;
+            let part = t * 0.35 - leg;
+            let along = ((part - 0.75) * 4.0).max(0.0);
+            let (a, b) = (spot(leg), spot(leg + 1.0));
+            let hop = (along * 9.4).sin().abs() * 3.0 * DOT;
+            let at = middle + a + (b - a) * along - Vector2::new(0.0, hop);
+            let side = if b.x > a.x { 1.0 } else { -1.0 };
+            let pecks = along == 0.0 && (part * 26.0).sin() > 0.35;
+            let ink = Color::from_rgba(0.07, 0.08, 0.11, 1.0);
+            let sheen = Color::from_rgba(0.22, 0.26, 0.36, 1.0);
+            let mut put = |x: f32, y: f32, wide: f32, tall: f32, color| {
+                let left = if side > 0.0 { x } else { -x - wide };
+                dot(c, at + Vector2::new(left, y) * DOT, wide, tall, color);
+            };
+            put(-3.0, 3.0, 6.0, 1.0, Color::from_rgba(0.0, 0.0, 0.0, 0.3));
+            put(-5.0, 0.0, 2.0, 1.0, ink);
+            put(-3.0, -2.0, 6.0, 4.0, ink);
+            put(-2.0, -2.0, 4.0, 1.0, sheen);
+            put(-1.0, 2.0, 1.0, 2.0, ink);
+            put(1.0, 2.0, 1.0, 2.0, ink);
+            let (x, y) = if pecks { (3.0, 1.0) } else { (2.0, -5.0) };
+            put(x, y, 3.0, 3.0, ink);
+            put(
+                x + 3.0,
+                y + 1.0,
+                2.0,
+                1.0,
+                Color::from_rgba(0.34, 0.33, 0.32, 1.0),
+            );
         }
         Life::Leaf => {
             let round = 9.0 + 14.0 * own(2);

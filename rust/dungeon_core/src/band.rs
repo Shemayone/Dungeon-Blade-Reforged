@@ -826,7 +826,7 @@ impl World {
     }
 }
 
-fn with_article(name: &str) -> String {
+pub(crate) fn with_article(name: &str) -> String {
     if name.starts_with(['a', 'e', 'i', 'o', 'u']) {
         format!("an {name}")
     } else {

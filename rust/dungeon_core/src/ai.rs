@@ -175,7 +175,9 @@ impl ActorKind {
             Self::CryptSpider => (Sound::SpiderSkitter, loud::WALK),
             Self::StoneWarden => (Sound::WardenStep, loud::WALK),
             Self::CairnWalker => (Sound::WardenStep, loud::DRAG),
-            Self::Deer | Self::Boar | Self::Elk | Self::Bear => (Sound::Hooves, loud::WALK),
+            Self::Deer | Self::Boar | Self::Elk | Self::Bear | Self::Sheep => {
+                (Sound::Hooves, loud::WALK)
+            }
             Self::Ghoul
             | Self::GhoulKing
             | Self::HalfHand
@@ -218,6 +220,7 @@ impl ActorKind {
             Self::Wolf => Sound::WolfSnarl,
             Self::Bear => Sound::BearRoar,
             Self::Grouse | Self::Duck => Sound::WingBeat,
+            Self::Sheep => Sound::Bleat,
             Self::NicheLurker
             | Self::HalfHand
             | Self::Wight

@@ -2453,15 +2453,18 @@ func _run_wildlife() -> void:
 	await _key(KEY_I)
 	await _shot("wildlife_pack")
 	await _key(KEY_I)
-	for kind in ["rabbit", "fox", "boar", "deer", "wolf", "bear", "elk", "grouse", "duck"]:
+	for kind in ["rabbit", "fox", "boar", "deer", "wolf", "bear", "elk", "grouse", "duck", "sheep"]:
 		if game.wildlife_line("fell " + kind) == "no room":
 			return _fail("a dead %s has room to lie" % kind)
 	await get_tree().create_timer(0.3).timeout
 	line = game.wildlife_line("")
 	print("dead: ", line)
-	if not line.ends_with("dead 9"):
-		return _fail("nine animals lie dead: " + line)
+	if not line.ends_with("dead 10"):
+		return _fail("ten animals lie dead: " + line)
 	await _shot("wildlife_dead")
+	if game.wildlife_line("sheep 5 4") == "no room":
+		return _fail("there is room for a flock")
+	await _shot("wildlife_flock")
 	if game.wildlife_line("boar 1 -6") == "no room":
 		return _fail("there is room for a boar")
 	# On their feet and coming nearer, nobody goes unnoticed.
@@ -2688,9 +2691,10 @@ func _run_spots() -> void:
 	await get_tree().create_timer(0.15).timeout
 	await _stand_still()
 	var places := {
-		"oaks": ["beetree", "hollowoak", "charcoal"], "pines": ["den", "hide", "oldcamp"],
+		"oaks": ["beetree", "hollowoak", "charcoal"], "pines": ["den", "hide", "oldcamp", "windfall", "pitfall"],
 		"marsh": ["offerings", "cart", "weir"], "hills": ["bothy", "fold", "spring"],
-		"rock": ["overhang"], "farm": ["haystack", "shrine", "boundary"], "river": ["boat", "peat"],
+		"rock": ["overhang", "eyrie"], "farm": ["haystack", "shrine", "boundary", "scarecrow", "plough"],
+		"river": ["boat", "peat", "landing"],
 	}
 	for ground in places:
 		game.wild_line("at " + GROUNDS[ground])
@@ -2706,13 +2710,27 @@ func _run_spots() -> void:
 			await _key(KEY_KP_5)
 			await get_tree().create_timer(0.2).timeout
 			await _shot("spots_" + place)
-			if place in ["bothy", "oldcamp", "beetree"] and not game.do_in_reach("Go over"):
+			if place in ["bothy", "oldcamp", "beetree", "scarecrow"] and not game.do_in_reach("Go over"):
 				return _fail("it can be gone over: " + place)
 			if place == "spring":
 				game.bushcraft_line("thirst")
 			if place == "spring" and not game.do_in_reach("Drink from"):
 				return _fail("a spring can be drunk from")
 			await get_tree().create_timer(0.1).timeout
+		if ground == "river":
+			game.bushcraft_line("swim")
+			await _shot("spots_river")
+			if not game.do_in_reach("Swim over"):
+				return _fail("a river can be swum")
+			await _work_done("swim")
+			await _shot("spots_swum")
+		if ground == "farm":
+			await _shot("spots_strips")
+			game.bushcraft_line("greens")
+			if not game.do_in_reach("Pull up"):
+				return _fail("greens come out of the field")
+			await _work_done("greens")
+			await _shot("spots_greens")
 		if ground == "hills":
 			await _shot("spots_found")
 			await _key(KEY_M)
@@ -2776,6 +2794,24 @@ func _run_bushcraft() -> void:
 	print("wood: ", line)
 	if line.contains("wood 1 "):
 		return _fail("there is more wood in the pack: " + line)
+	# Up a pine for a look round, as often as the branches ask for.
+	game.bushcraft_line("tree")
+	await _shot("bushcraft_a_tree")
+	var told := ""
+	for n in 6:
+		if not game.do_in_reach("Climb it"):
+			return _fail("a pine can be climbed")
+		await _work_done("climbing")
+		told = game.log_markup()
+		if told.contains("You make out"):
+			break
+	print("from the top: ", told.right(400))
+	if not told.contains("You make out"):
+		return _fail("the ground is seen from the top of a pine")
+	await _shot("bushcraft_from_the_top")
+	await _key(KEY_M)
+	await _shot("bushcraft_from_the_top_map")
+	await _key(KEY_M)
 	game.bushcraft_line("wood 8")
 	await _key(KEY_B)
 	await _shot("bushcraft_making")
