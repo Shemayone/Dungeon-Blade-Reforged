@@ -1,4 +1,4 @@
-// The wild animals of the woods and the land beside them.
+// The wild animals.
 //
 // A hexagon of woodland has herds of its own, and so has every hexagon
 // that borders on one, a field's among them. The numbers below are herds
@@ -14,6 +14,23 @@
     // On a hexagon with a wood beside it, and these more for each further one.
     beside: [(Deer, 2), (Rabbit, 6), (Fox, 1), (Boar, 1)],
     further: [(Deer, 1), (Rabbit, 1), (Fox, 1)],
+    // What a ground has of its own, wood or no wood beside it.
+    grounds: [
+        ("pines", [(Elk, 2), (Grouse, 5)]),
+        ("oaks", [(Grouse, 2)]),
+        ("moor", [(Grouse, 6), (Rabbit, 3)]),
+        ("hills", [(Grouse, 4), (Rabbit, 2), (Fox, 1)]),
+        ("rock", [(Grouse, 3)]),
+        ("marsh", [(Duck, 8), (Elk, 2)]),
+        ("river", [(Duck, 7), (Rabbit, 2)]),
+        ("farm", [(Rabbit, 4)]),
+    ],
+    // One pack or one bear to a hexagon, on so many in a hundred of these
+    // grounds. Which ones they are is another matter in every game.
+    rare: [
+        (Wolf, 22, ["pines", "hills", "rock", "moor"]),
+        (Bear, 16, ["pines", "rock", "oaks"]),
+    ],
     // They are never set down nearer to a looter than this.
     clear: 30,
 
@@ -32,22 +49,47 @@
     // back      days before others take the place of one killed
     // meat      cuts of raw meat; hide, what the skin is worth taking for
     // turns     to butcher it
+    // print     which of the prints in surface/tracks.png it leaves, if any
     ways: [
         (kind: Deer, shy: 12, alert: 10, run: 45, stray: 8, back: 6,
-         meat: 3, hide: DeerHide, turns: 40),
+         meat: 3, hide: DeerHide, turns: 40, print: Some(0)),
         (kind: Rabbit, shy: 6, alert: 8, run: 18, stray: 4, back: 2,
          meat: 1, hide: RabbitSkin, turns: 10),
         (kind: Fox, shy: 9, alert: 11, run: 40, stray: 14, back: 6,
-         meat: 0, hide: FoxPelt, turns: 15),
+         meat: 0, hide: FoxPelt, turns: 15, print: Some(2)),
         (kind: Boar, shy: 7, alert: 9, run: 35, stray: 7, back: 8,
-         meat: 4, hide: BoarHide, turns: 50),
+         meat: 4, hide: BoarHide, turns: 50, print: Some(0)),
+        (kind: Wolf, shy: 14, alert: 11, run: 50, stray: 10, back: 12,
+         meat: 0, hide: WolfPelt, turns: 25, print: Some(3)),
+        (kind: Bear, shy: 8, alert: 9, run: 40, stray: 12, back: 20,
+         meat: 5, hide: BearPelt, turns: 80, print: Some(4)),
+        (kind: Elk, shy: 13, alert: 10, run: 50, stray: 9, back: 8,
+         meat: 6, hide: ElkHide, turns: 70, print: Some(1)),
+        (kind: Grouse, shy: 5, alert: 9, run: 22, stray: 4, back: 3,
+         meat: 1, hide: Feathers, turns: 10),
+        (kind: Duck, shy: 7, alert: 9, run: 26, stray: 4, back: 3,
+         meat: 1, hide: Feathers, turns: 10),
     ],
 
-    // A boar warns first. It charges whoever comes this near, or stays in
-    // sight of it for so many turns, and chases them so far.
-    boar: (near: 3, patience: 12, chase: 26,
-        // A run of this many steps puts its weight behind the first blow.
-        run_up: 2, attack: 2, damage: 2),
+    // A boar and a bear warn first. They charge whoever comes this near, or
+    // stays in sight of them for so many turns, and chase them so far. A run
+    // of run_up steps puts their weight behind the first blow.
+    stands: [
+        (kind: Boar, near: 3, patience: 12, chase: 26, run_up: 2, attack: 2, damage: 2),
+        (kind: Bear, near: 4, patience: 20, chase: 34, run_up: 3, attack: 1, damage: 3),
+    ],
+    wolf: (
+        // By night, or after somebody bleeding, a pack keeps this far off for
+        // so many turns and then comes in. It hunts so far from there.
+        ring: 6, patience: 25, chase: 60,
+        // It does not come within so many tiles of a fire. With a light in
+        // the looter's hand it dares so often in a hundred, each turn.
+        fire: 3, light: 2,
+        // Turns after which it gives up, and after which it tries again.
+        gives_up: 260, rests: 700,
+        // How often in a hundred it finds somebody asleep without a fire.
+        to_a_sleeper: 60,
+    ),
     // A fox goes for a rabbit within this many tiles, a rabbit runs from
     // a fox within the second, on so many turns in a hundred. Fed, the fox
     // lets them be for a while.
@@ -60,4 +102,7 @@
     // eats it so.
     keeps: 2,
     sickens: 35,
+    // The prints behind a herd when it is set down: how many tiles of them,
+    // how many turns old, and the turns after which any print is gone.
+    trails: (long: (45, 110), ago: (200, 4200), keep: 9000),
 )

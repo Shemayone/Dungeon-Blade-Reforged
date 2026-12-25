@@ -22,6 +22,9 @@
     // Per-roll chance to keep a gift and chance of one extra roll per
     // burial. A meagre grave can be bare, a rich commoner can have two.
     gifts: [(60, 0), (100, 0), (100, 60)],
+    // The same under a cairn. One stone box was never worth a gang's while,
+    // so more of what was laid in it is still there.
+    cairn_gifts: [(100, 40), (100, 50), (100, 60)],
     hazards: [(Clear, 40), (Guarded, 45), (Thick, 15)],
     // Minimum traps in a guarded or heavily trapped crypt, if space permits.
     guarded: 1,

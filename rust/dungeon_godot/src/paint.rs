@@ -9,6 +9,51 @@ use godot::prelude::*;
 
 pub const TILE: f32 = 32.0;
 
+/// How dark each tile of a stretch of open country is.
+pub struct Veil {
+    pub corner: (i32, i32),
+    pub across: i32,
+    pub dark: Vec<f32>,
+}
+
+impl Veil {
+    /// The dark at the four corners of a tile, each the mean of the four
+    /// tiles that meet there, so that sight ends in a soft edge.
+    pub fn corners(&self, x: i32, y: i32) -> [f32; 4] {
+        let at = |x: i32, y: i32| {
+            let (dx, dy) = (x - self.corner.0, y - self.corner.1);
+            self.dark
+                .get((dy * self.across + dx) as usize)
+                .copied()
+                .unwrap_or(0.)
+        };
+        let meet = |x, y| (at(x - 1, y - 1) + at(x, y - 1) + at(x - 1, y) + at(x, y)) / 4.;
+        [
+            meet(x, y),
+            meet(x + 1, y),
+            meet(x + 1, y + 1),
+            meet(x, y + 1),
+        ]
+    }
+}
+
+/// Lays the dark of a [`Veil`] over a tile.
+pub fn veil(c: &mut Gd<CanvasItem>, at: Vector2, dark: [f32; 4]) {
+    let tone = |a: f32| Color::from_rgba(0.03, 0.03, 0.06, a);
+    if dark.iter().all(|a| (a - dark[0]).abs() < 0.004) {
+        if dark[0] > 0.004 {
+            c.draw_rect(Rect2::new(at, Vector2::splat(TILE)), tone(dark[0]));
+        }
+        return;
+    }
+    let points =
+        [(0., 0.), (TILE, 0.), (TILE, TILE), (0., TILE)].map(|(x, y)| at + Vector2::new(x, y));
+    c.draw_polygon(
+        &PackedVector2Array::from(&points),
+        &PackedColorArray::from(&dark.map(tone)),
+    );
+}
+
 fn rgb(r: u8, g: u8, b: u8) -> Color {
     Color::from_rgba8(r, g, b, 255)
 }
@@ -431,7 +476,10 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
             c.draw_rect(part(at, s, 0.05, 0.3, 0.9, 0.55), rgb(98, 98, 100));
             c.draw_rect(part(at, s, 0.15, 0.38, 0.7, 0.2), rgb(146, 146, 148));
         }
-        StructureKind::Prop(_) => {
+        StructureKind::Raised(_)
+        | StructureKind::Spot(_)
+        | StructureKind::Home(_)
+        | StructureKind::Prop(_) => {
             c.draw_rect(part(at, s, 0.2, 0.3, 0.6, 0.6), rgb(120, 90, 56));
         }
         StructureKind::Signpost => {
@@ -939,10 +987,23 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::CastleKey
         | K::RawMeat
         | K::RoastMeat
+        | K::Firewood
+        | K::Berries
+        | K::Mushrooms
+        | K::RawFish
+        | K::RoastFish
+        | K::SmokedMeat
+        | K::Honeycomb
+        | K::FishingRod
         | K::DeerHide
         | K::BoarHide
         | K::FoxPelt
         | K::RabbitSkin
+        | K::ElkHide
+        | K::WolfPelt
+        | K::BearPelt
+        | K::Feathers
+        | K::Snare
         | K::BladePiece
         | K::Salt
         | K::Wax
@@ -1156,4 +1217,23 @@ pub fn ghost(c: &mut Gd<CanvasItem>, at: Vector2, alpha: f32) {
         2.5,
         Color::from_rgba(0.02, 0.03, 0.05, alpha),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_dark_ends_softly_and_both_sides_of_an_edge_agree() {
+        // Three across, two down, dark on the right.
+        let veil = Veil {
+            corner: (4, 7),
+            across: 3,
+            dark: vec![0., 0., 0.4, 0., 0., 0.4],
+        };
+        let (left, right) = (veil.corners(5, 8), veil.corners(6, 8));
+        assert!((left[0] - 0.).abs() < 1e-6);
+        assert!((left[1] - 0.2).abs() < 1e-6, "{left:?}");
+        assert_eq!(left[1], right[0], "they share the corner");
+    }
 }

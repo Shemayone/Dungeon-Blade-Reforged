@@ -103,5 +103,6 @@
         (BloodSorceress, Head), (Sealkeeper, Legs), (KingsRider, Legs),
         (HalfHand, Head), (BarrowHound, Legs), (BarrowBowman, Arms), (CairnWalker, Head),
         (Keener, Head), (PyreDead, Body), (Oathman, Legs),
+        (Wolf, Legs), (Bear, Head), (Elk, Legs),
     ],
 )

@@ -101,6 +101,14 @@ def noise(cell, seed, w, h):
     return zoom(grid, cell, order=3)[:h, :w]
 
 
+def tinted(image, share):
+    """The same drawing a little darker (0) or lighter and yellower (1)."""
+    a = np.array(image).astype("f4")
+    f = 0.74 + min(1.0, max(0.0, share)) * 0.56
+    a[..., :3] *= np.array((f * (0.96 + share * 0.1), f, f * (1.04 - share * 0.12)), "f4")
+    return Image.fromarray(np.clip(a, 0, 255).astype("u1"))
+
+
 def spline(points, step=2.0):
     points = [points[0], *points, points[-1]]
     out = []
@@ -331,6 +339,326 @@ def strip_field(seed):
     return image
 
 
+# ---- the small things that tell one stretch of a kind of ground from another
+
+
+def blot(w, h, seed, ragged=3.0):
+    """A patch with a worn edge, as a mask and how deep in it a pixel is."""
+    y, x = np.mgrid[0:h, 0:w].astype("f4")
+    far = np.hypot((x - w / 2 + 0.5) / (w / 2), (y - h / 2 + 0.5) / (h / 2))
+    far = far + (noise(6, seed, w, h) - 0.5) * ragged * 0.3
+    return far < 0.88, far
+
+
+def dabs(w, h, seed, colours, share):
+    """A patch of low growth: short strokes, thinning out at its edge."""
+    g = random.Random(seed)
+    mask, far = blot(w, h, seed)
+    image = Image.new("RGBA", (w, h))
+    d = ImageDraw.Draw(image)
+    for _ in range(int(w * h * share)):
+        x, y = g.randrange(w), g.randrange(h)
+        if mask[y, x] and g.random() > far[y, x] ** 3:
+            run = g.choice([0, 1, 1, 2])
+            d.line([(x, y), (min(w - 1, x + run), y)], fill=(*g.choice(colours), 255))
+    return image
+
+
+LING = [(92, 62, 74), (112, 74, 86), (134, 92, 102), (72, 58, 48), (84, 78, 46)]
+BRACKEN = [(110, 68, 34), (134, 86, 42), (90, 58, 32), (150, 104, 54), (84, 78, 42)]
+GORSE = [(58, 70, 34), (74, 84, 38), (176, 150, 54), (204, 178, 72), (46, 56, 28)]
+SEDGE = [(116, 112, 62), (134, 128, 74), (92, 92, 50), (76, 80, 44)]
+MEADOW = [(196, 186, 150), (178, 160, 78), (150, 104, 118), (122, 134, 66), (98, 114, 52)]
+
+
+def tarn(seed):
+    """A small dark pool with a pale rim."""
+    g = random.Random(seed)
+    w, h = g.randrange(16, 32), g.randrange(7, 13)
+    mask, far = blot(w, h, seed, 1.8)
+    colour = np.where((far < 0.5)[..., None], (49, 82, 88), (64, 101, 104)).astype("f4")
+    colour[far > 0.72] = (92, 130, 126)
+    image = outlined(colour, mask, (27, 31, 24))
+    d = ImageDraw.Draw(image)
+    x = w // 2 - g.randrange(1, 4)
+    d.line([(x, h // 2), (x + 4, h // 2)], fill=(112, 150, 142, 255))
+    return image
+
+
+def peat_cutting(seed):
+    """Black steps cut in the moor, with turves set up to dry beside them."""
+    g = random.Random(seed)
+    image = Image.new("RGBA", (36, 20))
+    d = ImageDraw.Draw(image)
+    for k in range(3):
+        x, y = 2 + k * 3, 4 + k * 4
+        long = g.randrange(15, 20)
+        d.rectangle([x, y, x + long, y + 3], fill=(38, 30, 24, 255))
+        d.line([(x, y), (x + long, y)], fill=(74, 58, 40, 255))
+        d.line([(x, y + 3), (x + long, y + 3)], fill=(24, 20, 17, 255))
+    for k in range(3):
+        x, y = 25 + (k % 2) * 5, 7 + k * 4
+        d.polygon([(x, y + 3), (x + 2, y - 1), (x + 4, y + 3)], fill=(86, 62, 42, 255))
+        d.line([(x + 2, y - 1), (x + 4, y + 3)], fill=(40, 30, 22, 255))
+    return image
+
+
+def thorn(seed):
+    """A tree the wind has pushed over, by itself."""
+    g = random.Random(seed)
+    image = Image.new("RGBA", (22, 17))
+    d = ImageDraw.Draw(image)
+    d.line([(7, 16), (8, 11), (11, 8)], fill=(48, 36, 28, 255), width=2)
+    for _ in range(26):
+        x = 11 + g.gauss(1.5, 3.6)
+        y = 6 - (x - 8) * 0.12 + g.gauss(0, 1.6)
+        d.ellipse([x - 1, y - 1, x + 1, y + 1], fill=(*g.choice([OAK[1], OAK[2], GREEN[1]]), 255))
+    for _ in range(9):
+        x = 11 + g.gauss(0, 3.2)
+        d.point((x, 4.5 - (x - 8) * 0.12 + g.random() * 2), fill=(*OAK[3], 255))
+    return image
+
+
+def standing_stone(seed):
+    g = random.Random(seed)
+    w, h = g.randrange(4, 7), g.randrange(9, 14)
+    y, x = np.mgrid[0:h, 0:w]
+    mask = y >= np.array([g.randrange(0, 3) for _ in range(w)])[None, :]
+    return outlined(tones((0.85 - x / w * 0.6) * np.ones((h, w)), ROCK), mask)
+
+
+def scree(seed):
+    g = random.Random(seed)
+    image = Image.new("RGBA", (34, 18))
+    for _ in range(g.randrange(7, 12)):
+        stone = boulder(g.randrange(999))
+        stone = stone.resize((max(3, stone.width * 2 // 3), max(3, stone.height * 2 // 3)), 0)
+        x = int(np.clip(g.gauss(13, 6), 0, 25))
+        y = int(np.clip(g.gauss(8, 3), 0, 12))
+        image.paste(stone, (x, y), stone)
+    return image
+
+
+def sheep(seed):
+    g = random.Random(seed)
+    image = Image.new("RGBA", (30, 16))
+    d = ImageDraw.Draw(image)
+    for _ in range(g.randrange(3, 7)):
+        x, y = g.randrange(1, 24), g.randrange(1, 12)
+        d.rectangle([x, y, x + 4, y + 2], fill=(196, 188, 168, 255), outline=(60, 56, 46, 255))
+        d.point((x + (5 if g.random() < 0.5 else -1), y + 1), fill=(40, 36, 32, 255))
+        d.line([(x + 1, y), (x + 3, y)], fill=(224, 218, 200, 255))
+    return image
+
+
+def haycocks(seed):
+    g = random.Random(seed)
+    image = Image.new("RGBA", (34, 16))
+    d = ImageDraw.Draw(image)
+    for k in range(g.randrange(2, 5)):
+        x, y = 1 + k * 8, 5 + g.randrange(0, 5)
+        d.ellipse([x, y - 4, x + 7, y + 4], fill=(150, 124, 60, 255), outline=(66, 52, 28, 255))
+        d.rectangle([x, y + 2, x + 7, y + 5], fill=(0, 0, 0, 0))
+        d.line([(x, y + 2), (x + 7, y + 2)], fill=(66, 52, 28, 255))
+        d.line([(x + 2, y - 2), (x + 3, y + 1)], fill=(188, 162, 90, 255))
+    return image
+
+
+def hedge(seed):
+    """A row of bushes, no two of a size."""
+    g = random.Random(seed)
+    w, lean = g.randrange(34, 60), g.choice([-0.3, -0.12, 0.1, 0.26])
+    h = 14 + int(abs(lean) * w)
+    y, x = np.mgrid[0:h, 0:w].astype("f4")
+    mask, light = np.zeros((h, w), bool), np.zeros((h, w), "f4")
+    at = 4.0
+    while at < w - 5:
+        r = g.uniform(2.2, 4.4)
+        foot = h - 5 - (at * lean if lean > 0 else (w - at) * -lean)
+        on = np.hypot(x - at, (y - foot + r * 0.4) * 1.15) < r
+        mask |= on
+        light = np.where(on, 0.52 - ((x - at) * 0.3 + (y - foot + r * 0.4) * 0.6) / r * 0.6, light)
+        at += r * g.uniform(1.1, 1.7) + (g.random() < 0.12) * 5
+    light = light + np.random.default_rng(seed).normal(0, 0.09, (h, w))
+    return outlined(tones(light, GREEN), mask)
+
+
+def orchard(seed):
+    g = random.Random(seed)
+    image = Image.new("RGBA", (44, 28))
+    small = [oak(GREEN, 70 + i).resize((11, 12), 0) for i in range(3)]
+    for row in range(3):
+        for k in range(4):
+            tree = g.choice(small)
+            image.paste(tree, (k * 10 + row * 1, row * 8), tree)
+    return image
+
+
+def reed_bed(seed):
+    g = random.Random(seed)
+    image = Image.new("RGBA", (34, 20))
+    d = ImageDraw.Draw(image)
+    for _ in range(46):
+        x = int(np.clip(g.gauss(17, 7), 1, 32))
+        foot = 19 - int(abs(x - 17) * 0.16) - g.randrange(0, 5)
+        tall = g.randrange(6, 13)
+        colour = g.choice([(58, 72, 40), (84, 94, 52), (116, 116, 66), (44, 56, 34)])
+        d.line([(x, foot), (x + g.choice([0, 0, 1]), foot - tall)], fill=(*colour, 255))
+        if g.random() < 0.3:
+            d.line([(x, foot - tall - 1), (x, foot - tall + 1)], fill=(92, 62, 38, 255))
+    return image
+
+
+def cotton(seed):
+    """Bog cotton: white heads over dark moss."""
+    g = random.Random(seed)
+    image = dabs(28, 14, seed, [(58, 74, 44), (72, 88, 50), (50, 62, 42)], 0.32)
+    d = ImageDraw.Draw(image)
+    for _ in range(13):
+        x, y = int(np.clip(g.gauss(14, 5), 1, 26)), int(np.clip(g.gauss(7, 2.6), 1, 11))
+        d.line([(x, y), (x, y + 2)], fill=(96, 100, 62, 255))
+        d.point((x, y), fill=(214, 212, 196, 255))
+    return image
+
+
+BIRCH = [(48, 52, 26), (78, 84, 36), (112, 114, 48), (146, 138, 60), (180, 164, 82)]
+
+
+def birch(seed):
+    g = random.Random(seed)
+    w, h = 13, 21
+    y, x = np.mgrid[0:h, 0:w]
+    mask, light = np.zeros((h, w), bool), np.zeros((h, w))
+    for k in range(6):
+        by = 4 + k * 1.9
+        bx, r = 6 + g.uniform(-1.6, 1.6), 1.5 + min(k, 6 - k) * 0.75 + g.uniform(0, 0.6)
+        on = np.hypot(x - bx, y - by) < r
+        mask |= on
+        light = np.where(on, 0.56 - ((x - bx) * 0.3 + (y - by) * 0.4) / r * 0.55, light)
+    light = light + np.random.default_rng(seed).normal(0, 0.1, (h, w))
+    colour = tones(light, BIRCH)
+    trunk = np.zeros_like(mask)
+    trunk[8:20, 6] = True
+    show = trunk & (~mask | (np.random.default_rng(seed + 9).random((h, w)) < 0.4))
+    colour[show] = (196, 192, 178)
+    return outlined(colour, mask | trunk)
+
+
+def grown_over(land, free, from_place, downs, w, h):
+    """What the kinds of ground hold beside their trees and rocks. Low
+    growth, which lies under everything, and what stands up. It has dice of
+    its own, so the rest of the drawing is not moved by it."""
+    g = random.Random(909)
+    wet, dry = noise(70, 91, w, h), noise(58, 92, w, h)
+    low, up = [], []
+    ling = [dabs(g.randrange(40, 78), g.randrange(16, 30), 100 + i, LING, 0.5) for i in range(9)]
+    fern = [dabs(g.randrange(26, 52), g.randrange(12, 22), 120 + i, BRACKEN, 0.5) for i in range(7)]
+    gorse = [dabs(g.randrange(18, 34), g.randrange(9, 15), 140 + i, GORSE, 0.62) for i in range(6)]
+    sedge = [dabs(g.randrange(34, 66), g.randrange(12, 22), 160 + i, SEDGE, 0.34) for i in range(7)]
+    bloom = [dabs(g.randrange(30, 56), g.randrange(12, 22), 180 + i, MEADOW, 0.16) for i in range(7)]
+    moss = [cotton(200 + i) for i in range(6)]
+    tarns = [tarn(210 + i) for i in range(7)]
+    cuttings = [peat_cutting(i) for i in range(4)]
+    thorns = [thorn(i) for i in range(6)]
+    menhirs = [standing_stone(i) for i in range(5)]
+    screes = [scree(i) for i in range(6)]
+    flocks = [sheep(i) for i in range(6)]
+    hay = [haycocks(i) for i in range(5)]
+    hedges = [hedge(i) for i in range(10)]
+    orchards = [orchard(i) for i in range(3)]
+    beds = [reed_bed(i) for i in range(7)]
+    birches = [birch(i) for i in range(7)]
+    dead = [bare_tree(60 + i) for i in range(4)]
+
+    def spread(step_x, step_y, choose):
+        for j, y in enumerate(np.arange(0, h + 30, step_y)):
+            for x in np.arange((j % 2) * step_x / 2, w + 20, step_x):
+                px = x + g.uniform(-0.5, 0.5) * step_x
+                py = y + g.uniform(-0.5, 0.5) * step_y
+                xi, yi = int(np.clip(px, 0, w - 1)), int(np.clip(py, 0, h - 1))
+                choose(chr(land[yi, xi]), free[yi, xi], from_place[yi, xi], xi, yi, px, py)
+
+    def growth(letter, clear, place, x, y, px, py):
+        what = None
+        if letter == ".":
+            if wet[y, x] > 0.56:
+                what = g.choice(ling)
+            elif wet[y, x] < 0.34:
+                what = g.choice(sedge)
+            elif dry[y, x] > 0.6:
+                what = g.choice(fern)
+        elif letter == "H":
+            what = g.choice(gorse if dry[y, x] > 0.52 else fern if wet[y, x] > 0.5 else ling)
+        elif letter in "ga":
+            what = g.choice(bloom + (gorse if letter == "g" and dry[y, x] > 0.66 else bloom))
+        elif letter == "m":
+            what = g.choice(moss + sedge)
+        if what is not None and clear > what.width * 0.36 and place > 30:
+            low.append((py, px, what))
+
+    def things(letter, clear, place, x, y, px, py):
+        if clear < 14 or place < 46:
+            return
+        roll = g.random()
+        if letter == ".":
+            if roll < 0.16 and clear > 22:
+                low.append((py, px, g.choice(tarns)))
+            elif roll < 0.22 and wet[y, x] > 0.5:
+                low.append((py, px, g.choice(cuttings)))
+            elif roll < 0.36:
+                up.append((py, px, g.choice(thorns)))
+            elif roll < 0.42:
+                up.append((py, px, g.choice(menhirs)))
+            elif roll < 0.50:
+                up.append((py, px, g.choice(flocks)))
+        elif letter == "H":
+            if roll < 0.34:
+                low.append((py, px, g.choice(screes)))
+            elif roll < 0.44:
+                up.append((py, px, g.choice(flocks + thorns)))
+            elif roll < 0.50:
+                low.append((py, px, g.choice(tarns)))
+        elif letter == "g":
+            if roll < 0.20:
+                up.append((py, px, g.choice(flocks)))
+            elif roll < 0.42:
+                up.append((py, px, g.choice(hedges)))
+            elif roll < 0.54:
+                up.append((py, px, g.choice(birches)))
+            elif roll < 0.62:
+                up.append((py, px, g.choice(hay)))
+            elif roll < 0.67:
+                up.append((py, px, g.choice(orchards)))
+        elif letter == "a":
+            if roll < 0.14:
+                up.append((py, px, g.choice(hedges)))
+            elif roll < 0.40:
+                up.append((py, px, g.choice(hay)))
+        elif letter == "m":
+            if roll < 0.45:
+                up.append((py, px, g.choice(beds)))
+            elif roll < 0.56:
+                up.append((py, px, g.choice(dead)))
+            elif roll < 0.64:
+                up.append((py, px, g.choice(birches)))
+
+    def in_the_wood(letter, clear, place, x, y, px, py):
+        if letter in "FP" and clear > 9 and place > 46:
+            edge = downs[y, x]
+            if edge > 0.7 and g.random() < 0.55:
+                up.append((py, px, g.choice(birches)))
+            elif g.random() < 0.05:
+                up.append((py, px, g.choice(dead)))
+        elif letter in ".gm" and 3 < clear < 11 and place > 34 and g.random() < 0.34:
+            # Along the water and the road.
+            up.append((py, px, g.choice(beds) if letter == "m" else g.choice(birches[:3])))
+
+    spread(44, 20, growth)
+    spread(62, 40, things)
+    spread(15, 12, in_the_wood)
+    return sorted(low, key=lambda s: s[0]), up
+
+
 # ---- the land
 
 GROUND = {
@@ -511,7 +839,7 @@ def draw_land(rows, road, camp, fields):
     copses = copses - np.where(land == ord("."), 0.05, 0)
     downs = noise(90, 50, w, h)
     write_ground(land, copses > 0.70, pools, rivers, road_line)
-    standing = []
+    low, standing = grown_over(land, free, from_place, downs, w, h)
 
     def scatter(step_x, step_y, kinds, choose, jitter=0.45):
         for j, y in enumerate(np.arange(0, h + 60, step_y)):
@@ -526,10 +854,14 @@ def draw_land(rows, road, camp, fields):
                 if what is not None:
                     standing.append((py, px, what))
 
+    # A wood is lighter in one place and darker in another.
+    stands = noise(64, 93, w, h) * 0.7 + noise(23, 94, w, h) * 0.3
+
     def tree(letter, clear, place, x, y):
         if clear < 9 or place < 40 + g.uniform(0, 8):
             return None
-        return g.choice(pines if letter == "P" or g.random() < 0.06 else oaks)
+        what = g.choice(pines if letter == "P" or g.random() < 0.06 else oaks)
+        return tinted(what, stands[y, x])
 
     def copse(letter, clear, place, x, y):
         if clear < 10 or place < 46 or copses[y, x] <= 0.70:
@@ -556,7 +888,7 @@ def draw_land(rows, road, camp, fields):
             if clear > 30 and place > 52 else None, 0.1)  # fmt: skip
     standing.sort(key=lambda s: s[0])
     canvas = canvas.convert("RGBA")
-    for y, x, what in standing:
+    for y, x, what in low + standing:
         canvas.paste(what, (int(x - what.width / 2), int(y - what.height)), what)
 
     # A little less colour, and a little warmer.

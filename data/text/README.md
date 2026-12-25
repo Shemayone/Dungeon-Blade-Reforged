@@ -49,6 +49,8 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | `signs.ron` | Wandering results that are not creatures, by place, with a flag for signs that raise dread |
 | `creatures.ron` | The 41 bestiary entries including the barrow rat, the Bogwalker, the four animals of the woods and the six dead of `barrow_dead.ron`, with examine text, tell, lore and counter, heard sounds, death line, and barks for the living |
 | `wildlife.ron` | What is seen and said of the animals of the woods: a herd breaking, a boar's warning and charge, a fox with a rabbit, butchering, and meat raw, roast and turned |
+| `spots.ron` | The small places of the open country: the name and look of each, the line when it first comes into view, and what is said when it is gone over |
+| `bushcraft.ron` | What is seen and said of living out in the open country: wood, fires, lean-tos, food from the undergrowth and the water, the cold, and a night out |
 | `craft.ron` | What is to be seen on jewelry, vessels, jars, figures and masks: shapes, stones and their cuts, patterns, pictures and what they recall, letters and wear. Its header explains the slots and which shapes a line fits |
 | `artifacts.ron` | What is said about the twelve artifacts of the kept houses: when one is used, and when one that is worn does its work |
 | `barrow_dead.ron` | What is said when the six dead of `data/barrow_dead.ron` stir, find somebody and fall, and what a howl, a cry, water, meat and a split shield do |

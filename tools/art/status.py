@@ -632,6 +632,34 @@ vvvvvvZvvvvvv
 .v...vvv...v.
 ....v.v.v....
 """,
+    "cold": _face("v", "B", """
+____________
+____________
+_kkk____kkk_
+____________
+__k______k__
+__k______k__
+____________
+____________
+__kZkZkZkk__
+__kkZkZkZk__
+"""),
+    "freezing": """
+..vvvvvvvvv..
+.vZvvvZvvvZv.
+..vv.vvv.vv..
+..vv.vvv.vZ..
+..Zv..vv..v..
+...v..vZ..v..
+...v...v.....
+.....DD......
+..DD.DdDD....
+.DDDDDdDDDD..
+.DDDDDDDDDDd.
+.vDDDDDDDDdd.
+..vvDDDDddv..
+....vvvvvv...
+""",
     "weakened": """
 .DDD......v...
 DDDDD.....v...

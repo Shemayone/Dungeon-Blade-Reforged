@@ -134,6 +134,28 @@ impl TerrainStrip {
                         px[to + 3] = (alpha * 255.) as u8;
                     }
                 }
+                let sown = land
+                    .then(|| crate::hud_ui::sown_colour(world, at))
+                    .flatten();
+                if let Some(tone) = sown {
+                    for i in 0..SIDE * SIDE {
+                        let (dx, dy) = (i % SIDE, i / SIDE);
+                        let to = ((y as usize * SIDE + dy) * w * SIDE + x as usize * SIDE + dx) * 4;
+                        // Rows, or a path with ragged sides.
+                        let part = if (dx + dy * 3 + x as usize).is_multiple_of(4) {
+                            0.45
+                        } else {
+                            0.8
+                        };
+                        let was = px[to + 3] as f32 / 255.;
+                        let alpha = part + was * (1. - part);
+                        for (k, t) in tone.into_iter().enumerate() {
+                            let old = px[to + k] as f32 * was * (1. - part);
+                            px[to + k] = ((t as f32 * part + old) / alpha) as u8;
+                        }
+                        px[to + 3] = (alpha * 255.) as u8;
+                    }
+                }
             }
         }
         if land {
@@ -354,10 +376,15 @@ impl TerrainStrip {
         }
         // Paving and stones are just terrain. They do not consume cursor
         // stops, reveal unexplored cells or obscure the route and notes.
+        use dungeon_core::bushcraft::Raised;
         use dungeon_core::{Scenery, StructureKind};
         let paving = art.sheet("surface/old_road");
         let stones = art.sheet("surface/landmarks");
         let herbs = art.sheet("surface/herbs");
+        let camps = art.sheet("surface/features");
+        let roofs = art.sheet("surface/raised");
+        let snares = art.sheet("surface/snare");
+        let spots = art.sheet("surface/spots");
         for y in 0..level.height {
             for x in 0..level.width {
                 if !level.is_remembered(x, y) {
@@ -381,6 +408,15 @@ impl TerrainStrip {
                                 StructureKind::Scenery(Scenery::Herb(plant)) => {
                                     Some((&herbs, plant as i32))
                                 }
+                                StructureKind::Raised(Raised::Fire) => {
+                                    Some((&camps, if world.fire_burns(id) { 12 } else { 14 }))
+                                }
+                                StructureKind::Raised(Raised::LeanTo) => Some((&roofs, 0)),
+                                StructureKind::Spot(spot) => Some((&spots, spot as i32)),
+                                StructureKind::Raised(Raised::Snare) => Some((
+                                    &snares,
+                                    i32::from(s.state != dungeon_core::OpenState::Open),
+                                )),
                                 _ => None,
                             }
                         })
@@ -391,18 +427,31 @@ impl TerrainStrip {
                 };
                 let least = if std::ptr::eq(texture, &herbs) {
                     12.
+                } else if std::ptr::eq(texture, &camps)
+                    || std::ptr::eq(texture, &roofs)
+                    || std::ptr::eq(texture, &snares)
+                {
+                    18.
+                } else if std::ptr::eq(texture, &spots) {
+                    26.
                 } else {
                     0.
                 };
+                let from = texture;
                 if let Some(texture) = texture {
-                    let side = texture.get_height() as f32;
+                    // The foot of a tall frame is what stands on the tile.
+                    let (side, foot) = if std::ptr::eq(from, &spots) {
+                        (crate::art::SPOT.x, crate::art::SPOT.y - crate::art::SPOT.x)
+                    } else {
+                        (texture.get_height() as f32, 0.)
+                    };
                     strips.push(Self {
                         far: None,
                         least,
                         texture: texture.clone(),
                         tiles: Rect2::new(Vector2::new(x as f32, y as f32), Vector2::ONE),
                         source: Rect2::new(
-                            Vector2::new(side * frame as f32, 0.),
+                            Vector2::new(side * frame as f32, foot),
                             Vector2::splat(side),
                         ),
                         tint: if world.is_visible(p) {
@@ -424,6 +473,16 @@ impl TerrainStrip {
                 tint: Color::WHITE,
             }),
         );
+        strips.extend(crate::homes::on_the_map(world, art).into_iter().map(
+            |(texture, tiles, source)| Self {
+                least: 0.,
+                far: None,
+                texture,
+                tiles,
+                source,
+                tint: Color::WHITE,
+            },
+        ));
         if world.village_ground() {
             strips.extend(
                 crate::village::on_the_map(art).map(|(texture, tiles, source)| Self {

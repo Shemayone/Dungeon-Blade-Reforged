@@ -8,6 +8,7 @@ use std::collections::VecDeque;
 
 use dungeon_core::country::{self, Country, Hex, LabelKind};
 use dungeon_core::delves::Delve;
+use dungeon_core::homes::Home;
 use dungeon_core::landmarks::Landmark;
 use dungeon_core::light::DayPhase;
 use dungeon_core::wayside::Tomb;
@@ -36,6 +37,8 @@ const TOMBS: usize = 100;
 const LANDMARKS: usize = 200;
 /// And the kept houses.
 const HOUSES: usize = 300;
+/// And the households.
+const HOMES: usize = 400;
 const HALF_WIDE: f32 = 48.0;
 const HALF_HIGH: f32 = 41.5;
 
@@ -93,9 +96,15 @@ pub(crate) struct RegionData {
     /// The kept houses, whether they have been in, and whether they have
     /// what was kept there.
     pub houses: Vec<(Hex, Delve, bool, bool)>,
+    /// The households that are not of the village, and whether they have
+    /// been there.
+    pub homes: Vec<(Hex, Home, bool)>,
     /// What the button for herbs says, where any grow, and whether they
     /// can be looked for now.
     pub herbs: Option<(String, bool)>,
+    /// What the looter found on the hexagons they walked: the small places
+    /// and the beasts of prey.
+    pub finds: Vec<(Hex, String)>,
     /// The looter can go down onto the ground they stand on.
     pub ground: bool,
     /// Why nobody can set out now, if they cannot.
@@ -355,6 +364,11 @@ impl IControl for RegionUi {
                 format!("{}, {}", w.kind, ground.to_lowercase()),
                 format!("{} {been}", house.note).trim_end().to_string(),
             )
+        } else if let Some((_, home, _)) = data.homes.iter().find(|(h, ..)| *h == pick) {
+            let w = home.words();
+            let kind = format!("{}, {}", w.kind, ground.to_lowercase());
+            let place = crate::inventory_ui::capitalised(w.place.clone());
+            (place, kind, w.note().to_string())
         } else if !known {
             (ground, t.unknown.clone(), t.unknown_note.clone())
         } else {
@@ -378,6 +392,15 @@ impl IControl for RegionUi {
             15,
             INK,
         );
+        // A place with a long story of its own needs the room for it.
+        let told = p.body.get_multiline_string_size_ex(&text);
+        let told = told.width(SIDE.size.x).font_size(19).done().y;
+        if known && !camp && spot.is_none() && pick != m.village() && told < 46.0 {
+            if let Some(line) = t.yields.get(&m.ground(pick).key) {
+                let area = rect(SIDE.position.x, 330.0, SIDE.size.x, 42.0);
+                p.paragraph(area, line, 14, FAINT);
+            }
+        }
         let night = data.phase == DayPhase::Night;
         let risk = match m.risk(pick, night) {
             _ if !known => "?".to_string(),
@@ -421,6 +444,14 @@ impl IControl for RegionUi {
         }
         p.rule(SIDE.position.x, 530.0, SIDE.size.x);
         let mut y = 552.0;
+        let found = data.finds.iter().find(|(h, _)| *h == pick);
+        if let Some((_, line)) = found.filter(|_| data.held.is_empty()) {
+            p.text(SIDE.position.x, y, &t.found_here, 14, GOLD);
+            y += 20.0;
+            p.paragraph(rect(SIDE.position.x, y, SIDE.size.x, 58.0), line, 14, INK);
+            let font = p.body.get_multiline_string_size_ex(line);
+            y += font.width(SIDE.size.x).font_size(18).done().y + 8.0;
+        }
         if data.held.is_empty() && !self.journal.is_empty() {
             p.text(SIDE.position.x, y, &t.journal, 14, GOLD);
             y += 20.0;
@@ -564,6 +595,7 @@ impl RegionUi {
             let tomb_sheet = sheet("country/tombs");
             let place_sheet = sheet("country/landmarks");
             let house_sheet = sheet("country/houses");
+            let home_sheet = sheet("country/homes");
             let town = data.after == Some("last_of_the_line");
             let camp = (m.camp(), if town { TOWN } else { 0 }, true);
             let village = (m.village(), VILLAGE, true);
@@ -584,17 +616,23 @@ impl RegionUi {
                 .houses
                 .iter()
                 .map(|(h, house, been, _)| (*h, HOUSES + *house as usize, *been));
+            let homes = data
+                .homes
+                .iter()
+                .map(|(h, home, been)| (*h, HOMES + *home as usize, *been));
             for (h, mark, walked) in fields
                 .map(|s| (s.at, s.mark, s.visited))
                 .chain(lone)
                 .chain(tombs)
                 .chain(places)
                 .chain(houses)
+                .chain(homes)
                 .chain([camp, village])
             {
                 let to = Rect2::new(on(middle(h) - Vector2::new(48.0, 48.0)), MARK * z);
                 let shade = if walked { 1.0 } else { 0.72 };
                 let on_sheet = match mark {
+                    HOMES.. => home_sheet.as_ref(),
                     HOUSES.. => house_sheet.as_ref(),
                     LANDMARKS.. => place_sheet.as_ref(),
                     TOMBS.. => tomb_sheet.as_ref(),
@@ -682,9 +720,13 @@ impl RegionUi {
             .houses
             .iter()
             .map(|(h, house, ..)| (*h, &house.words().name));
+        let homes = data
+            .homes
+            .iter()
+            .map(|(h, home, _)| (*h, &home.words().place));
         let fields = data.spots.iter().filter(|s| s.known);
         let fields = fields.map(|s| (s.at, &s.name));
-        for (h, name) in fields.chain(tombs).chain(places).chain(houses) {
+        for (h, name) in fields.chain(tombs).chain(places).chain(houses).chain(homes) {
             if z >= 0.6 || h == self.pick || Some(h) == self.hover {
                 let px = (20.0 * z).clamp(16.0, 25.0) as i32;
                 let at = on(middle(h) + Vector2::new(0.0, 40.0)) + Vector2::new(0.0, 8.0);
@@ -1013,11 +1055,12 @@ impl RegionUi {
                 format!("{} note {}", s.name, s.note)
             });
         format!(
-            "known {known} of {} tombs {} landmarks {} houses {} walking {} zoom {:.2} chosen {chosen}",
+            "known {known} of {} tombs {} landmarks {} houses {} homes {} walking {} zoom {:.2} chosen {chosen}",
             data.spots.len(),
             data.tombs.len(),
             data.landmarks.len(),
             data.houses.len(),
+            data.homes.len(),
             self.walking(),
             self.look.zoom,
         )
@@ -1077,8 +1120,13 @@ impl RegionUi {
                     let (_, house, ..) = data.houses.iter().find(|(h, ..)| *h == self.pick)?;
                     Some(HOUSES + *house as usize)
                 })
+                .or_else(|| {
+                    let (_, home, _) = data.homes.iter().find(|(h, ..)| *h == self.pick)?;
+                    Some(HOMES + *home as usize)
+                })
         };
         let sheet = match mark {
+            Some(HOMES..) => "country/homes",
             Some(HOUSES..) => "country/houses",
             Some(LANDMARKS..) => "country/landmarks",
             Some(TOMBS..) => "country/tombs",

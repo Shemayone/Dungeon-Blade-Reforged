@@ -840,17 +840,30 @@ def crop(ch, n):
                     a.oval(x + 3 * math.cos(t), j - 1 + 2 * math.sin(t), 2, 1, (GREEN if (d + n) % 3 else BLUE)[r.choice((4, 5, 6))])
                 a.dot(x, j - 1, GREEN[8]); a.dot(x - 1, j - 2, GREEN[7])
     elif ch == "o":
+        # The green stands up or has been bent over; the bulb half shows.
         for j in rows:
-            for x in range(3, T, 6):
-                a.oval(x, j + 1, 2, 2, GOLD[4], GOLD[1]); a.dot(x - 1, j, GOLD[7])
-                a.line(x, j - 1, x + r.choice((-4, 4)), j - 2 + r.randrange(2), c=THATCH["old"][7]); a.line(x, j - 1, x + r.choice((-3, 3)), j - 3, c=GREEN[5])
+            x = r.randrange(2, 5)
+            while x < T - 1:
+                if r.random() < .88:
+                    if r.random() < .7:
+                        a.oval(x, j + 2, 2, 1, GOLD[r.choice((3, 4))], EARTH[1]); a.dot(x - 1, j + 1, GOLD[6])
+                    for d in r.sample((-4, -2, -1, 1, 2, 4), 3):
+                        c = THATCH["old"][6] if r.random() < .3 else GREEN[r.choice((4, 5, 6, 7))]
+                        a.line(x, j, x + d, j - r.randrange(2, 6), c=c)
+                x += r.randrange(5, 8)
     elif ch == "t":
+        # Mostly leaves: here and there a shoulder shows above the soil.
         for j in rows:
-            for x in (4, 12, 20, 28):
-                x += r.randrange(-1, 2)
-                a.oval(x, j + 1, 3, 2, LINEN[7], INK); a.line(x - 2, j, x + 2, j, c="#9a4a7c")
-                for d in (-3, -1, 1, 3):
-                    a.line(x, j - 1, x + d, j - 5 + abs(d) // 2, c=GREEN[r.choice((4, 5, 6))]); a.dot(x + d, j - 5 + abs(d) // 2, GREEN[7])
+            x = r.randrange(3, 7)
+            while x < T - 2:
+                if r.random() < .9:
+                    if r.random() < .4:
+                        a.oval(x, j + 2, 2, 1, "#9a4a7c", EARTH[1]); a.dot(x - 1, j + 2, LINEN[6])
+                    for d in r.sample((-5, -4, -2, 0, 2, 3, 5), 5):
+                        h = r.randrange(3, 6) - abs(d) // 3
+                        a.line(x, j + 1, x + d, j + 1 - h, c=GREEN[r.choice((3, 4, 5))])
+                        a.oval(x + d, j - h, 1, 1, GREEN[r.choice((4, 5, 6))]); a.dot(x + d, j - h, GREEN[7])
+                x += r.randrange(7, 11)
     else:
         for _ in range(5):
             x, y = r.randrange(3, 28), r.choice(rows) + 2

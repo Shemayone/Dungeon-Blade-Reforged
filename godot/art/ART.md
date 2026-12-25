@@ -133,6 +133,11 @@ cloth at the neck, the `foul_skin` is slack and crusted.
 `roast_meat` and `rabbit_skin` in one cell, `fox_pelt` in one by two, and
 `deer_hide` and `boar_hide` in two by two.
 
+`tools/art/items_outdoors.py` draws what is lived on in the open country:
+`firewood`, `berries`, `mushrooms`, `raw_fish`, `roast_fish`, `smoked_meat`,
+`honeycomb` and `rod_and_line`. `tools/art/items_wilds.py` draws `elk_hide`,
+`bear_pelt`, `wolf_pelt`, `feathers` and the `snare`.
+
 `tools/art/blade.py` draws everything of the Dungeon Blade: the items
 `piece_of_a_blade`, `dungeon_blade` (three dark seams where the pieces
 met), `hungry_blade` (black, a red channel, a guard of thorns) and
@@ -308,6 +313,11 @@ has five 64-pixel frames: at ease, a breath, running, dead on its side, and
 feeding with the head down. The dead frame also lies on the ground as the
 carcass, and the third is the boar's charge. The game picks stag or hind by the
 animal's number. Run `python3 tools/art/wildlife.py` to redraw them.
+
+`tools/art/wildlife_more.py` draws the ones further out with the same five
+frames: `wolf.png`, `bear.png`, `elk.png`, `grouse.png` and `duck.png`. The
+last frame goes by kind: a wolf with its head down, a bear on its hind legs, the
+others feeding.
 
 Edit the pixel patterns in `tools/art/creatures_*.py`. The common drawing
 helpers in `tools/art/bestiary.py` use the same one-character inks as
@@ -554,7 +564,20 @@ after a change to any of them.
 | `ground.png` | Eleven kinds of ground down the sheet, 512×512 each, from `moor.py`: heather, bracken, sedge, scree, high turf, peat, bog, shallow and deep water, ploughland and bare rock. Each is sixteen patches of 4×4 tiles, one for every set of sides the same ground goes on to (north, east, south, west are bits 0 to 3). Open sides are ragged and transparent. `Art::ground_layers` picks them for the field and the travel map. |
 | `circle.png` | 14 frames of 64×96 from `landmarks.py`: the twelve of the Counting Stones from the north round by the east, the one in the middle, the soft earth. The tile it stands on is at the middle of the foot |
 | `tower.png` | 9×17 frames of 64×96 from `landmarks.py`: the Toll Tower a tile to a frame as its plan in `data/landmarks.ron` has it, then its floor the same way, then four frames of the fire. Paint it again after changing the plan |
-| `growth.png` | 8×6 frames of 64×72 from `growth.py` (`ONLY=growth python3 tools/art/build.py --extra`), eight looks across: oak, pine, thorn, dead tree, hedge, crag. The tile it stands on is at the middle of its foot, and `Art::growth` lets it lean over the tiles behind. |
+| `growth.png` | 8×14 frames of 64×72 from `growth.py` (`ONLY=growth python3 tools/art/build.py --extra`), eight looks across, one row for each `Growth` in `tile.rs` and a last one with a single crag, for where `crag.png` is missing. The tile it stands on is at the middle of its foot, and `Art::growth` lets it lean over the tiles behind. |
+| `crag.png` | 32×56 frames from `growth.py`: across, which sides have rock beside them (north 1, east 2, south 4, west 8); down, the looks |
+| `undergrowth.png` | 4×18 frames of 32×32 from `undergrowth.py`, a row for each `Under` in `flora.rs` |
+| `trail.png` | Four 48×48 dabs of trodden earth from `undergrowth.py`, laid on each tile of a deer path and halfway to the next |
+| `raised.png` | Two frames of 64×56 from `raised.py` (`ONLY=raised python3 tools/art/build.py --extra`), what a looter puts up; the foot is the bottom of the tile it stands on. The fire is the one of `features.png` |
+| `tracks.png` | 5×8 frames of 32×32 from `tracks.py`: the split hoof of a deer or a boar, an elk, a fox, a wolf, a bear across, and the eight ways they point down, from north by east |
+| `snare.png` | Four 32×32 frames from `tracks.py`: a snare set, one sprung, and both under the pointer |
+| `spots.png` | 18×2 frames of 64×96 from `spots.py`, a small place each in the order of `Spot::ALL`, and the same under the pointer |
+| `birds.png` | 4×5 frames of 48×48 from `birds.py`: four beats of the wing across; raven, kite, heron, goose and the small ones down, flying right. The shadow is the same frame in black |
+| `homes.png` | 6×2 frames of 176×176 from `homes.py` (`ONLY=homes python3 tools/art/build.py --extra`), a house each in the order of `Home`, by day and with a light in the window. It stands on the foot of the frame, 8 pixels in from the left |
+| `home_things.png` | 17 frames of 64×72 from `homes.py`, what stands about the yards, in the order of the letters in `data/homes.ron`. The tile is at the middle of the foot |
+| `goat.png` | Four frames of 64×64 from `homes.py`: two standing, two with its head down |
+| `../homes/*.png` | Four frames of 64×64 from `homes_people.py` for each who lives there: two at rest, two at work. Their faces are `portraits/home_*.png` and their marks on the map `country/homes.png` |
+| `clouds.png` | 256×256, grey, from `clouds.py`: how thick the cloud is. It repeats, and every share of grey covers the same share of the sheet, so a threshold is a share of the sky |
 | `herbs.png` | Five frames of 32×32 from `herbs.py` (`ONLY=herbs`), a plant each in the order of `Plant`: bog herbs, woundwort, vervain, monkshood, and a pine stump bleeding resin |
 | `old_road.png` | Three sets of 16 transparent 32×32 paving fragments from `moor.py`. Edge bits run north, east, south and west. The moor and travel map use the same stone courses. |
 | `barrow.png` | Two 320×288 banks with standing stones |

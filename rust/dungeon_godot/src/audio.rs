@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 
 use dungeon_core::dread::Fear;
+use dungeon_core::flora::LandSound;
 use dungeon_core::{Distance, Heard, Sound};
 use godot::classes::{AudioStream, AudioStreamPlayer, AudioStreamPlayer2D, Json, Node};
 use godot::prelude::*;
@@ -20,6 +21,22 @@ const SPOTS: usize = 12;
 const FLATS: usize = 6;
 const CROSSFADE: f32 = 2.0;
 const SILENT_DB: f32 = -60.0;
+
+/// The bed under the open sky: by the ground, and by day or night where the
+/// ground has a different voice after dark.
+fn land_bed(land: Option<LandSound>, night: bool) -> &'static str {
+    match (land, night) {
+        (Some(LandSound::Water), _) => "amb_water",
+        (Some(LandSound::Wood), false) => "amb_wood_day",
+        (Some(LandSound::Wood), true) => "amb_wood_night",
+        (Some(LandSound::Marsh), false) => "amb_marsh_day",
+        (Some(LandSound::Marsh), true) => "amb_marsh_night",
+        (Some(LandSound::Heights), _) => "amb_heights",
+        (Some(LandSound::Farm), false) => "amb_farm",
+        (_, true) => "amb_surface_night",
+        (None, false) => "amb_surface_day",
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Place {
@@ -143,6 +160,8 @@ pub struct Audio {
     place: Option<Place>,
     /// The theme of the maze district underfoot, for its bed.
     district: Option<String>,
+    /// What the open country round the looter sounds like.
+    land: Option<LandSound>,
     night: bool,
     next_spot: usize,
     next_flat: usize,
@@ -345,8 +364,7 @@ impl Audio {
             _ if below && self.fear > Fear::Steady => Some("amb_dread".into()),
             Place::Prologue | Place::Menu | Place::Dead => None,
             Place::Camp => Some("amb_camp".into()),
-            Place::Field if night => Some("amb_surface_night".into()),
-            Place::Field => Some("amb_surface_day".into()),
+            Place::Field => Some(land_bed(self.land, night).into()),
             Place::Crypt => Some("amb_crypt".into()),
             Place::Maze => Some(district.unwrap_or_else(|| "amb_maze".into())),
             Place::Deep => Some("amb_deep".into()),
@@ -371,6 +389,17 @@ impl Audio {
     /// Called before `set_place`.
     pub fn set_district(&mut self, theme: Option<&str>) {
         self.district = theme.map(str::to_string);
+    }
+
+    /// The ambient bed that is playing.
+    pub fn bed(&self) -> Option<&str> {
+        self.ambience.id.as_deref()
+    }
+
+    /// What the open country sounds like where the looter stands. Called
+    /// before `set_place`.
+    pub fn set_land(&mut self, land: Option<LandSound>) {
+        self.land = land;
     }
 
     /// How afraid the looter is: a sting as dread climbs past a mark,
@@ -565,6 +594,10 @@ pub fn sound_id(sound: Sound, underground: bool) -> &'static str {
         Sound::HoundHowl => "hound_howl",
         Sound::Keening => "keening",
         Sound::EmberHiss => "ember_hiss",
+        Sound::WolfHowl => "wolf_howl",
+        Sound::WolfSnarl => "wolf_snarl",
+        Sound::BearRoar => "bear_roar",
+        Sound::WingBeat => "wing_beat",
     }
 }
 

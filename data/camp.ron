@@ -302,8 +302,8 @@
     witch_buys: [OrganJar, LiddedJar, BogHerbs, Woundwort, Vervain, Monkshood, PineResin, SpiderGland, GraveMold, Bones],
     // And these do for what a hunter brings in.
     game_buys: [
-        (Outfitter, [DeerHide, BoarHide, FoxPelt, RabbitSkin]),
-        (Keeper, [RawMeat]),
+        (Outfitter, [DeerHide, BoarHide, FoxPelt, RabbitSkin, ElkHide, WolfPelt, BearPelt, Feathers]),
+        (Keeper, [RawMeat, RawFish, RoastFish, SmokedMeat, Honeycomb]),
     ],
 
     // What is for sale. metal is left out for things without one. stage is
@@ -395,6 +395,9 @@
         (trader: Alewife, item: Rations, stage: Camp),
         (trader: Alewife, item: Torch, stage: Camp),
         (trader: Alewife, item: Bandage, stage: Camp),
+        (trader: Alewife, item: FishingRod, stage: Camp),
+        (trader: Outfitter, item: FishingRod, stage: Camp),
+        (trader: Outfitter, item: Snare, stage: Camp),
     ],
 
     // The bonesetter. nights is how long the looter lies up. Each rating

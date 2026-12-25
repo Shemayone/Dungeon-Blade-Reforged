@@ -105,6 +105,12 @@ fn taken_on_the_spot(kind: ItemKind) -> bool {
         ItemKind::Rations
             | ItemKind::RawMeat
             | ItemKind::RoastMeat
+            | ItemKind::RawFish
+            | ItemKind::RoastFish
+            | ItemKind::Berries
+            | ItemKind::Mushrooms
+            | ItemKind::SmokedMeat
+            | ItemKind::Honeycomb
             | ItemKind::Waterskin
             | ItemKind::WoodenMug
             | ItemKind::BeerSkin
@@ -402,6 +408,11 @@ impl World {
                 .find(|&i| self.item(i).kind == ItemKind::Waterskin);
             lines.extend(skin.map(|i| self.item_uses(i)).unwrap_or_default());
         }
+        lines.extend(
+            self.outdoor_rows(pos)
+                .into_iter()
+                .map(|r| MenuLine::new(r.label, r.note, r.live, r.act)),
+        );
         if pos == here {
             lines.extend(
                 self.carried_items()

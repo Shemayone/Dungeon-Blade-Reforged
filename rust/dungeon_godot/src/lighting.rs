@@ -119,6 +119,9 @@ impl Lighting {
             material.set_shader_parameter("sky", &(sky as f32 / 6.).to_variant());
             material.set_shader_parameter("looter", &looter.to_variant());
         }
+        let veiled = f32::from(u8::from(world.hexagon().is_some() && here.level == 0));
+        let material = &mut lights.material;
+        material.set_shader_parameter("veiled", &veiled.to_variant());
         Some(lights)
     }
 

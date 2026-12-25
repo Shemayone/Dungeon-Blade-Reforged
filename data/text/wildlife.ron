@@ -7,6 +7,11 @@
         (Rabbit, "A rabbit goes off from almost under your feet.", "White tails bob in every direction. The rabbits are gone."),
         (Fox, "The fox looks at you a moment longer than it needs to, and trots off fast.", "The foxes slip away."),
         (Boar, "The boar wheels round and crashes off.", "The boar break and run, squealing."),
+        (Wolf, "A wolf looks at you across the open ground, and then there is only the ground.", "The wolves turn all together and lope away in a line."),
+        (Bear, "The bear drops on all fours and goes, faster than you would have thought.", "The bears go off through the trees."),
+        (Elk, "The elk swings away at a trot, all legs, and nothing in its way slows it.", "The elk go off at a long trot, one behind the other."),
+        (Grouse, "A blackcock goes up from the heather with a clatter, and your heart with it.", "The heather comes apart in wings. The grouse are away."),
+        (Duck, "A duck gets up off the water, running on it for the first few yards.", "The ducks go up together, and the water rocks where they were."),
     ],
     // A looter moving quietly.
     unaware: [
@@ -14,11 +19,27 @@
         (Rabbit, "The rabbit goes on washing its face."),
         (Fox, "The fox has its nose in the grass and its mind on mice."),
         (Boar, "The boar roots on, grunting to itself."),
+        (Wolf, "The wolf has its nose to the wind, and the wind is yours."),
+        (Bear, "The bear turns a stone over and licks what lives there."),
+        (Elk, "The elk strips a branch from end to end and thinks about the next."),
+        (Grouse, "The grouse pick about in the heather."),
+        (Duck, "The ducks go on dabbling, tails up."),
     ],
-    warns: "The boar swings round to face you. The bristles stand up along its back, and it grunts, low and short. Come no nearer.",
-    calms: "The boar snorts, turns its rump on you and goes back to its roots.",
-    charges: "The boar puts its head down and comes.",
+    // Those that stand their ground: the warning, the leaving off, the charge.
+    stands: [
+        (Boar, "The boar swings round to face you. The bristles stand up along its back, and it grunts, low and short. Come no nearer.",
+         "The boar snorts, turns its rump on you and goes back to its roots.",
+         "The boar puts its head down and comes."),
+        (Bear, "The bear gets up on its hind legs, and goes on getting up. It opens its mouth and tells you to leave. Do it slowly.",
+         "The bear comes down on all fours, blows through its nose and lets you go.",
+         "The bear drops and comes at you, and the ground knows it."),
+    ],
     charge: "the charge",
+    wolves_come: "A howl goes up, close, and another answers it from your other side. There are eyes out there, low down, keeping step with you.",
+    wolves_wait: "The wolves stop where the firelight stops. One of them lies down to wait.",
+    wolves_close: "The wolves have seen enough. They come in low, from more than one side.",
+    wolves_go: "The wolves have gone. You did not see them go.",
+    wolves_to_a_sleeper: "Something breathes, and it is not you. There is no fire, and there are wolves round the place where you lie.",
     fox_kills: "The fox pounces, and comes up with a rabbit hanging from its jaws.",
 
     no_edge: "It wants a blade to open it: a knife, a dagger, a sword or an axe.",
@@ -34,10 +55,27 @@
     eat_roast: "Eat roast meat",
     eat_roast_note: "A hot meal: keeps hunger off for the day, lifts the mood and gives back {n} stamina.",
     ate_roast: "You eat with both hands and lick the fat off them. It is the best thing you have tasted out here ({n} stamina).",
-    dawn_roast: "You eat the roast meat from the pack as the day turns. Even cold it is better than bread.",
-    dawn_raw: "There is only raw meat in the pack as the day turns, and you eat that.",
+    dawn_roast: "You eat what is roast in the pack as the day turns. Even cold it is better than bread.",
+    dawn_raw: "There is nothing but what is raw in the pack as the day turns, and you eat that.",
     eaten: "You have eaten today.",
     turned: "The raw meat in the pack has turned. You throw it out for the crows.",
+
+    // Prints on the ground.
+    tracks: (
+        line: "{what}, going {dir}. {age}",
+        of: [
+            (Deer, "The split hoofs of deer"),
+            (Elk, "An elk's great hoofprints, sunk deep"),
+            (Boar, "Boar tracks, and the turf turned over beside them"),
+            (Fox, "The neat single line of a fox"),
+            (Wolf, "Wolf tracks, one foot in the other's print"),
+            (Bear, "The prints of a bear, each as long as your forearm"),
+        ],
+        fresh: "The edges are still sharp. It was here a moment ago.",
+        hours: "They were made some hours ago.",
+        half_a_day: "Half a day old, at a guess.",
+        old: "Dew has lain in them. They are from yesterday.",
+    ),
 
     // The dead animal on the ground.
     carcass: [
@@ -46,5 +84,10 @@
         (Boar, "dead boar", "A boar, even now a thing to walk round. The tusks are yellow and as long as a finger."),
         (Fox, "dead fox", "A fox in its winter red. Nobody eats fox, but somebody will wear it."),
         (Rabbit, "dead rabbit", "A rabbit. One good meal, and a skin the size of a hand."),
+        (Wolf, "dead wolf", "A wolf, thinner than it looked. There is a good pelt on it, and nothing else you would want."),
+        (Bear, "dead bear", "A bear. It takes up the ground like a fallen tree, and you wait a while before you touch it."),
+        (Elk, "dead elk", "An elk, more meat than one looter can carry."),
+        (Grouse, "dead blackcock", "A blackcock, blue-black, the tail spread like a harp. A meal, and feathers for arrows."),
+        (Duck, "dead duck", "A duck with its green head on the grass. A meal, and feathers for arrows."),
     ],
 )

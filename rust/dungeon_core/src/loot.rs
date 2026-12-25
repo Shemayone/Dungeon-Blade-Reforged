@@ -713,6 +713,8 @@ pub(crate) struct GoodsTable<'a> {
     presence: u32,
     extra: u32,
     fortune: Fortune,
+    /// Percent of the usual worth of a roll.
+    worth: u32,
     /// The id of the maze district, or nothing.
     place: &'a str,
 }
@@ -724,6 +726,7 @@ impl<'a> GoodsTable<'a> {
             presence: 100,
             extra: 0,
             fortune: Fortune::Ordinary,
+            worth: Fortune::Ordinary.percent(),
             place: "",
         }
     }
@@ -750,7 +753,7 @@ impl<'a> GoodsTable<'a> {
                 true => 1,
                 false => craft::windfall(&mut craft::beside(rng, WINDFALL)),
             };
-            let budget = usual * times * self.fortune.percent() as i32 / 100;
+            let budget = usual * times * self.worth as i32 / 100;
             let kind = match (burial.rank, roll) {
                 (Rank::Warrior, 0) => {
                     if rng.percent(70) {
@@ -828,20 +831,24 @@ pub fn scraps(rng: &mut Rng) -> Vec<Find> {
 impl World {
     /// Mound wealth changes the number of offerings. Both mounds and
     /// districts favour goods of their own kind.
-    pub(crate) fn goods_table_at(&self, at: crate::GridPos) -> GoodsTable<'static> {
+    pub(crate) fn goods_table_at(&self, at: crate::GridPos, tier: u8) -> GoodsTable<'static> {
         let fortune = self.fortune_at(at);
+        let worth = self.worth_of_rolls(at, tier);
         if let Some(profile) = self.burial_profile_at(at) {
+            let (presence, extra) = profile.gifts(self.under_a_cairn(at));
             return GoodsTable {
                 bias: profile.bias(),
-                presence: profile.presence(),
-                extra: profile.extra(),
+                presence,
+                extra,
                 fortune,
+                worth,
                 place: "",
             };
         }
         let theme = self.district_at(at).map(|d| d.theme());
         GoodsTable {
             fortune,
+            worth,
             place: theme.map_or("", |t| t.id.as_str()),
             ..GoodsTable::ordinary(theme.map_or(&[], |t| t.loot_bias.as_slice()))
         }
@@ -849,7 +856,9 @@ impl World {
 
     fn grave_goods(&mut self, burial: Burial, id: StructureId) -> Vec<Find> {
         let at = self.structure(id).pos;
-        let mut finds = self.goods_table_at(at).roll(&mut self.play_rng, burial);
+        let mut finds = self
+            .goods_table_at(at, burial.tier)
+            .roll(&mut self.play_rng, burial);
         self.age_of_goods(at, &mut finds);
         finds
     }
@@ -863,7 +872,8 @@ impl World {
         };
         let (lo, hi) = burial.rank.rolls();
         let rolls = (lo + hi) as u32;
-        (worth * (rolls * profile.presence() + 2 * profile.extra()) / (100 * rolls)).max(1)
+        let (presence, extra) = profile.gifts(self.under_a_cairn(at));
+        (worth * (rolls * presence + 2 * extra) / (100 * rolls)).max(1)
     }
 
     /// Makes a find real, at a place. `None` if it does not fit there.
@@ -1287,7 +1297,11 @@ mod tests {
         let mut world = crate::field::roll_field_for_test(7);
         let id = world
             .structures()
-            .find(|(_, s)| s.burial.is_some() && world.burial_profile_at(s.pos).is_some())
+            .find(|(_, s)| {
+                s.burial.is_some()
+                    && world.burial_profile_at(s.pos).is_some()
+                    && !world.under_a_cairn(s.pos)
+            })
             .unwrap()
             .0;
         let mound = world.zone_at(world.structure(id).pos) as usize - 1;

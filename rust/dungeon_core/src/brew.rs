@@ -81,10 +81,14 @@ pub enum RecipeId {
     CalmingDraught,
     RootVenom,
     ResinTorches,
+    RoastFish,
+    FishingRod,
+    Snares,
+    Fletching,
 }
 
 impl RecipeId {
-    pub const ALL: [RecipeId; 19] = [
+    pub const ALL: [RecipeId; 23] = [
         Self::HealingDraught,
         Self::Antidote,
         Self::BrightOil,
@@ -104,6 +108,10 @@ impl RecipeId {
         Self::CalmingDraught,
         Self::RootVenom,
         Self::ResinTorches,
+        Self::RoastFish,
+        Self::FishingRod,
+        Self::Snares,
+        Self::Fletching,
     ];
 
     pub fn def(self) -> &'static RecipeDef {
@@ -648,8 +656,8 @@ impl World {
     // ---- making ----------------------------------------------------------
 
     /// Whether a flame burns beside the looter.
-    fn flame_beside(&self) -> bool {
-        self.carried_light().is_some()
+    pub(crate) fn flame_beside(&self) -> bool {
+        self.carried_light().is_some() || self.camp_fire_beside()
     }
 
     /// What a recipe still wants before a batch can be started, if
@@ -824,9 +832,7 @@ impl World {
         events.push(Event::Check(result.clone()));
         if result.success {
             let (kind, n) = def.makes;
-            for _ in 0..n + result.critical as u32 {
-                self.hand(Find::plain(kind), events);
-            }
+            self.hand_some(kind, n + result.critical as u32, events);
             say(
                 events,
                 if result.critical {
@@ -938,7 +944,13 @@ impl World {
         let health = &self.player().health;
         Some(match self.item(id).kind {
             ItemKind::Rations => self.ration_label(),
-            ItemKind::RawMeat | ItemKind::RoastMeat => self.meat_label(id),
+            ItemKind::RawMeat | ItemKind::RoastMeat | ItemKind::RawFish | ItemKind::RoastFish => {
+                self.meat_label(id)
+            }
+            kind @ (ItemKind::Berries
+            | ItemKind::Mushrooms
+            | ItemKind::SmokedMeat
+            | ItemKind::Honeycomb) => return self.forage_label(kind),
             ItemKind::SealStone => self.seal_label(),
             ItemKind::Bones => self.bones_label(),
             ItemKind::Letter => (
@@ -1206,7 +1218,13 @@ impl World {
         }
         match self.item(id).kind {
             ItemKind::Rations => return self.eat_ration(id, events),
-            ItemKind::RawMeat | ItemKind::RoastMeat => return self.eat_meat(id, events),
+            ItemKind::RawMeat | ItemKind::RoastMeat | ItemKind::RawFish | ItemKind::RoastFish => {
+                return self.eat_meat(id, events)
+            }
+            ItemKind::Berries
+            | ItemKind::Mushrooms
+            | ItemKind::SmokedMeat
+            | ItemKind::Honeycomb => return self.eat_forage(id, events),
             ItemKind::SealStone => return self.set_seal(id, events),
             ItemKind::Bones => return self.lay_bones(id, events),
             ItemKind::Letter => {
@@ -2031,6 +2049,11 @@ impl World {
                 act: Action::LaySalt,
             });
         }
+        rows.extend(
+            self.building_place()
+                .into_iter()
+                .flat_map(|p| self.outdoor_rows(p)),
+        );
         let camp = self.at_camp();
         for id in RecipeId::ALL {
             let def = id.def();
@@ -2357,7 +2380,10 @@ mod tests {
             assert_eq!(
                 def.fire,
                 def.skill != Skill::Crafting
-                    || matches!(id, RecipeId::BrightOil | RecipeId::RoastMeat)
+                    || matches!(
+                        id,
+                        RecipeId::BrightOil | RecipeId::RoastMeat | RecipeId::RoastFish
+                    )
             );
         }
         assert!(BrewData::parse("(recipes: [])").is_err());

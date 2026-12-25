@@ -54,6 +54,26 @@
             pass: "You keep your eyes on the ground until it goes out.",
             fail: "You cannot stop looking at it, and it knows.",
         ),
+        burners: (
+            meet: "There is smoke between the trees, and under it three people as black as their work. They sit up nights with a charcoal clamp so that it does not break into flame.",
+            pass: "They move over. You get hot beer, a turn at watching the clamp, and an armful of dry wood when you go.",
+            fail: "They have been cheated by somebody with your sort of boots. They wait until you go.",
+        ),
+        drover: (
+            meet: "Black cattle come over the rise, a great many, with one boy, one dog and an old man swearing at the back. Half of them have made up their minds to go home.",
+            pass: "You stand in the gap with your arms out and shout until they turn. The old man counts {silver} silver into your hand and talks the whole time.",
+            fail: "You stand in the gap with your arms out. One of them has seen that done before, and comes through you: a light wound.",
+        ),
+        fisher: (
+            meet: "A woman stands in the water to her thighs with her back to you, not moving. After a time you see the line.",
+            pass: "You say what the water is doing, and she looks round at last. You fish the far side of the pool for her, and go on with two of them in wet grass.",
+            fail: "Your shadow falls on the pool. She winds in her line without a word and wades off upstream.",
+        ),
+        pack: (
+            meet: "Something goes along beside you in the dark, on both sides. When you stop, it stops. Then one of them howls, not far off at all.",
+            pass: "You stop, and turn, and shout, and walk straight at the nearest pair of eyes. They let you have the road.",
+            fail: "They come in low from behind. You get your back to a tree, but one has had your leg first: a light wound.",
+        ),
     ),
     // What the surface gives the looter after dark, when nothing comes.
     night_signs: [

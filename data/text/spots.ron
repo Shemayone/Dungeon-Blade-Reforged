@@ -1,0 +1,133 @@
+// The words for the small places of the open country (spots.rs). {who} is
+// who is coming, {silver} a number.
+(
+    not_now: "Not with the {who} coming for you.",
+    search: "Go over",
+    offer: "Leave a coin at",
+    // What is found, and what is not.
+    more: "You take your time over it, and there is more here than there looked to be.",
+    silver: "Pushed down where a hand would not go by chance, a twist of cloth with {silver} silver in it.",
+    gone_over: "You have been over it once already. It has nothing more to give.",
+    not_yet: "Nothing has come back to it yet. Give it some days.",
+    offered: "You leave a silver with the others and stand a moment with your hands empty. It is quieter in your head afterwards.",
+    offered_today: "You have left something here today already.",
+    offer_poor: "You have no silver to leave.",
+    // The bees and the bear.
+    smoked_out: "You hold the flame under the hole until the bees go stupid with the smoke, and reach in past them.",
+    stung: "The bees come out to see who it is. You get your arm out and run, and some of them run with you.",
+    slow_hand: "You go in slowly, a finger at a time, and the bees walk over your sleeve and think nothing of it.",
+    bear_home: "Something breathes out, in there in the dark, a long warm breath with old meat on it. Then it gets up.",
+
+    // sight: what is said when one is first seen. found: what is said when
+    // it is gone over.
+    spots: {
+        OldCamp: (
+            name: "old camp",
+            look: "A ring of black stones, a bed of bracken gone brown, and a pole that held up somebody's canvas. They meant to come back.",
+            sight: "Somebody camped here once: there is a ring of black stones, and a pole still standing.",
+            found: "You kick through the bracken and lift the stones one by one.",
+        ),
+        Hide: (
+            name: "hunter's hide",
+            look: "A screen of cut branches on a frame, high enough to sit behind, with a slit left to shoot through. It faces the wind.",
+            sight: "There is a hunter's hide among the growth, the branches on it still half green.",
+            found: "You crawl in behind the screen and feel about under the seat.",
+        ),
+        Charcoal: (
+            name: "charcoal clamp",
+            look: "A low black mound of turf with a hole in its crown, burnt out and raked open on one side. The ground round it is soot.",
+            sight: "The air has an old burnt smell. A charcoal clamp stands in a black clearing.",
+            found: "You rake through the clamp and round the place where the burners slept.",
+        ),
+        BeeTree: (
+            name: "bee tree",
+            look: "An old lime with a split in it at the height of a face. The bark under the split is dark and shining, and the whole trunk hums.",
+            sight: "You hear it before you see it: a tree with bees in it.",
+            found: "",
+        ),
+        HollowOak: (
+            name: "hollow oak",
+            look: "It has been dead inside for longer than anybody has been alive, and puts out leaves every spring regardless. A child could stand up in it.",
+            sight: "An oak stands here that three people could not reach round, and it is hollow.",
+            found: "You put your arm in up to the shoulder, among old leaves and older things.",
+        ),
+        Den: (
+            name: "den",
+            look: "A hole goes in under the roots, wide and low, worn smooth along its upper lip. There are bones about, cracked for what was in them.",
+            sight: "The earth is dug out from under the roots here, and the hole is large.",
+            found: "You go in on your elbows. Nobody is at home, and has not been for a while.",
+        ),
+        Boundary: (
+            name: "boundary stone",
+            look: "A stone as high as your hip, with a line cut down it. On either side of the line is a different mark, and nobody living knows whose. There are coins on top.",
+            sight: "A boundary stone leans in the grass. People still leave coins on it.",
+            found: "",
+        ),
+        Peat: (
+            name: "peat cutting",
+            look: "A black trench with straight sides and water in the bottom, and the cut turves stacked beside it to dry.",
+            sight: "Somebody has been cutting peat here. The turves are stacked to dry.",
+            found: "You take what is dry off the top of the stack, and look into the trench.",
+        ),
+        Bothy: (
+            name: "drover's bothy",
+            look: "Four turf walls, a roof you could touch, and no door. Whoever drives beasts over this ground sleeps here, and leaves wood for the next.",
+            sight: "There is a drover's bothy ahead, a low turf hut with nobody in it.",
+            found: "You go through the one room. It is the custom to leave wood, and somebody has kept to it.",
+        ),
+        Fold: (
+            name: "sheepfold",
+            look: "A ring of dry stone, chest high, with a gap for a hurdle. There is wool on the stones, and no sheep.",
+            sight: "A sheepfold lies on the slope, a ring of dry stone with the gate gone.",
+            found: "You walk round the inside of the wall and look into the gaps where a shepherd puts things.",
+        ),
+        Spring: (
+            name: "spring",
+            look: "Water comes up through white sand, turning the grains over, and runs off between stones that were set there on purpose. Rags are tied to the bush above it.",
+            sight: "Water comes out of the ground here, very clear. There are rags tied over it.",
+            found: "",
+        ),
+        Overhang: (
+            name: "rock shelter",
+            look: "The rock leans out over a dry floor. The roof of it is black with the smoke of other people's fires, a great many of them.",
+            sight: "The rock leans out here and makes a roof. Others have thought so too: it is black with smoke.",
+            found: "You sift the floor through your fingers, down through one fire after another.",
+        ),
+        Cart: (
+            name: "sunken cart",
+            look: "A two-wheeled cart, in the ground to its axles. The shafts point at the sky. They cut the ox loose, or did not.",
+            sight: "A cart stands here with its wheels sunk in and its shafts in the air.",
+            found: "You climb up and go through what is left in the bed of it.",
+        ),
+        Weir: (
+            name: "fish trap",
+            look: "A basket of split willow between two rows of stakes, with its mouth upstream. Somebody comes to it now and then.",
+            sight: "There is a fish trap by the bank, a long willow basket between stakes.",
+            found: "You haul the basket out streaming. Its owner is not here, and you are.",
+        ),
+        Boat: (
+            name: "stranded boat",
+            look: "A flat boat, bottom up, with a plank stove in. It would float nobody, and it would keep the rain off one.",
+            sight: "A boat lies bottom up on the bank.",
+            found: "You lie down and look at what they put away under it.",
+        ),
+        Haystack: (
+            name: "haystack",
+            look: "It is as high as a house and thatched against the wet. One side has been pulled out, and there is the shape of somebody in it.",
+            sight: "A haystack stands by itself, with one side pulled out.",
+            found: "You feel about in the hay where the others slept.",
+        ),
+        Shrine: (
+            name: "wayside shrine",
+            look: "A box on a post with a little roof to it. In the box is a face, carved, and worn away by thumbs. There are coins, and a crust.",
+            sight: "A shrine stands here, a box on a post with a roof to keep the rain off its god.",
+            found: "",
+        ),
+        Offerings: (
+            name: "bog posts",
+            look: "Three posts in a row out of the wet, and each has been given a face and a mouth. Things are hung on them: a buckle, a comb, a small shoe.",
+            sight: "Three posts stand in the bog, and somebody has carved them faces.",
+            found: "",
+        ),
+    },
+)

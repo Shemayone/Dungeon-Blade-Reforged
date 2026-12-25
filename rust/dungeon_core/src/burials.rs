@@ -53,6 +53,8 @@ struct Rules {
     bias: Vec<Vec<(String, u32)>>,
     wealth: Vec<(Wealth, u32)>,
     gifts: Vec<(u32, u32)>,
+    /// The same under a cairn.
+    cairn_gifts: Vec<(u32, u32)>,
     hazards: Vec<(Hazards, u32)>,
     guarded: usize,
     thick: usize,
@@ -79,9 +81,11 @@ fn rules() -> &'static Rules {
                 .iter()
                 .any(|(good, _)| good.bias_name() == name)));
         assert_eq!(r.gifts.len(), Wealth::Rich as usize + 1);
+        assert_eq!(r.cairn_gifts.len(), r.gifts.len());
         assert!(r
             .gifts
             .iter()
+            .chain(&r.cairn_gifts)
             .all(|(keep, more)| *keep <= 100 && *more <= 100));
         assert!(r.wealth.iter().any(|(_, n)| *n > 0) && r.hazards.iter().any(|(_, n)| *n > 0));
         assert!(r.guarded > 0 && r.thick > r.guarded);
@@ -99,11 +103,12 @@ impl Profile {
     pub(crate) fn bias(self) -> &'static [(String, u32)] {
         &rules().bias[self.kind as usize]
     }
-    pub(crate) fn presence(self) -> u32 {
-        rules().gifts[self.wealth as usize].0
-    }
-    pub(crate) fn extra(self) -> u32 {
-        rules().gifts[self.wealth as usize].1
+    /// The chance of each roll to keep its gift, and of one roll more,
+    /// under a cairn or in a greater mound.
+    pub(crate) fn gifts(self, cairn: bool) -> (u32, u32) {
+        let r = rules();
+        let rows = if cairn { &r.cairn_gifts } else { &r.gifts };
+        rows[self.wealth as usize]
     }
 }
 
@@ -355,6 +360,15 @@ pub(crate) fn discovery(w: &World, at: GridPos) -> &'static str {
 impl World {
     /// Mound numbers are shared by the surface and its crypt. The maze
     /// uses those numbers again, and authored tombs have their own goods.
+    /// Whether a place is under a cairn, the smallest of the mounds.
+    pub(crate) fn under_a_cairn(&self, pos: GridPos) -> bool {
+        let sizes = &crate::stamp::content().mounds.sizes;
+        self.burial_profile_at(pos).is_some()
+            && self
+                .mound_info(self.zone_at(pos) as usize - 1)
+                .is_some_and(|m| sizes[m.size as usize].id == "cairn")
+    }
+
     pub fn burial_profile_at(&self, pos: GridPos) -> Option<Profile> {
         if !matches!(pos.level, SURFACE | CRYPTS) {
             return None;

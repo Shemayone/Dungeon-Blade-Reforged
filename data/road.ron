@@ -41,4 +41,6 @@
     // After dark on the surface: a check every fifty turns, at this
     // chance in percent before alarm.
     night_base: 8,
+    // Silver a drover gives whoever turns his beasts.
+    drover: 6,
 )

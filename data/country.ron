@@ -61,6 +61,18 @@
     // and following a light in the bog costs this many.
     astray: 600,
     followed: 100,
+    // Meetings that keep to their own ground: who, whether by night, and in
+    // how many of a hundred meetings there it is them.
+    meets: {
+        "pines": [(Burners, false, 30), (Pack, true, 45)],
+        "oaks": [(Burners, false, 30), (Pack, true, 30)],
+        "mountains": [(Drover, false, 15), (Pack, true, 45)],
+        "hills": [(Drover, false, 35), (Pack, true, 25)],
+        "moor": [(Drover, false, 20)],
+        "meadow": [(Drover, false, 35)],
+        "farmland": [(Drover, false, 30)],
+        "marsh": [(Fisher, false, 35)],
+    },
     // Silver on the drowned man a light leads to, a d6 times this.
     drowned: 4,
     // On how many hexagons of the moor a lone cairn or a few of them lie,

@@ -1,0 +1,263 @@
+// The words for the six households out in the country (homes.rs). {item} is
+// something carried or for sale, {silver} a price, {way} a point of the
+// compass, {far} how long it is on foot, {who} who is coming.
+(
+    not_now: "Nobody opens a door with the {who} so near it.",
+    // What the looter says.
+    trade: "What have you got that I could buy?",
+    buy: "I'll take {item}. {silver}.",
+    sell: "Skins and feathers, all I have. {silver}, if you want them.",
+    back: "That's all I'm after.",
+    work: "Is there anything wants doing about the place? I'd work for a meal.",
+    bed: "Could I sleep on your floor tonight? {silver}, if that's fair.",
+    bed_free: "Could I sleep here tonight?",
+    news: "What's out there that I don't know about?",
+    need: "Is there anything you need out here?",
+    give: "I've brought you {item}.",
+    leave: "I'll be on my way.",
+    // What comes of it.
+    bought: "{item}, and the silver goes into a jar.",
+    marked: "You mark it on your map.",
+    // Where another of them lives, and a cairn. {told} is what is said of it.
+    household: "{told} {way} of here, {far} on foot.",
+    cairn: "There's old stones heaped up, {way} of here, {far} on foot. I leave them be.",
+    // What the yard is made of.
+    house: ("house", "A house, a long way from any other."),
+    wall: ("house wall", "Daub, planks or stones, whatever was to be had here, and moss in all the cracks."),
+    named_door: ("door", "A low door with a stone step worn hollow in the middle."),
+    things: [
+        ("chopping block", "An axe stands in it, and the ground round it is white with chips."),
+        ("well", "A ring of stones with a bucket on a rope. The rope has been mended four times."),
+        ("bean rows", "Poles tied together at the top, and beans up all of them. Somebody has pulled every weed."),
+        ("hen", "It has one eye on you and one on the ground, which is more than most people manage."),
+        ("washing", "Two shirts and a sheet on a line. The sheet has been turned sides to middle."),
+        ("drying skins", "Skins laced into frames of green wood, scraped thin and turned out of the sun."),
+        ("smoke rack", "Strips of meat over a fire that is all smoke. It has been going for days."),
+        ("tarred post", "A post with a board across it, black with tar. A row of traps hangs from the board, each on its own nail."),
+        ("nets", "Nets hung up to dry on poles, with corks of pine bark. There is a smell of mud and fish."),
+        ("eel basket", "A long basket of willow with a mouth that lets things in and does not let them out."),
+        ("flat boat", "A boat hardly deeper than a tray, pulled up on the grass and turned over."),
+        ("goat", "It looks at you sideways with its yellow eye and goes on chewing."),
+        ("cheese shelf", "A shelf under a little roof of its own, with round cheeses on it in wet cloths."),
+        ("bee skep", "A hive of coiled straw on a stone, under a hat of bark to keep the rain off."),
+        ("herb bed", "Woundwort and vervain, and things you have no name for, in rows with a string between them."),
+        ("peat stack", "Cut turves built up like bricks with gaps for the wind. The bottom ones are nearly dry."),
+        ("find from the bog", "A trunk of black oak, dug out of the peat. It has been lying down since before there was a peat to lie in."),
+    ],
+
+    // place:   what the house is called, and what it is, for the map.
+    // smoke:   what is seen of it from the next hexagon.
+    // told:    how another household speaks of it.
+    // sight:   what is said when the looter first sees the house.
+    // look:    how its owner looks, out of doors.
+    // first:   the first thing they ever say, and then what they say on
+    //          later days, and what they say to a friend.
+    // night:   through the door after dark.
+    // asks:    what the looter can ask, one after another, and the answers.
+    // stock, skins: when they are asked about trade, and when they have
+    //          taken the skins.
+    // chore, done: when they are asked for work, and when it is finished.
+    // sleep:   how the night was.
+    // want, thanks: what they would be glad of, and when they have it.
+    // nothing: when they have no more news.
+    homes: {
+        Farm: (
+            name: "Idony Fallow",
+            place: "Fallow's farm",
+            kind: "a farm by itself",
+            smoke: "Somebody is baking. There is a straight blue smoke, and under it a yellow roof.",
+            told: "Idony Fallow has a farm by herself. Take your boots off before she tells you to. It's",
+            sight: "A farmhouse stands here on its own, with washing out and hens in front of the door.",
+            look: "A broad woman with her sleeves pushed up and flour to the elbows. She counts whatever she looks at. You see her lips move.",
+            first: "Stop there, you're on the onions. Good. Now come round by the stones. People who come over my onions are selling something or running from something, and I like to know which before I put the kettle on.",
+            again: [
+                "Nine hens. There were ten when I sat down to breakfast.",
+                "Mind the step. It's the only thing my husband ever built and he built it for his own legs.",
+                "I've turned the bottom field three times by hand. The ox died of being asked, I think.",
+            ],
+            friend: [
+                "It's you. Sit where the light is, I want to see how thin you've got.",
+                "Eleven hens. I've called one after you. It's the one that goes off by itself and comes back dirty.",
+            ],
+            night: "Who's that? Say something longer than your name. Yes, all right, I know that voice.",
+            asks: [
+                ("Why stay out here by yourself?", "They wanted me to go into the village when Peder died. They came with a cart. I had bread in the oven, so I said they could wait, and by the time it was done they'd eaten it and forgotten what they came for. I've baked whenever I see a cart since."),
+                ("What do you count all day?", "Everything. When I was seven I minded the geese, and lost one, and couldn't say when. It wasn't the goose I was beaten for. So now I can tell you there's forty-one stones in that wall, and you've four buttons and thread for five."),
+                ("Do the dead ever come this far?", "One did. In the wet spring. It stood in the barley until it got light and then it hadn't the sense to go home, so I walked behind it with the rake, as you would a cow. It trod down eleven yards of barley. Nobody's paid me for that."),
+            ],
+            stock: "Bread's yesterday's. The meat's from the autumn pig, and he was a good pig. The skins I sew myself.",
+            skins: "Hold them up. Yes. That one's been in a hedge. I'll take them all the same, there's always a boot wants a tongue.",
+            chore: "There's the wood. I split it small, thumb's width, because the oven sulks otherwise. You'll eat when the basket is full.",
+            done: "You split wood until the basket is full. She takes out three pieces that are too thick and says nothing about them. Then there is barley soup with the end of a ham in it, and more when that is gone.",
+            sleep: "You sleep on a sack of chaff by the oven, which stays warm until morning. She gets up twice in the night to count the hens.",
+            want: "It's foxes. Two of them, a big one and one with half a tail, and they come in by turns like men on a shift. I don't want them talked to. I want two pelts on that nail.",
+            thanks: "She holds them up by the light. \"That's the half tail,\" she says, and hangs it on the nail, and moves it a little so it's straight. \"There's always a place by the oven. I'll not say it twice, it goes to people's heads.\" She counts silver into your hand, aloud.",
+            nothing: "You've had all my news. There's the bean rows, if you want to hear about the bean rows.",
+        ),
+        Trapper: (
+            name: "Osk",
+            place: "Osk's hut",
+            kind: "a trapper's hut",
+            smoke: "There is smoke among the pines, thin, and kept low. Whoever lit it knows how to not be found.",
+            told: "There's Osk, that traps. He'll not say much. Wait, and he'll say it. He's",
+            sight: "Between the trunks there is a hut of logs, with skins stretched on frames beside it.",
+            look: "A long, stooped man in a coat of many different animals. He stands very still, and when he does move he looks first where he is going to put his foot.",
+            first: "You came by the wet side. Everybody comes by the wet side. There's a dry side. I've not told anybody.",
+            again: [
+                "Snow coming. Not soon.",
+                "Heard you at the big stone. You put your left foot down harder.",
+                "I was talking to the marten. Go on. She's finished.",
+            ],
+            friend: [
+                "You came by the dry side.",
+                "There's a stool. I made a second one.",
+            ],
+            night: "Door sticks. Lift it.",
+            asks: [
+                ("How do you know where they'll walk?", "They walk where they walked. A hare has one road all her life. If a branch comes down on it she'll go round the once, very angry, and next night she's bitten it through. You set the wire where she's been right so long she's stopped looking."),
+                ("Whose coat was that?", "Four foxes, two hares, a badger, some of a dog. The dog was mine. She was called Bit. I'd have buried her but the ground was iron that winter, and I was cold, and she never minded being useful."),
+                ("Are you never lonely?", "There was a man came to live over the ridge once. I could see his smoke. All winter I thought, there's a man there. In spring I walked over. He'd gone in the autumn. Left a fire in the peat, and it had burned by itself. It was good company, though."),
+            ],
+            stock: "Meat. Wire. Arrows, those are straight, I looked down every one.",
+            skins: "He turns each one over and blows on the fur to see the skin under it. \"Yes,\" he says to the last of them, and it is clear that he means the animal.",
+            chore: "Skins want scraping. Knife's there. Away from you.",
+            done: "You scrape skins until your shoulders ache. He does two in the time you do one, and leaves yours on the frame anyway. There is hare in the pot, and when it is eaten he washes your bowl before his own.",
+            sleep: "You sleep under a heap of furs that has no top or bottom. He sits by the door most of the night, listening to something a long way off, and seems pleased with it.",
+            want: "Honey. A comb of it. I found a tree once and stood under it a whole day. I'm not afraid of a bear. It's their little feet.",
+            thanks: "He takes the comb in both hands and goes away behind the hut with it. After a time he comes back. There is wax in his beard. \"Here,\" he says, and it takes him two journeys to carry it all. \"Come when you like. Lift the door.\"",
+            nothing: "No. It's all where it was.",
+        ),
+        Fisher: (
+            name: "Merrin Sluice",
+            place: "the eel house",
+            kind: "a fisher's house in the marsh",
+            smoke: "A smoke goes up out of the marsh, yellow, and even from here it smells of fish.",
+            told: "If you like eels there's Merrin, in the marsh. If you don't, you'll have some anyhow. She's",
+            sight: "There is a house here on legs, with the marsh going on underneath it, and nets hung all round.",
+            look: "A small old woman in a man's hat, brown and shining as something kept in oil. Her fingers go on tying knots while she looks at you, with no string in them.",
+            first: "Is it raining where you were? It isn't here either. I only ask because I've not had a word out of anybody since the ducks went. You've a good face. It's a face that'll eat an eel.",
+            again: [
+                "They're running late this year. So am I. We'll meet somewhere.",
+                "Don't lean on that rail. My sister leaned on that rail. She's all right, she lives in {crown_city}, but she got very wet.",
+                "I dreamt I was in a basket and couldn't find the way out. And I make the baskets!",
+            ],
+            friend: [
+                "There you are. I've put one by for you, and it's looking at me.",
+                "I've told the eels about you. I tell them everything. They can't get out, you see.",
+            ],
+            night: "Come round to the side with the light. The other side's a ladder and then it's nothing.",
+            asks: [
+                ("What are the lights out there at night?", "Oh, those. My mother had names for them. She'd call them in for their supper. One came, once, right to the rail. She gave it a look and it went out, and in the morning there was a button lying there, a soldier's button. I've got it on this coat. No, the other side."),
+                ("Doesn't the house ever sink?", "A thumb a year. My grandfather had steps up to the door. I had steps when I was a girl. Now I step across. I've worked it out, I'll be done just before it is, and we can go down together with the door shut."),
+                ("Where do the eels go?", "Down the river, in the dark, the first bad night in autumn. All of them, the fat ones, and over wet grass if they have to. And nobody's ever seen them come back. Little ones come, thin as thread. But they're not the same ones, are they? They don't know me."),
+            ],
+            stock: "Fish that's cooked, and a rod to catch some more with, and a skin to wash it down. I've thought of everything.",
+            skins: "Fur! I'll line the hat. No, I'll line the bed and wear the hat in it.",
+            chore: "Baskets want lifting. You pull, I'll tell you what you're doing wrong. My back's past it but there's nothing the matter with my mouth.",
+            done: "You lie on your front on a wet plank and pull up eleven baskets, and are told what you are doing wrong. Seven have eels in them. She fries them in their own fat with sour apples, and it is a great deal better than you expected to have to pretend.",
+            sleep: "You sleep in a net slung from the roof, over the sound of the water. She talks the whole night. You are fairly sure it is not to you.",
+            want: "Rope. A good length, not a string with ideas. The house is tied to that tree, and the tree's not happy about it.",
+            thanks: "She smells it, and bites it, and pulls it through her hands from end to end. \"That's a rope,\" she says. It goes twice round the house and twice round another tree. \"Now if we float off, we'll all be together. You come and go as you like. I'll leave the light on the right side.\"",
+            nothing: "I've told you everything I know and two things I don't.",
+        ),
+        Shieling: (
+            name: "Bryde Tarn",
+            place: "the summer hut",
+            kind: "a goat hut in the hills",
+            smoke: "High on the slope there is a hut with a green roof, and white specks moving about it.",
+            told: "There's a girl called Bryde up with the goats all summer. Shout before you come over the wall, she's a sling. That's",
+            sight: "A stone hut with grass on its roof sits against the hill. A goat is standing on it.",
+            look: "A girl of sixteen or so with a sling round her wrist and burrs in her hair. She has the goats' way of looking at you: from the side, and for too long.",
+            first: "That's near enough. I can hit a crow from here, and you're wider. What do you want? You're not from my uncle? Then you can come and sit on the wall. Not that end, that's Agnes's end. Agnes is the one with the horn.",
+            again: [
+                "I've sung every song I know. I'm on to making them up. They're all about cheese.",
+                "Agnes has eaten my other stocking. I'm wearing this one on the foot that's colder.",
+                "I can see your camp from the top, when it's clear. It looks like somebody spilt something.",
+            ],
+            friend: [
+                "I saw you from the top an hour ago. You stopped to look at a bird.",
+                "Agnes let you sit there? She's never let anybody sit there.",
+            ],
+            night: "I've got a stone in it, I'm telling you. Oh. You might whistle.",
+            asks: [
+                ("Do your people know you're up here alone?", "They sent two of us. Hild went down at midsummer to get salt and there was a boy with the salt. So I've two people's work and two people's cheese. I've told her in a letter what I think. I can't write, so I sent the goat's horn that came off. She'll understand it."),
+                ("What do you do in a storm?", "Bring them all in. It's one room. There's thirty of them. You've not known what warm is until you've had a wet goat on each foot, and then the lightning comes in under the door and everybody looks at me as if I did it."),
+                ("What will you do when summer's over?", "Go down. Be shouted at in a house. You get used to it up here, there's nothing over you. The first night down I always sleep in the yard, and my aunt says I do it to shame her. I do a bit."),
+            ],
+            stock: "Flat bread, and cheese that's more of a stone. There's a leg of something that fell off a cliff. I didn't push it.",
+            skins: "Goats don't like the smell of those. That's good, they'll stay off my bed.",
+            chore: "Can you milk? You can learn. Start with that one, she's deaf. Don't start with Agnes.",
+            done: "You milk goats, badly and then less badly. One of them stands on your foot from the first to the last. Then there is hot milk with bread broken in it, and a cheese she says is too young to sell. You eat all of it.",
+            sleep: "You sleep on heather, on the floor, with a goat against your back. It breathes in when you breathe out. In the morning it is standing on the roof again.",
+            want: "There's a wolf. She's had three kids off me, and she takes them from the far side, where I'm not, as if she knew the hour. I've hit her twice. If you ever get the skin off her I want it on the door, where the others can read it.",
+            thanks: "She says nothing. She takes the pelt and spreads it out on the grass, and walks round it, and then sits down next to it with her back to you for a while. \"She was thin,\" she says. Then she nails it to the door with four nails. \"This is my uncle's silver. He can shout about it. And you don't whistle any more. You just come in.\"",
+            nothing: "I've looked in every direction all day. There's nothing new in any of them.",
+        ),
+        Bees: (
+            name: "Quill",
+            place: "the bee yard",
+            kind: "a bee-keeper's house",
+            smoke: "You smell honey on the wind, and wood smoke under it, and hear nothing at all, and then a hum.",
+            told: "Quill keeps bees, that used to be a brother in some cloister. Speak softly. It's the bees that mind. Go",
+            sight: "There is a mossy roof here, and a ring of straw hives round it, each with a hat on.",
+            look: "A thin man with ink still in the lines of his fingers after what must be many years. He has no eyebrows. He is listening to you with his head tilted, though you have not said anything.",
+            first: "Slowly, please. As if you were carrying soup. There. They've read you now, you may talk. They are better at it than I was. I needed spectacles.",
+            again: [
+                "The third hive has a new queen, and opinions.",
+                "I made a mistake in a hymn this morning. Forty years, and it's always the same word.",
+                "If one settles on you, let it finish. It's only looking something up.",
+            ],
+            friend: [
+                "They said there was somebody. They dance it, you know. You are two turns and a waggle.",
+                "I have kept you a comb from the lime flowers. I wrote your name on it, and then I ate the name.",
+            ],
+            night: "They're asleep, so whisper. I'm not, so come in.",
+            asks: [
+                ("Why did you leave the cloister?", "I copied books. One winter I had one with a page gone, and I was to write in the margin that a page was gone. I wrote the page instead. I thought it rather good. It was read out at supper, and a brother wept. I went before anybody could ask me for the next one."),
+                ("What happened to your eyebrows?", "Smoke, wax and a sneeze. It's of no importance. They'd grown very severe, and people used to confess things to me that I should have preferred not to carry about."),
+                ("Do you miss the books?", "I miss the quiet when forty men are all reading. It isn't silence. It has a grain. The hives have it, on a cold morning, if you lay your ear to the straw. I do, every day. That's how I lost the left eyebrow. The first time."),
+            ],
+            stock: "Comb. Wax. And a salve I make of both, with woundwort. It stings, so that you know it's being conscientious.",
+            skins: "I shall put them over the hives in the hard weather. They've never worn fox. It may go to their heads.",
+            chore: "The frames for the winter hoods want binding, if you've patience. It's straw round straw. One thinks of nothing. I recommend it.",
+            done: "You bind straw round straw for some hours and, near the end, do think of nothing. He reads to you from memory, and stops at the good places to see if you noticed. There is a pie with mushrooms, and honey in it, which ought to be wrong.",
+            sleep: "You sleep in a box bed that smells of wax. All night the wall by your ear hums, very low, and in the morning you cannot remember one thing you were afraid of.",
+            want: "Mushrooms, if you should pass any. Four would do it. I know every plant in the wood by its proper name and I am quite unable to tell one brown mushroom from another. I was ill for a month. I saw the abbot in the milk.",
+            thanks: "He lays them in a row and looks at each for a long time, moving his lips. \"No,\" he says, \"I still can't see it. I shall have to trust you.\" He puts them all in the pan. Then he gives you a pot and a comb wrapped in a page of very fine writing. \"Come at any hour. They know your step.\"",
+            nothing: "Nothing, I'm afraid. We're between chapters.",
+        ),
+        Peat: (
+            name: "Gorm Pike",
+            place: "the peat house",
+            kind: "a peat-cutter's house",
+            smoke: "Out on the moor a brown smoke lies along the ground. It is peat. Somebody lives out there.",
+            told: "On the moor there's Gorm Pike, that cuts peat. He finds things. Ask him to show you, he'll do it if you don't ask. He lives",
+            sight: "What you took for a bank of the moor has a door in it, and a stack of peat beside the door.",
+            look: "A square man, black to the elbows and the knees. He looks as if he had been cut out with the same spade as the rest of it. He keeps one hand shut.",
+            first: "Mind the edge, it's straight down and it's soft at the bottom. I've had a cow out of there, and half a cart. I've had other things out. You'll be from the camp. You dig, too. I dig for something people need, that's the difference in us.",
+            again: [
+                "Cut four hundred today. They say a man has so many in him. I've not hit the bottom of me yet.",
+                "It's the wind dries it. The sun only frightens it.",
+                "Found a shoe. One. It's always the one.",
+            ],
+            friend: [
+                "You. Good. Hold out your hand and shut your eyes. No, it's only a hazelnut. It's older than anybody's god, though.",
+                "I've dug a dry way in, from the road. It'll last till it rains.",
+            ],
+            night: "It's open. It's always open. The moor doesn't steal.",
+            asks: [
+                ("What have you got in your hand?", "He opens it. It is a wooden peg, black, and carved into a very small horse. \"Nine foot down. I put my hand on it in the dark and I thought, somebody's had this in a pocket. So I keep it in one. I don't know who'd want it back, but if they come, it's warm.\""),
+                ("Have you ever found a body?", "A man. Brown as a saddle, every eyelash on him. He'd a cord round his neck. Folk said burn him, and folk said send him to {crown_city}. He'd such a patient look. I cut him a new place, further in, and told him the year. I thought he might like to know it."),
+                ("Isn't it hard, cutting alone?", "There was my brother. He cut on the left and I cut on the right, thirty years. You'll see there's a step in the face, down the middle, where he was always a turf behind. I leave it. I cut his side of a Sunday."),
+            ],
+            stock: "Something to burn, something to eat, something to see by. What else is there?",
+            skins: "They'll go under the door. There's a draught comes in there with a voice like my mother's.",
+            chore: "Turves want turning. Every one, wet side out. There's about a thousand. You do till you've had enough, and I'll see when that is.",
+            done: "You turn turves until you cannot straighten your back. He watches the sky, not you, and stops you a little before you would have stopped. There is porridge, with butter that he found in the bog. He says it is two hundred years old. It is a good joke, and you decide it is a joke.",
+            sleep: "You sleep behind the fire on dry turves. The whole house is made of what it burns, and neither of you mentions it. It is the warmest you have been this year.",
+            want: "I could do with a flask. Spirits, not beer. It's the day we lost him, coming up, my brother. I pour half of it on his side. He'd say it was a waste, and hold his cup out.",
+            thanks: "He walks out along the edge with the flask, to the left side, and is gone a while. When he comes back there is a third of it left, and he looks at that and gives it to the fire. \"Here,\" he says, and puts something cold in your hand. \"That was seven foot down. It'll have been somebody's best. You sleep here when you like.\"",
+            nothing: "There's only what's under us. I'll tell you when I get to it.",
+        ),
+    },
+)

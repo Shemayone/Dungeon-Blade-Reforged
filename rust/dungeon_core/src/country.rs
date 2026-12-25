@@ -24,6 +24,7 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
+use crate::actor::ActorKind;
 use crate::check::{self, Difficulty};
 use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
 use crate::entity::ItemKind;
@@ -84,6 +85,9 @@ pub struct Country {
     pub astray: u64,
     pub followed: u64,
     pub drowned: u32,
+    /// By the key of the ground: who is met there, whether by night, and in
+    /// how many of a hundred meetings.
+    pub meets: BTreeMap<String, Vec<(Trouble, bool, u32)>>,
     /// How many hexagons of the moor have lone cairns, least and most.
     pub lone_cairns: (u8, u8),
     pub labels: Vec<Label>,
@@ -335,6 +339,10 @@ impl Country {
 #[serde(deny_unknown_fields)]
 pub struct CountryText {
     pub ground: BTreeMap<String, (String, String)>,
+    /// What a looter could live on, by the key of the ground.
+    pub yields: BTreeMap<String, String>,
+    pub found_here: String,
+    pub beasts: BTreeMap<ActorKind, String>,
     pub on_road: String,
     pub camp_note: String,
     pub village: String,
@@ -485,6 +493,10 @@ impl Trouble {
             Self::Dropped => "dropped",
             Self::Dead => "dead",
             Self::CorpseLight => "light",
+            Self::Burners => "burners",
+            Self::Drover => "drover",
+            Self::Fisher => "fisher",
+            Self::Pack => "pack",
         }
     }
 
@@ -504,6 +516,14 @@ impl Trouble {
             Self::Fellow => &[("stop", Some(Skill::Empathy)), ("pass", None)],
             Self::Dogs => &[("stone", Some(Skill::Dodge)), ("ration", None)],
             Self::Dropped => &[],
+            Self::Burners => &[("sit", Some(Skill::Empathy)), ("pass", None)],
+            Self::Drover => &[("turn", Some(Skill::Might)), ("pass", None)],
+            Self::Fisher => &[("water", Some(Skill::Lore)), ("pass", None)],
+            Self::Pack => &[
+                ("shout", Some(Skill::Guts)),
+                ("torch", Some(Skill::Guts)),
+                ("meat", None),
+            ],
             Self::Dead => &[
                 ("still", Some(Skill::Guts)),
                 ("round", Some(Skill::Stealth)),
@@ -520,7 +540,10 @@ impl Trouble {
     pub(crate) fn difficulty(self, answer: &str, night: bool) -> Difficulty {
         match self {
             Self::CorpseLight if answer == "follow" => Difficulty::Hard,
-            Self::Fellow | Self::CorpseLight => Difficulty::Standard,
+            Self::Pack if answer == "torch" => Difficulty::Easy,
+            Self::Fellow | Self::CorpseLight | Self::Burners | Self::Drover | Self::Fisher => {
+                Difficulty::Standard
+            }
             _ if night => Difficulty::Hard,
             _ => Difficulty::Standard,
         }
@@ -607,6 +630,7 @@ impl World {
         self.look_for_cairns(h, events);
         self.look_for_tombs(h, events);
         self.look_for_landmarks(h, events);
+        self.look_for_homes(h, events);
         self.look_for_delves(h, events);
         if let Some(n) = self.field_on(h) {
             if self.learn_field(n).is_some() {
@@ -733,6 +757,14 @@ impl World {
         if trouble == Trouble::Dropped && map().ground(at).key == "marsh" {
             trouble = Trouble::CorpseLight;
         }
+        // Some meetings keep to their own ground.
+        let own = map().meets.get(&map().ground(at).key);
+        for &(who, by_night, share) in own.into_iter().flatten() {
+            if by_night == night && self.play_rng.percent(share) {
+                trouble = who;
+                break;
+            }
+        }
         self.meet_abroad(trouble, night, events);
     }
 
@@ -754,6 +786,8 @@ impl World {
         match ask {
             "pay" => self.road_toll() == 0,
             "ration" => self.road_ration().is_none(),
+            "torch" => self.count_flames() == 0,
+            "meat" => self.wolf_meat().is_none(),
             _ => false,
         }
     }
@@ -762,6 +796,24 @@ impl World {
         self.carried_items()
             .into_iter()
             .find(|i| self.item(*i).kind == ItemKind::Rations)
+    }
+
+    /// Torches in the pack, and anything alight in the hand.
+    fn count_flames(&self) -> u32 {
+        self.carried_count(ItemKind::Torch) + u32::from(self.carried_light().is_some())
+    }
+
+    /// What a pack would rather have than the looter.
+    fn wolf_meat(&self) -> Option<ItemKind> {
+        [ItemKind::RawMeat, ItemKind::RawFish, ItemKind::RoastMeat]
+            .into_iter()
+            .find(|k| self.carried_count(*k) > 0)
+    }
+
+    pub(crate) fn drop_meat_for_wolves(&mut self) {
+        if let Some(kind) = self.wolf_meat() {
+            self.spend(kind, 1);
+        }
     }
 
     /// The page of what stands in the way.
@@ -916,8 +968,17 @@ impl World {
             .strip_prefix("meet ")
             .and_then(|n| n.parse::<i32>().ok())
         {
-            let night = n > 6;
-            let trouble = Trouble::from_d6(if night { n - 6 } else { n }, night);
+            // From 13 on, those who keep to their own ground.
+            let own = match n {
+                13 => Some(Trouble::Burners),
+                14 => Some(Trouble::Drover),
+                15 => Some(Trouble::Fisher),
+                16 => Some(Trouble::Pack),
+                _ => None,
+            };
+            let night = n > 6 && !(13..=15).contains(&n);
+            let trouble =
+                own.unwrap_or_else(|| Trouble::from_d6(if night { n - 6 } else { n }, night));
             if self.country.at.is_some() || self.on_open_land(self.player().pos) {
                 self.meet_abroad(trouble, night, &mut events);
             }
@@ -1019,6 +1080,7 @@ mod tests {
         let (m, t) = (map(), words());
         for g in m.ground.values() {
             assert!(t.ground.contains_key(&g.key), "{}", g.key);
+            assert!(t.yields.contains_key(&g.key) || g.turns == 0, "{}", g.key);
         }
         for l in &m.labels {
             assert!(t.labels.contains_key(&l.key), "{}", l.key);
@@ -1031,6 +1093,10 @@ mod tests {
             Trouble::Dogs,
             Trouble::Dead,
             Trouble::CorpseLight,
+            Trouble::Burners,
+            Trouble::Drover,
+            Trouble::Fisher,
+            Trouble::Pack,
         ] {
             assert!(t.met.contains_key(trouble.key()));
             assert!(trouble.asks().len() >= 2);
@@ -1139,6 +1205,10 @@ mod tests {
             Trouble::Dogs,
             Trouble::Dead,
             Trouble::CorpseLight,
+            Trouble::Burners,
+            Trouble::Drover,
+            Trouble::Fisher,
+            Trouble::Pack,
         ]
         .into_iter()
         .enumerate()

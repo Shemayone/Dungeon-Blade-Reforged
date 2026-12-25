@@ -80,6 +80,9 @@ struct Given {
     id: Fortune,
     share: u32,
     percent: u32,
+    /// The same in the other mounds of the first tier, and under a cairn.
+    shallow: u32,
+    cairn: u32,
     lift: u32,
 }
 
@@ -126,6 +129,16 @@ impl Fortune {
     /// Percent of the usual worth of a roll.
     pub fn percent(self) -> u32 {
         self.row().percent
+    }
+
+    /// The same in the shallow graves of the first tier.
+    pub fn in_shallows(self) -> u32 {
+        self.row().shallow
+    }
+
+    /// The same under a cairn.
+    pub fn under_cairns(self) -> u32 {
+        self.row().cairn
     }
 
     /// How many steps better its goods were ordered.
@@ -760,6 +773,18 @@ impl World {
             .find(|r| r.holds(at))
             .map_or((at.x, at.y), |r| (r.rect.0, r.rect.1));
         2 << 60 | (at.level as u64) << 40 | (corner.0 as u64) << 20 | corner.1 as u64
+    }
+
+    /// Percent of the usual worth of a roll for the graves at a place.
+    pub(crate) fn worth_of_rolls(&self, at: GridPos, tier: u8) -> u32 {
+        let fortune = self.fortune_at(at);
+        if self.under_a_cairn(at) {
+            fortune.under_cairns()
+        } else if tier <= 1 && self.burial_profile_at(at).is_some() {
+            fortune.in_shallows()
+        } else {
+            fortune.percent()
+        }
     }
 
     /// The budget the tomb at a place was given. It follows from where the

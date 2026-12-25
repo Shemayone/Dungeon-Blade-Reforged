@@ -1,0 +1,138 @@
+#![enable(implicit_some)]
+// The six households out in the country, away from the village and the camp
+// (rust/dungeon_core/src/homes.rs, words in data/text/homes.ron).
+(
+    // One row for each, in the order of `Home`.
+    // ground:  the kinds of ground it can stand on.
+    // far:     turns from the camp, at least and at most, if there is such.
+    // plan:    what stands where. '#' is the house, 'D' its door, 'H' where
+    //          its owner is by day, and a letter from 'a' one of the things
+    //          about the yard, in the order of `Thing`.
+    // sells:   what can be bought at the door: how many at a time, and for how
+    //          many tenths. Never for less than the camp would pay.
+    // wants:   what its owner would be glad of, and how much of it.
+    // gives:   what is given for it, and silver beside.
+    homes: [
+        (
+            home: Farm,
+            ground: ["farmland"],
+            far: (900, 4000),
+            plan: [
+                "..........a.",
+                ".#####......",
+                ".#####...b..",
+                ".#####......",
+                ".##D##....c.",
+                "...H.d......",
+                ".e.....d....",
+                "..........d.",
+            ],
+            sells: [(Rations, 1, 12), (SmokedMeat, 2, 26), (Waterskin, 1, 25)],
+            wants: (FoxPelt, 2),
+            gives: [],
+            silver: 24,
+        ),
+        (
+            home: Trapper,
+            ground: ["pines"],
+            far: (900, 4600),
+            plan: [
+                "............",
+                ".####...f...",
+                ".####.......",
+                ".#D##...f...",
+                "...H........",
+                ".a.....g....",
+                ".....h......",
+            ],
+            sells: [(SmokedMeat, 2, 26), (Snare, 1, 25), (Arrows, 10, 60)],
+            wants: (Honeycomb, 1),
+            gives: [(Snare, 2), (SmokedMeat, 4)],
+            silver: 0,
+        ),
+        (
+            home: Fisher,
+            ground: ["marsh"],
+            far: (900, 4600),
+            plan: [
+                "............",
+                ".####...i...",
+                ".####.......",
+                ".##D#..i....",
+                "...H........",
+                ".j......k...",
+                "............",
+            ],
+            sells: [(RoastFish, 2, 24), (FishingRod, 1, 45), (Waterskin, 1, 25)],
+            wants: (Rope, 1),
+            gives: [(FishingRod, 1), (RoastFish, 3)],
+            silver: 6,
+        ),
+        (
+            home: Shieling,
+            ground: ["hills", "mountains"],
+            far: (900, 5200),
+            plan: [
+                "............",
+                ".####.......",
+                ".####...l...",
+                ".#D##.......",
+                "..H....l....",
+                "......l..a..",
+                ".m..........",
+            ],
+            sells: [(Rations, 1, 12), (SmokedMeat, 2, 26), (Bandage, 2, 24)],
+            wants: (WolfPelt, 1),
+            gives: [],
+            silver: 30,
+        ),
+        (
+            home: Bees,
+            ground: ["oaks", "meadow"],
+            far: (900, 4600),
+            plan: [
+                "..n.n.n.....",
+                "............",
+                ".####...n...",
+                ".####.......",
+                ".##D#....c..",
+                "..H.........",
+                "......o.....",
+            ],
+            sells: [(Honeycomb, 1, 85), (Wax, 2, 24), (WoundSalve, 1, 170)],
+            wants: (Mushrooms, 4),
+            gives: [(WoundSalve, 1), (Honeycomb, 1)],
+            silver: 0,
+        ),
+        (
+            home: Peat,
+            ground: ["moor"],
+            far: (900, 4600),
+            plan: [
+                "............",
+                ".####...p...",
+                ".####.......",
+                ".#D##..p....",
+                "...H........",
+                ".......q....",
+                ".a..........",
+            ],
+            sells: [(Firewood, 3, 30), (Rations, 1, 12), (Torch, 2, 30)],
+            wants: (FlaskOfSpirits, 1),
+            gives: [(ArmRing, 1)],
+            silver: 0,
+        ),
+    ],
+    // What they give for skins and feathers, in percent of the price.
+    skins: 70,
+    // A night on the floor by the fire, in tenths, and what it takes off
+    // dread. For whoever did them a good turn it is free.
+    bed: 15,
+    calm: 2,
+    // A day's odd job: how long it takes, in turns, and the stamina.
+    work: (turns: 480, stamina: 6),
+    // How long after dark somebody is still out of doors, in turns.
+    late: 240,
+    // How near one is before the place is told of.
+    seen_at: 16,
+)

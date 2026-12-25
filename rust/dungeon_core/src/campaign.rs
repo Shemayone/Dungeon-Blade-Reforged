@@ -508,9 +508,17 @@ impl Bot {
                 !worn.contains(i) && !self.own.contains(i) && w.item(*i).kind != ItemKind::Coins
             })
             .collect();
-        // Take wall offerings and jewellery to the better bidder first.
-        // A fresh quote excludes sold goods and the buyer's reserved mask.
-        for trader in [Trader::Collector, Trader::Goldsmith, Trader::Fence] {
+        // Everything goes to whoever pays most for it. The fence comes last
+        // and takes what is left; a fresh quote at each table excludes sold
+        // goods and the buyer's reserved mask.
+        const BUYERS: [Trader; 5] = [
+            Trader::Collector,
+            Trader::Goldsmith,
+            Trader::Witch,
+            Trader::Smith,
+            Trader::Fence,
+        ];
+        for trader in BUYERS {
             if !self.stand_by(w, trader) {
                 continue;
             }
@@ -518,13 +526,18 @@ impl Bot {
                 let Some((price, _)) = w.bid(trader, item) else {
                     continue;
                 };
-                if trader != Trader::Fence
-                    && w.bid(Trader::Fence, item)
-                        .is_some_and(|(bid, _)| bid >= price)
-                {
-                    continue;
+                let better = BUYERS.iter().any(|other| {
+                    *other != trader && w.bid(*other, item).is_some_and(|(bid, _)| bid > price)
+                });
+                if !better {
+                    self.act(w, Action::Deal(Deal::Sell(trader, item)));
                 }
-                self.act(w, Action::Deal(Deal::Sell(trader, item)));
+            }
+        }
+        for item in loot {
+            // Somebody turned out to be away from their table.
+            if w.bid(Trader::Fence, item).is_some() && self.stand_by(w, Trader::Fence) {
+                self.act(w, Action::Deal(Deal::Sell(Trader::Fence, item)));
             }
         }
         // Coin goes with the fence, not into the barrows.
@@ -1052,6 +1065,24 @@ impl Bot {
         w.player().next_time != before
     }
 
+    /// Nobody digs with something coming for them: the looter turns round,
+    /// lets it come, and fights it. False if it is time to go instead.
+    fn face_what_comes(&mut self, w: &mut World) -> bool {
+        for _ in 0..40 {
+            if !w.hunted() {
+                return true;
+            }
+            if w.over.is_some() || self.spent() || self.turn_back(w).is_some() {
+                return false;
+            }
+            if !self.fight(w) {
+                self.act(w, Action::Wait);
+            }
+        }
+        // It keeps its distance, or cannot get here.
+        !w.hunted()
+    }
+
     /// Takes up the weapon again, after a fright or a fall made the
     /// looter drop it.
     fn rearm(&mut self, w: &mut World) {
@@ -1388,6 +1419,9 @@ impl Bot {
             }
             if w.player().pos.level != 0 {
                 return true;
+            }
+            if !self.face_what_comes(w) {
+                return false;
             }
             let offered = w.interactions_at(mouth);
             let pick = offered
@@ -1897,7 +1931,7 @@ mod tests {
         });
         let expected = w.bid(Trader::Collector, figure).unwrap().0
             + w.bid(Trader::Goldsmith, ring).unwrap().0
-            + w.bid(Trader::Fence, jar).unwrap().0;
+            + w.bid(Trader::Witch, jar).unwrap().0;
         let before = w.funds();
         let fee = (w.purse() + expected) * crate::data::data().camp.fence.bank_fee / 100;
         assert!(w.promised(mask));

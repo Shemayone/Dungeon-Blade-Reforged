@@ -209,6 +209,36 @@
         stats: (tier: 2, attack: 5, defence: 9, damage: 5, armour: 1, threshold: 6, hits: 4, pace_x100: 70, morale: 8, initiative: 8, might: 9, sight: 6, sight_of_light: 9, family: Beast, group: (1, 3)),
     ),
     (
+        id: Wolf,
+        name: "wolf",
+        description: "A long grey body carried low, and yellow eyes that have already counted you. It is never the only one.",
+        stats: (tier: 2, attack: 5, defence: 10, damage: 4, armour: 0, threshold: 5, hits: 3, pace_x100: 60, morale: 7, initiative: 10, might: 6, sight: 12, sight_of_light: 18, family: Beast, group: (2, 4)),
+    ),
+    (
+        id: Bear,
+        name: "bear",
+        description: "A brown bear, more shoulder than head. It does not hurry, because it has never had to.",
+        stats: (tier: 4, attack: 7, defence: 8, damage: 9, armour: 2, threshold: 9, hits: 6, pace_x100: 75, morale: 10, initiative: 7, might: 14, sight: 7, sight_of_light: 10, family: Beast),
+    ),
+    (
+        id: Elk,
+        name: "elk",
+        description: "Higher at the shoulder than you are, on legs that look borrowed. The face is a long mild sorrow.",
+        stats: (tier: 1, attack: 0, defence: 10, damage: 0, armour: 0, threshold: 7, hits: 3, pace_x100: 55, morale: 2, initiative: 9, might: 10, sight: 11, sight_of_light: 14, family: Beast, group: (1, 2)),
+    ),
+    (
+        id: Grouse,
+        name: "grouse",
+        description: "A black bird with a red eyebrow and a tail like a harp. It sits tight in the heather and trusts to its colour.",
+        stats: (tier: 1, attack: 0, defence: 12, damage: 0, armour: 0, threshold: 2, hits: 1, pace_x100: 35, morale: 2, initiative: 10, might: 0, sight: 6, sight_of_light: 8, family: Beast, group: (2, 4)),
+    ),
+    (
+        id: Duck,
+        name: "duck",
+        description: "A drake and his ducks at the edge of the water, all of them talking.",
+        stats: (tier: 1, attack: 0, defence: 12, damage: 0, armour: 0, threshold: 2, hits: 1, pace_x100: 35, morale: 2, initiative: 10, might: 0, sight: 7, sight_of_light: 9, family: Beast, group: (2, 5)),
+    ),
+    (
         id: HalfHand,
         name: "half-hand",
         description: "A skeleton in a quilted coat, with two fingers on the left hand. She does not come at you. She moves her feet a little, and waits to see what you do with yours.",

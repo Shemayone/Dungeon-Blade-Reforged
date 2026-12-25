@@ -10,8 +10,10 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use dungeon_core::below::Dweller;
+use dungeon_core::bushcraft::Raised;
 use dungeon_core::gate::Fallen;
 use dungeon_core::jobs::Sought;
+use dungeon_core::spots::Spot;
 use dungeon_core::wildlife::Carcass;
 use dungeon_core::{
     vergevil::Bed, Dressing, Item, ItemKind, OpenState, Prop, Scenery, Structure, StructureKind,
@@ -241,6 +243,32 @@ pub(crate) fn growth_frame(tile: Tile) -> Option<Rect2> {
     Some(Rect2::new(at * GROWTH, GROWTH))
 }
 
+/// A frame of `surface/crag.png`: the top of the rock most of a tile up,
+/// and under it the face, where it falls away to the south.
+const CRAG: Vector2 = Vector2::new(TILE, 56.);
+
+/// Which frame of its sheet a tile of rock is, by the sides it goes on to.
+fn crag_frame(level: &dungeon_core::Level, pos: Vector2i) -> Option<Rect2> {
+    let rock = |x, y| matches!(level.tile(x, y), Tile::Crag { .. });
+    if !rock(pos.x, pos.y) {
+        return None;
+    }
+    let mask = dungeon_core::Dir8::ALL[..4]
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| {
+            let (dx, dy) = d.delta();
+            let (x, y) = (pos.x + dx, pos.y + dy);
+            !level.in_bounds(x, y) || rock(x, y)
+        })
+        .fold(0, |m, (i, _)| m | 1 << i);
+    let look = pos.x.rem_euclid(4) + 4 * pos.y.rem_euclid(4);
+    Some(Rect2::new(
+        Vector2::new(look as f32, mask as f32) * CRAG,
+        CRAG,
+    ))
+}
+
 /// Where the frame of what stands on a tile begins, in pixels.
 pub(crate) fn growth_corner(pos: Vector2i) -> Vector2 {
     pos.to_vector2() * TILE + Vector2::new((TILE - GROWTH.x) / 2., TILE - GROWTH.y)
@@ -329,6 +357,9 @@ impl Barrow {
 }
 
 /// The strip of a wild animal: standing twice, at a run, dead, feeding.
+/// A frame of `surface/spots.png`.
+pub(crate) const SPOT: Vector2 = Vector2::new(64., 96.);
+
 fn carcass_sheet(what: Carcass) -> &'static str {
     match what {
         Carcass::Stag => "creatures/deer",
@@ -336,6 +367,11 @@ fn carcass_sheet(what: Carcass) -> &'static str {
         Carcass::Rabbit => "creatures/rabbit",
         Carcass::Fox => "creatures/fox",
         Carcass::Boar => "creatures/boar",
+        Carcass::Wolf => "creatures/wolf",
+        Carcass::Bear => "creatures/bear",
+        Carcass::Elk => "creatures/elk",
+        Carcass::Grouse => "creatures/grouse",
+        Carcass::Duck => "creatures/duck",
     }
 }
 
@@ -484,26 +520,26 @@ impl Art {
     }
 
     /// What stands taller than its tile in the open country, as much of it
-    /// as falls within an area, both in pixels.
+    /// as falls within an area, in pixels.
     pub(crate) fn growth(
         &self,
         c: &mut Gd<CanvasItem>,
-        tile: Tile,
+        level: &dungeon_core::Level,
         pos: Vector2i,
         within: Rect2,
         tint: Color,
     ) {
-        let (Some(frame), Some(sheet)) = (growth_frame(tile), self.sheet("surface/growth")) else {
-            return;
-        };
-        let whole = Rect2::new(growth_corner(pos), GROWTH);
-        let Some(part) = whole.intersect(within) else {
-            return;
-        };
-        let source = frame.position + part.position - whole.position;
-        c.draw_texture_rect_region_ex(&sheet, part, Rect2::new(source, part.size))
-            .modulate(tint)
-            .done();
+        let tile = level.tile(pos.x, pos.y);
+        if let Some(source) = crag_frame(level, pos) {
+            if self.sheet("surface/crag").is_some() {
+                let corner = pos.to_vector2() * TILE + Vector2::new(0., TILE - CRAG.y);
+                self.part_of(c, "surface/crag", source, corner, within, tint);
+                return;
+            }
+        }
+        if let Some(frame) = growth_frame(tile) {
+            self.part_of(c, "surface/growth", frame, growth_corner(pos), within, tint);
+        }
     }
 
     pub fn load() -> Self {
@@ -675,6 +711,44 @@ impl Art {
         self.blit_sheet_tinted(c, carcass_sheet(what), 3, at, mirrored, tint)
     }
 
+    /// What the looter has put up in the open country: a fire or the ash of
+    /// one, a snare set or sprung (each `live` or not), or a lean-to, whose
+    /// foot is the bottom of its tile.
+    pub fn raised(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        what: Raised,
+        live: bool,
+        highlight: bool,
+        beat: u32,
+        at: Vector2,
+    ) -> bool {
+        match what {
+            Raised::Fire => {
+                let frame = if live { 12 + beat % 2 } else { 14 };
+                self.blit_sheet(c, "surface/features", frame, at, false)
+            }
+            Raised::Snare => {
+                let frame = u32::from(!live) + 2 * u32::from(highlight);
+                self.blit_sheet(c, "surface/snare", frame, at, false)
+            }
+            Raised::LeanTo => {
+                let Some(sheet) = self.sheet("surface/raised") else {
+                    return false;
+                };
+                const SIZE: Vector2 = Vector2::new(64., 56.);
+                let corner = at + Vector2::new((TILE - SIZE.x) / 2., TILE - SIZE.y);
+                let source = Vector2::new(highlight as u32 as f32 * SIZE.x, 0.);
+                c.draw_texture_rect_region(
+                    &sheet,
+                    Rect2::new(corner, SIZE),
+                    Rect2::new(source, SIZE),
+                );
+                true
+            }
+        }
+    }
+
     /// A wild animal with its nose in the grass.
     pub fn feeding(
         &self,
@@ -695,6 +769,21 @@ impl Art {
         at: Vector2,
     ) -> bool {
         self.blit_sheet(c, fallen_sheet(who), highlight as u32, at, false)
+    }
+
+    /// A small place of the open country. The tile it stands on is the
+    /// middle of the foot of its frame.
+    pub fn spot(&self, c: &mut Gd<CanvasItem>, spot: Spot, highlight: bool, at: Vector2) -> bool {
+        let Some(sheet) = self.sheet("surface/spots") else {
+            return false;
+        };
+        let source = Rect2::new(
+            Vector2::new(spot as u32 as f32, f32::from(u8::from(highlight))) * SPOT,
+            SPOT,
+        );
+        let corner = at + Vector2::new((TILE - SPOT.x) / 2., TILE - SPOT.y);
+        c.draw_texture_rect_region(&sheet, Rect2::new(corner, SPOT), source);
+        true
     }
 
     /// Whoever a job of the village leads to, as they are found.
@@ -1210,6 +1299,9 @@ impl Art {
                     | StructureKind::Carcass(_)
                     | StructureKind::Landmark(_)
                     | StructureKind::PitGrave
+                    | StructureKind::Raised(_)
+                    | StructureKind::Spot(_)
+                    | StructureKind::Home(_)
                     | StructureKind::Building(_)
                     | StructureKind::BuildingPart
                     | StructureKind::Prop(_)

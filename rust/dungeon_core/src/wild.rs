@@ -155,7 +155,8 @@ fn make(seed: u64, h: Hex, watch: &mut dyn FnMut(&'static str)) -> World {
         if h == map().village() {
             crate::village::raise(&mut world);
         }
-        let mouth = crate::landmarks::raise(&mut world, seed, h);
+        let mouth = crate::landmarks::raise(&mut world, seed, h)
+            .or_else(|| crate::homes::raise(&mut world, seed, h));
         let middle = ground::open_ways(&mut world, h, mouth.as_slice());
         world.build_camp_without_post(middle);
         world.player_mut().pos = middle;
@@ -273,6 +274,9 @@ impl World {
         let road = m.on_road(h) && self.levels[SURFACE].tile(at.x, at.y) == crate::Tile::Path;
         let turns = if road {
             m.road_turns
+        } else if self.on_game_trail(at) {
+            // Where the deer go, it is no harder than the open moor.
+            m.ground(h).turns.min(ground::APART as u64)
         } else {
             m.ground(h).turns
         };
@@ -310,6 +314,7 @@ impl World {
         if level == SURFACE && !self.at_camp() && self.country.at.is_none() {
             self.sow();
             self.landmark_turn(events);
+            self.home_turn(events);
         }
         if !self.on_open_land(self.player().pos) || self.country.met.is_some() || self.in_village()
         {
@@ -358,7 +363,9 @@ impl World {
     /// For the test scripts. On the map, "at Q,R" stands the looter on a
     /// hexagon and "cairn" on the nearest with a lone one; on the ground,
     /// "north" stands them on a last tile before the edge, "mound" at the
-    /// foot of a cairn and "path" on the nearest road or ford.
+    /// foot of a cairn, "path" on the nearest road or ford, "trail" on the
+    /// nearest path of the animals and "brook" beside the nearest water that
+    /// can be waded.
     pub fn qa_wild(&mut self, what: &str) {
         let m = map();
         let on_map = if let Some(place) = what.strip_prefix("at ") {
@@ -400,6 +407,22 @@ impl World {
                     .filter(|p| {
                         ground::inside(p.x, p.y)
                             && self.levels[SURFACE].tile(p.x, p.y) == crate::Tile::Path
+                    })
+                    .min_by_key(|p| p.distance(from))
+            }
+            "trail" | "brook" => {
+                let from = self.player().pos;
+                (0..ground::WIDTH * ground::HEIGHT)
+                    .map(|n| GridPos::new(SURFACE, n % ground::WIDTH, n / ground::WIDTH))
+                    .filter(|p| {
+                        let water = crate::Tile::Water { deep: false };
+                        ground::inside(p.x, p.y)
+                            && self.creature_can_enter(*p)
+                            && if what == "trail" {
+                                self.on_game_trail(*p)
+                            } else {
+                                self.levels[SURFACE].tile(p.x, p.y) == water
+                            }
                     })
                     .min_by_key(|p| p.distance(from))
             }
@@ -464,7 +487,9 @@ fn change_ground(
         }
         (Some(mut kept), Some(h)) => {
             // Walked before anything stood there.
-            if let Some(mouth) = crate::landmarks::raise(&mut kept, seed, h) {
+            let mouth = crate::landmarks::raise(&mut kept, seed, h)
+                .or_else(|| crate::homes::raise(&mut kept, seed, h));
+            if let Some(mouth) = mouth {
                 ground::open_ways(&mut kept, h, &[mouth]);
             }
             kept
@@ -548,6 +573,7 @@ pub fn enter(
     world.look_for_delves(h, &mut events);
     world.come_to_delve(&mut events);
     world.look_for_landmarks(h, &mut events);
+    world.look_for_homes(h, &mut events);
     world.come_to_landmark(&mut events);
     Ok(events)
 }
@@ -555,6 +581,7 @@ pub fn enter(
 fn stand(world: &mut World, at: GridPos) {
     world.player_mut().pos = at;
     world.sow();
+    world.set_spots();
     world.company_closes_up();
     world.refresh_sight();
 }
@@ -677,6 +704,7 @@ pub fn cross(
     world.look_for_delves(to, &mut events);
     world.come_to_delve(&mut events);
     world.look_for_landmarks(to, &mut events);
+    world.look_for_homes(to, &mut events);
     world.come_to_landmark(&mut events);
     Ok(events)
 }

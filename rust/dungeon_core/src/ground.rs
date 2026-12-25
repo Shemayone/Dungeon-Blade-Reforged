@@ -220,14 +220,14 @@ pub(crate) fn roll(seed: u64, salt: u64, x: i32, y: i32) -> u32 {
     (n ^ n >> 31) as u32
 }
 
-fn chance(seed: u64, salt: u64, x: i32, y: i32) -> f32 {
+pub(crate) fn chance(seed: u64, salt: u64, x: i32, y: i32) -> f32 {
     (roll(seed, salt, x, y) >> 8) as f32 / (1u32 << 24) as f32
 }
 
 /// Smooth noise over the whole sheet, 0 to 1, with hills this far apart.
 /// Its net lies aslant, another way for each use, and is bent, so that no
 /// edge drawn along it runs with the tiles.
-fn swell(seed: u64, salt: u64, cell: i32, x: i32, y: i32) -> f32 {
+pub(crate) fn swell(seed: u64, salt: u64, cell: i32, x: i32, y: i32) -> f32 {
     const TURNS: [(f32, f32); 4] = [
         (4. / 5., 3. / 5.),
         (12. / 13., 5. / 13.),
@@ -250,6 +250,72 @@ fn swell(seed: u64, salt: u64, cell: i32, x: i32, y: i32) -> f32 {
     let top = at(0, 0) + (at(1, 0) - at(0, 0)) * tx;
     let foot = at(0, 1) + (at(1, 1) - at(0, 1)) * tx;
     top + (foot - top) * ty
+}
+
+/// How many tiles a place lies from the line where a swell is at half its
+/// height: such lines wind over the country for a long way, as a brook
+/// does or a path that deer have made.
+fn off_the_line(seed: u64, salt: u64, cell: i32, x: i32, y: i32) -> f32 {
+    let at = |dx, dy| swell(seed, salt, cell, x + dx, y + dy);
+    let slope = ((at(2, 0) - at(-2, 0)).powi(2) + (at(0, 2) - at(0, -2)).powi(2)).sqrt() / 4.;
+    (at(0, 0) - 0.5).abs() / slope.max(0.002)
+}
+
+/// Whether the animals of the woods and the hills have trodden a path over
+/// a place. It is nothing but bare earth in the grass, and is worked out
+/// rather than kept.
+pub(crate) fn trodden(seed: u64, (x, y): Place) -> bool {
+    swell(seed, 71, 150, x, y) > 0.4 && off_the_line(seed, 70, 104, x, y) < 0.75
+}
+
+/// What a plot of farmland is under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Crop {
+    Wheat,
+    Green,
+    Cabbage,
+    Onion,
+    Turnip,
+    /// Cut, or not sown this year.
+    Stubble,
+}
+
+/// The hedges and the plots of the farmland: whether a place is on a hedge,
+/// and the number of the plot it lies in.
+fn plot_at(seed: u64, (x, y): Place) -> Option<(bool, u32)> {
+    if swell(seed, 24, 58, x, y) * 0.75 + swell(seed, 25, 13, x, y) * 0.25 < 0.42 {
+        return None;
+    }
+    // No hedge was ever set with a rule.
+    let bent = |salt, over: i32| ((swell(seed, salt, 34, over, 0) - 0.5) * 12.) as i32;
+    let (gx, gy) = (x + bent(26, y), y + bent(27, x));
+    let row = gy.div_euclid(26);
+    let shift = (roll(seed, 20, 0, row) % 40) as i32;
+    let column = (gx + shift).div_euclid(40);
+    let (px, py) = ((gx + shift).rem_euclid(40), gy.rem_euclid(26));
+    let kind = roll(seed, 21, column, row);
+    // A gateway in each side, wide enough for a cart.
+    let gate = |along: i32, long: i32, salt: u64, a: i32, b: i32| {
+        let from = 4 + (roll(seed, salt, a, b) % (long as u32 - 12)) as i32;
+        (from..from + 4).contains(&along)
+    };
+    let hedge =
+        (py == 0 && !gate(px, 40, 22, column, row)) || (px == 0 && !gate(py, 26, 23, column, row));
+    Some((hedge, kind))
+}
+
+/// What grows in the furrows at a place that is under the plough.
+pub(crate) fn crop_at(seed: u64, at: Place) -> Option<Crop> {
+    let (_, kind) = plot_at(seed, at)?;
+    Some(match kind / 5 % 12 {
+        0..=3 => Crop::Wheat,
+        4 | 5 => Crop::Green,
+        6 => Crop::Cabbage,
+        7 => Crop::Onion,
+        8 => Crop::Turnip,
+        9 | 10 => Crop::Stubble,
+        _ => return None,
+    })
 }
 
 // ---- painting -----------------------------------------------------------
@@ -397,6 +463,12 @@ impl Sheet {
         for y in 0..h {
             for x in 0..w {
                 let i = s.i(x, y);
+                s.water[i] |= s.little_water(x, y);
+            }
+        }
+        for y in 0..h {
+            for x in 0..w {
+                let i = s.i(x, y);
                 s.deep[i] = s.water[i]
                     && !(s.river[i].off < 3. && s.river[i].ford)
                     && (-2i32..=2).all(|dy| {
@@ -430,84 +502,152 @@ impl Sheet {
             && self.swell(12, 16, x, y) * 0.6 + self.swell(13, 6, x, y) * 0.4 > least
     }
 
-    /// What would like to grow here, and how thickly.
-    fn growth(&self, x: i32, y: i32) -> (Growth, f32) {
+    /// What would like to grow here, and how thickly. `shore` is how many
+    /// tiles off the nearest water is.
+    fn growth(&self, x: i32, y: i32, shore: i32) -> (Growth, f32) {
+        use Growth::*;
         let i = self.i(x, y);
         let glade = self.swell(14, 24, x, y);
         // Clearings, some of them wide enough to camp in.
         let bare = ((self.swell(17, 52, x, y) - 0.2) * 9.).clamp(0., 1.);
         let wood = ((glade - 0.18) * 5.).clamp(0.05, 1.) * bare;
         let mixed = self.chance(15, x, y);
-        if self.kind[i] & COPSE != 0 {
-            let tree = if mixed < 0.12 {
-                Growth::Pine
-            } else {
-                Growth::Oak
-            };
-            return (tree, 0.3 * wood);
+        // The first whose share the lot falls in, the shares in percent.
+        let of = |shares: &[(Growth, u32)]| {
+            let mut left = (mixed * 100.) as u32;
+            for (what, share) in shares {
+                if left < *share {
+                    return *what;
+                }
+                left -= share;
+            }
+            shares[0].0
+        };
+        let letter = self.letter[i];
+        // Willows keep their feet wet.
+        if shore <= 4 && letter != b'M' && self.chance(18, x, y) < 0.3 {
+            return (Willow, if letter == b'a' { 0.03 } else { 0.09 });
         }
-        match self.letter[i] {
-            b'P' => (
-                if mixed < 0.07 {
-                    Growth::Dead
-                } else {
-                    Growth::Pine
-                },
-                0.5 * wood,
-            ),
-            b'F' => (
-                match mixed {
-                    m if m < 0.06 => Growth::Pine,
-                    m if m < 0.1 => Growth::Dead,
-                    _ => Growth::Oak,
-                },
+        // A wood is not one kind of tree from end to end.
+        let stand = self.swell(41, 64, x, y);
+        if self.kind[i] & COPSE != 0 {
+            return match stand {
+                s if s > 0.6 => (of(&[(Birch, 76), (Rowan, 12), (Oak, 12)]), 0.3 * wood),
+                _ => (
+                    of(&[(Oak, 80), (Pine, 9), (Rowan, 6), (Log, 3), (Stump, 2)]),
+                    0.3 * wood,
+                ),
+            };
+        }
+        match letter {
+            b'P' if stand > 0.64 => (
+                of(&[(Birch, 74), (Young, 14), (Pine, 9), (Log, 3)]),
                 0.42 * wood,
             ),
-            b'm' => (Growth::Dead, 0.012),
-            b'M' => (Growth::Pine, 0.012),
-            b'H' => (Growth::Thorn, 0.02),
-            b'g' | b'a' => (
-                if mixed < 0.4 {
-                    Growth::Oak
-                } else {
-                    Growth::Thorn
-                },
-                0.009,
+            b'P' if stand < 0.36 => (
+                of(&[(Fir, 84), (Young, 8), (Boulder, 4), (Stump, 2), (Log, 2)]),
+                0.2 * wood.max(0.4),
             ),
+            b'P' => (
+                of(&[
+                    (Pine, 77),
+                    (Young, 11),
+                    (Dead, 5),
+                    (Log, 3),
+                    (Stump, 2),
+                    (Boulder, 2),
+                ]),
+                0.52 * wood,
+            ),
+            b'F' if stand > 0.68 => (
+                of(&[(Birch, 60), (Oak, 20), (Rowan, 14), (Log, 4), (Stump, 2)]),
+                0.38 * wood,
+            ),
+            b'F' => (
+                of(&[
+                    (Oak, 80),
+                    (Rowan, 5),
+                    (Pine, 4),
+                    (Dead, 3),
+                    (Log, 4),
+                    (Stump, 2),
+                    (Boulder, 2),
+                ]),
+                0.42 * wood,
+            ),
+            // Where the marsh is a little less wet, small pines try.
+            b'm' if stand > 0.62 => (of(&[(Young, 45), (Fir, 35), (Dead, 20)]), 0.1),
+            b'm' => (of(&[(Dead, 46), (Birch, 34), (Young, 20)]), 0.018),
+            b'M' => (
+                of(&[(Boulder, 55), (Pine, 20), (Young, 15), (Dead, 10)]),
+                0.03,
+            ),
+            b'H' => (
+                of(&[(Thorn, 42), (Boulder, 32), (Rowan, 14), (Birch, 12)]),
+                0.026,
+            ),
+            b'g' | b'a' => (
+                of(&[
+                    (Oak, 34),
+                    (Thorn, 32),
+                    (Birch, 14),
+                    (Rowan, 12),
+                    (Boulder, 8),
+                ]),
+                0.011,
+            ),
+            // A few birches stand together on the moor, out of the wind.
+            _ if self.swell(42, 46, x, y) > 0.83 => {
+                (of(&[(Birch, 80), (Rowan, 10), (Thorn, 10)]), 0.24)
+            }
             _ => (
-                if mixed < 0.2 {
-                    Growth::Dead
-                } else {
-                    Growth::Thorn
-                },
-                0.009,
+                of(&[
+                    (Thorn, 42),
+                    (Boulder, 26),
+                    (Rowan, 12),
+                    (Birch, 10),
+                    (Dead, 10),
+                ]),
+                0.011,
             ),
         }
     }
 
-    /// The farmland's plots: whether a tile is on a hedge, and what the
-    /// plot it lies in is under. None on the rough ground between farms.
+    /// Whether the trees stand close here. Everywhere else a tree keeps the
+    /// eight tiles round it for itself; in a thicket only those it could be
+    /// walked round by, so that it can still be got through aslant.
+    fn thicket(&self, x: i32, y: i32) -> bool {
+        self.swell(19, 30, x, y) > 0.66
+    }
+
     fn plot(&self, x: i32, y: i32) -> Option<(bool, u32)> {
-        if self.swell(24, 58, x, y) * 0.75 + self.swell(25, 13, x, y) * 0.25 < 0.42 {
-            return None;
-        }
-        // No hedge was ever set with a rule.
-        let bent = |salt, over: i32| ((swell(self.seed, salt, 34, over, 0) - 0.5) * 12.) as i32;
-        let (gx, gy) = (self.from.0 + x, self.from.1 + y);
-        let (gx, gy) = (gx + bent(26, gy), gy + bent(27, gx));
-        let row = gy.div_euclid(26);
-        let shift = (roll(self.seed, 20, 0, row) % 40) as i32;
-        let column = (gx + shift).div_euclid(40);
-        let (px, py) = ((gx + shift).rem_euclid(40), gy.rem_euclid(26));
-        let kind = roll(self.seed, 21, column, row);
-        // A gateway in each side, wide enough for a cart.
-        let gate = |along: i32, long: i32, salt: u64, a: i32, b: i32| {
-            let from = 4 + (roll(self.seed, salt, a, b) % (long as u32 - 12)) as i32;
-            (from..from + 4).contains(&along)
+        plot_at(self.seed, (self.from.0 + x, self.from.1 + y))
+    }
+
+    /// The little water no map shows: brooks that can be stepped into and
+    /// out of again, and here and there a pool.
+    fn little_water(&self, x: i32, y: i32) -> bool {
+        let i = self.i(x, y);
+        let (brooks, pools) = match self.letter[i] {
+            b'P' => (0.5, 0.8),
+            b'F' => (0.5, 0.86),
+            b'H' => (0.52, 0.86),
+            b'g' => (0.6, 0.88),
+            b'.' => (0.6, 0.84),
+            _ => return false,
         };
-        let hedge = (py == 0 && !gate(px, 40, 22, column, row))
-            || (px == 0 && !gate(py, 26, 23, column, row));
-        Some((hedge, kind))
+        if self.road[i].off < 4. {
+            return false;
+        }
+        if self.swell(44, 40, x, y) * 0.8 + self.swell(45, 9, x, y) * 0.2 > pools {
+            return true;
+        }
+        // It runs from side to side as it goes.
+        let sway = |salt| ((self.swell(salt, 12, x, y) - 0.5) * 11.) as i32;
+        let (gx, gy) = (self.from.0 + x + sway(48), self.from.1 + y + sway(49));
+        // It comes up out of the ground and goes back into it.
+        let half = 0.55 + 0.7 * self.swell(47, 15, x, y);
+        self.swell(43, 170, x, y) > brooks && off_the_line(self.seed, 46, 128, gx, gy) < half
     }
 
     /// Tiles from standing water, up to four.
@@ -601,8 +741,6 @@ impl Sheet {
             }
         }
         let shore = self.shores(&wet);
-        // A tree keeps the eight tiles round it for itself, so that every
-        // wood can be walked through.
         let mut wants = vec![None; n];
         for y in 0..self.h {
             for x in 0..self.w {
@@ -617,7 +755,7 @@ impl Sheet {
                 {
                     continue;
                 }
-                let (what, thick) = self.growth(x, y);
+                let (what, thick) = self.growth(x, y, shore[i]);
                 let lot = self.chance(16, x, y);
                 if lot < thick {
                     wants[i] = Some((lot, what));
@@ -669,10 +807,12 @@ impl Sheet {
                     });
                     continue;
                 }
+                let close = self.thicket(x, y);
                 let first = |lot: f32| {
                     (-1..=1).all(|dy| {
-                        (-1..=1).all(|dx| {
+                        (-1..=1).all(|dx: i32| {
                             (dx, dy) == (0, 0)
+                                || close && dx != 0 && dy != 0
                                 || !self.on(x + dx, y + dy)
                                 || wants[self.i(x + dx, y + dy)].is_none_or(|(l, _)| l > lot)
                         })

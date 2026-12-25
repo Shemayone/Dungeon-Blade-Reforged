@@ -1852,7 +1852,10 @@ impl World {
                 continue;
             };
             let mut rng = crate::rng::Rng::new(self.rng.clone().next_u64() ^ (n as u64) << 20);
-            for find in self.goods_table_at(s.pos).roll(&mut rng, burial) {
+            for find in self
+                .goods_table_at(s.pos, burial.tier)
+                .roll(&mut rng, burial)
+            {
                 let mut item = crate::entity::Item::blank(find.kind);
                 item.quality = find.quality;
                 item.make = find.make;
@@ -1947,6 +1950,10 @@ impl World {
             .any(|(t, kinds)| *t == trader && kinds.contains(&item.kind))
         {
             return Some((whole(value), "full value".to_string()));
+        }
+        // Wood and food off the land are worth nothing to anybody else.
+        if item.kind.off_the_land() {
+            return None;
         }
         match trader {
             Trader::Fence => {

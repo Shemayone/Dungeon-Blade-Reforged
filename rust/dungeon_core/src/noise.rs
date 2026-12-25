@@ -146,6 +146,12 @@ pub enum Sound {
     Keening,
     /// Fire in something that moves, and water on it.
     EmberHiss,
+    /// A pack taking up the howl, and a wolf coming in.
+    WolfHowl,
+    WolfSnarl,
+    BearRoar,
+    /// A heavy bird getting up.
+    WingBeat,
 }
 
 impl Sound {
@@ -211,6 +217,10 @@ impl Sound {
             Self::Bell => "a small bell",
             Self::HoundHowl => "a hound howling",
             Self::Keening => "a woman crying for the dead",
+            Self::WolfHowl => "wolves howling",
+            Self::WolfSnarl => "a snarl",
+            Self::BearRoar => "a roar",
+            Self::WingBeat => "a clatter of wings",
             Self::EmberHiss => "a hiss of embers",
         }
     }

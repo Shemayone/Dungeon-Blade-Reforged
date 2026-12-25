@@ -244,6 +244,9 @@ pub struct Character {
     /// Derived, as the mood is.
     #[serde(skip)]
     blade_hunger: bool,
+    /// The cold has got into the looter's hands. Derived.
+    #[serde(skip)]
+    cold: bool,
     /// The reckoner's tally, while the looter is doing something.
     #[serde(skip)]
     pub(crate) tally: crate::artifacts::Tally,
@@ -260,6 +263,7 @@ impl Default for Character {
             thirst: 0,
             mood_check: 0,
             blade_hunger: false,
+            cold: false,
             tally: Default::default(),
         }
     }
@@ -315,6 +319,14 @@ impl Character {
 
     pub(crate) fn set_blade_hunger(&mut self, starved: bool) {
         self.blade_hunger = starved;
+    }
+
+    pub fn cold(&self) -> bool {
+        self.cold
+    }
+
+    pub(crate) fn set_cold(&mut self, cold: bool) {
+        self.cold = cold;
     }
 
     pub(crate) fn set_mood_check(&mut self, modifier: i8) {

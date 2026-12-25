@@ -1,0 +1,60 @@
+#![enable(implicit_some)]
+// The small places of the open country: an old camp, a bee tree, a sheepfold
+// on the hill (rust/dungeon_core/src/spots.rs, words in data/text/spots.ron).
+(
+    // The ground of a hexagon is parted into squares of so many tiles, and
+    // no square has more than one of them. stands: for each kind of ground,
+    // what may stand in a square and its chance in percent.
+    lot: 110,
+    stands: {
+        "oaks": [(BeeTree, 10), (HollowOak, 9), (Hide, 7), (Charcoal, 7), (OldCamp, 5)],
+        "pines": [(Den, 8), (Charcoal, 9), (Hide, 8), (OldCamp, 7), (Spring, 5)],
+        "marsh": [(Offerings, 10), (Cart, 9), (Hide, 7)],
+        "meadow": [(Haystack, 10), (Fold, 8), (Boundary, 7), (OldCamp, 6), (Shrine, 5)],
+        "moor": [(Peat, 11), (Boundary, 9), (Bothy, 7), (OldCamp, 6), (Fold, 4)],
+        "hills": [(Bothy, 9), (Fold, 10), (Spring, 9), (Overhang, 8)],
+        "mountains": [(Overhang, 15), (Spring, 10), (OldCamp, 7), (Den, 5)],
+        "farmland": [(Haystack, 16), (Shrine, 9), (Cart, 7), (Boundary, 6)],
+    },
+    // The same for squares with water in them, and before the others.
+    shore: [(Weir, 22), (Boat, 20)],
+    // spot:    which it is.
+    // shore:   it stands beside water and nowhere else.
+    // solid:   nobody walks through it.
+    // roof:    whoever is beside it is out of the rain, and may sleep there.
+    // water:   it can be drunk from.
+    // offer:   people leave a coin at it, once a day.
+    // finds:   what going over it turns up: how many, and the chance in
+    //          percent. The first row is there for anybody, the others for
+    //          whoever makes the check. silver: beside them, for a good eye.
+    // again:   days before there is something in it once more.
+    spots: [
+        (spot: OldCamp, finds: [(Firewood, (1, 2), 100), (Torch, (1, 1), 45), (Rope, (1, 1), 20), (FlaskOfSpirits, (1, 1), 15), (Bandage, (1, 1), 25)], silver: (0, 9)),
+        (spot: Hide, roof: true, finds: [(Feathers, (1, 2), 100), (Snare, (1, 1), 45), (Arrows, (2, 5), 45), (SmokedMeat, (1, 1), 30)]),
+        (spot: Charcoal, finds: [(Firewood, (2, 4), 100), (Handaxe, (1, 1), 12), (Torch, (1, 1), 30)], silver: (0, 6)),
+        (spot: BeeTree, solid: true, finds: [(Honeycomb, (1, 1), 100), (Honeycomb, (1, 1), 60)], again: 30),
+        (spot: HollowOak, solid: true, finds: [(Mushrooms, (1, 2), 100), (Rope, (1, 1), 20)], silver: (4, 18)),
+        (spot: Den, solid: true, finds: [(Feathers, (1, 1), 100), (DeerHide, (1, 1), 35)], silver: (0, 14)),
+        (spot: Boundary, solid: true, offer: true),
+        (spot: Peat, finds: [(Firewood, (2, 3), 100), (Shovel, (1, 1), 12)], silver: (0, 5), again: 20),
+        (spot: Bothy, solid: true, roof: true, finds: [(Firewood, (2, 3), 100), (SmokedMeat, (1, 2), 40), (Waterskin, (1, 1), 20), (Bandage, (1, 1), 25)], silver: (0, 6), again: 40),
+        (spot: Fold, solid: true, finds: [(Firewood, (1, 2), 100), (Rope, (1, 1), 20)], silver: (0, 4)),
+        (spot: Spring, water: true, offer: true),
+        (spot: Overhang, solid: true, roof: true, finds: [(Firewood, (1, 2), 100), (Torch, (1, 1), 30), (Bandage, (1, 1), 25)], silver: (0, 8)),
+        (spot: Cart, solid: true, finds: [(Firewood, (2, 3), 100), (Rope, (1, 1), 35), (OilFlask, (1, 1), 25), (FlaskOfSpirits, (1, 1), 25)], silver: (3, 16)),
+        (spot: Weir, shore: true, finds: [(RawFish, (1, 1), 100), (RawFish, (1, 2), 60)], again: 4),
+        (spot: Boat, shore: true, solid: true, roof: true, finds: [(Firewood, (1, 2), 100), (FishingRod, (1, 1), 30), (Rope, (1, 1), 30)], silver: (0, 8)),
+        (spot: Haystack, solid: true, roof: true, finds: [(Berries, (1, 2), 100)], silver: (0, 5)),
+        (spot: Shrine, solid: true, offer: true),
+        (spot: Offerings, solid: true, offer: true),
+    ],
+    // Turns to go over one, and to leave something. The coin is in silver,
+    // and what it takes off dread.
+    search_turns: 30,
+    offer_turns: 5,
+    offer: (silver: 1, calm: 2),
+    // Stamina gone with the stings, when there is no smoke to be had.
+    stings: 5,
+    // How near one is before it is told of.
+    seen_at: 9,
+)

@@ -300,6 +300,9 @@ impl World {
                 cast(pos, radius, kind);
             }
         }
+        if let Some(pos) = self.home_light().filter(|p| p.distance(here) < 40) {
+            cast(pos, 2, LightKind::Lamp);
+        }
         if let Some((pos, radius)) = self.guest_light().filter(|l| l.0.level == here.level) {
             cast(pos, radius, LightKind::Flame);
         }
@@ -319,6 +322,11 @@ impl World {
             if let Some(radius) = self.dweller_light(st.kind).filter(|_| !st.gone) {
                 if nearby(st.pos, radius) {
                     cast(st.pos, radius, LightKind::Lamp);
+                }
+            }
+            if let Some(radius) = self.camp_fire_light(crate::StructureId(index as u32)) {
+                if nearby(st.pos, radius) {
+                    cast(st.pos, radius, LightKind::Flame);
                 }
             }
             if st.kind == StructureKind::Brazier && !st.gone {

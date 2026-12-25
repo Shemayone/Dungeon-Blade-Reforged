@@ -136,6 +136,12 @@ pub enum StructureKind {
     /// A Bronze Age grave: a pit packed with earth and stones, to be dug
     /// out (`remains.rs`).
     PitGrave,
+    /// A fire or a lean-to of the looter's own (`bushcraft.rs`).
+    Raised(crate::bushcraft::Raised),
+    /// A small place of the open country (`spots.rs`).
+    Spot(crate::spots::Spot),
+    /// A piece of a household out in the country (`homes.rs`).
+    Home(crate::homes::HomePart),
 }
 
 /// Small things that dress a chamber.
@@ -236,8 +242,11 @@ impl StructureKind {
             Self::Fallen(who) => who.name(),
             Self::Carcass(what) => what.name(),
             Self::Landmark(piece) => piece.name(),
+            Self::Home(piece) => piece.name(),
             Self::Sought(what) => what.name(),
             Self::PitGrave => &crate::remains::words().pit_name,
+            Self::Raised(what) => what.name(),
+            Self::Spot(spot) => spot.name(),
         }
     }
 
@@ -307,8 +316,11 @@ impl StructureKind {
             Self::Fallen(who) => who.examine(),
             Self::Carcass(what) => what.examine(),
             Self::Landmark(piece) => piece.examine(),
+            Self::Home(piece) => piece.examine(),
             Self::Sought(what) => what.examine(),
             Self::PitGrave => &crate::remains::words().pit_look,
+            Self::Raised(what) => what.examine(),
+            Self::Spot(spot) => spot.examine(),
             Self::Bridal(_) => "One of three coffins that ought to have been two.",
             Self::DiggersTip(_) => "A stake driven into the turf with a board nailed to it, chalked over by one of the old diggers for those who come after.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
@@ -473,7 +485,12 @@ impl Structure {
             | StructureKind::BuildingPart
             | StructureKind::Prop(_)
             | StructureKind::Signpost => true,
-            StructureKind::Landmark(_) => !self.gone,
+            StructureKind::Landmark(_) | StructureKind::Home(_) => !self.gone,
+            StructureKind::Spot(spot) => spot.is_solid() && !self.gone,
+            // Nobody walks through a fire.
+            StructureKind::Raised(crate::bushcraft::Raised::Fire) => {
+                !self.gone && self.state == OpenState::Open
+            }
             _ => false,
         }
     }
@@ -483,10 +500,15 @@ impl Structure {
         if let StructureKind::Landmark(piece) = self.kind {
             return piece.hides() && !self.gone;
         }
+        if let StructureKind::Home(piece) = self.kind {
+            return piece.hides() && !self.gone;
+        }
         self.blocks_movement()
             && !matches!(
                 self.kind,
-                StructureKind::Portcullis
+                StructureKind::Raised(_)
+                    | StructureKind::Spot(_)
+                    | StructureKind::Portcullis
                     | StructureKind::VaultGate
                     | StructureKind::Shaft
                     | StructureKind::DeepSeal
@@ -784,6 +806,22 @@ pub enum ItemKind {
     GravewifesThimble,
     MournersHood,
     CrownOfTheLowDoor,
+    /// What is had from the open country and lived on there
+    /// (`bushcraft.rs`). Berries, mushrooms, fish and roast meat hold the
+    /// day after the one they were got on in `fuel`.
+    Firewood,
+    Berries,
+    Mushrooms,
+    RawFish,
+    RoastFish,
+    SmokedMeat,
+    FishingRod,
+    ElkHide,
+    WolfPelt,
+    BearPelt,
+    Feathers,
+    Snare,
+    Honeycomb,
 }
 
 impl ItemKind {
@@ -951,6 +989,19 @@ impl ItemKind {
         ItemKind::GravewifesThimble,
         ItemKind::MournersHood,
         ItemKind::CrownOfTheLowDoor,
+        ItemKind::Firewood,
+        ItemKind::Berries,
+        ItemKind::Mushrooms,
+        ItemKind::RawFish,
+        ItemKind::RoastFish,
+        ItemKind::SmokedMeat,
+        ItemKind::FishingRod,
+        ItemKind::ElkHide,
+        ItemKind::WolfPelt,
+        ItemKind::BearPelt,
+        ItemKind::Feathers,
+        ItemKind::Snare,
+        ItemKind::Honeycomb,
     ];
 
     /// The kind's row in the item file.
@@ -968,6 +1019,29 @@ impl ItemKind {
         self.def().category
     }
 
+    /// Whether it holds the day it was got on, and is thrown out some days
+    /// after (`World::forage_turns`).
+    pub(crate) fn turns_bad(self) -> bool {
+        matches!(
+            self,
+            Self::Berries | Self::Mushrooms | Self::RawFish | Self::RoastFish | Self::RoastMeat
+        )
+    }
+
+    /// Wood and food got in the open country, which no trader deals in but
+    /// those named in data/camp.ron.
+    pub(crate) fn off_the_land(self) -> bool {
+        matches!(
+            self,
+            Self::Firewood
+                | Self::Berries
+                | Self::Mushrooms
+                | Self::RawFish
+                | Self::RoastFish
+                | Self::SmokedMeat
+        )
+    }
+
     /// How many, in words: "1 torch", "3 torches", "4 bog herbs", and
     /// "some bog herbs" for one of a kind whose name is already plural.
     pub fn counted(self, n: u32) -> String {
@@ -977,6 +1051,17 @@ impl ItemKind {
             if let Some((head, rest)) = name.split_once(part) {
                 return format!("{n} {head}{}{part}{rest}", if n == 1 { "" } else { "s" });
             }
+        }
+        if matches!(self, Self::Firewood | Self::SmokedMeat | Self::Honeycomb) {
+            let pieces = if n == 1 { "piece" } else { "pieces" };
+            return format!("{n} {pieces} of {name}");
+        }
+        if matches!(self, Self::Berries | Self::Feathers) {
+            let handfuls = if n == 1 { "handful" } else { "handfuls" };
+            return format!("{n} {handfuls} of {name}");
+        }
+        if matches!(self, Self::RawFish | Self::RoastFish) {
+            return format!("{n} {name}");
         }
         if matches!(self, Self::RawMeat | Self::RoastMeat) {
             let cuts = if n == 1 { "cut" } else { "cuts" };

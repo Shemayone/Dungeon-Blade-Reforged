@@ -871,6 +871,59 @@
    "use": "Boar: a squeal of rage as it comes, or runs"
   },
   {
+   "id": "wolf_howl",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -9,
+   "files": [
+    "res://audio/sfx/wolf_howl_1.wav",
+    "res://audio/sfx/wolf_howl_2.wav"
+   ],
+   "use": "Wolves: one lifts its head and howls, and another takes it up"
+  },
+  {
+   "id": "wolf_snarl",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -7,
+   "files": [
+    "res://audio/sfx/wolf_snarl_1.wav",
+    "res://audio/sfx/wolf_snarl_2.wav"
+   ],
+   "use": "Wolf: a snarl through the teeth as it comes in"
+  },
+  {
+   "id": "bear_roar",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/bear_roar_1.wav",
+    "res://audio/sfx/bear_roar_2.wav"
+   ],
+   "use": "Bear: up on its hind legs, and the roar that goes with it"
+  },
+  {
+   "id": "wing_beat",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/wing_beat_1.wav",
+    "res://audio/sfx/wing_beat_2.wav",
+    "res://audio/sfx/wing_beat_3.wav"
+   ],
+   "use": "Grouse and duck: wings clapping up out of the heather"
+  },
+  {
    "id": "hand_bell",
    "kind": "sfx",
    "bus": "SFX",
@@ -1243,6 +1296,90 @@
     "res://audio/ambient/amb_surface_night.ogg"
    ],
    "use": "Barrow field after dark: colder wind, crickets, an owl, something howling far off"
+  },
+  {
+   "id": "amb_wood_day",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -8,
+   "files": [
+    "res://audio/ambient/amb_wood_day.ogg"
+   ],
+   "use": "Among trees by day: wind in the crowns, finches, a thrush, a woodpecker, a cuckoo once in a while"
+  },
+  {
+   "id": "amb_wood_night",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -8,
+   "files": [
+    "res://audio/ambient/amb_wood_night.ogg"
+   ],
+   "use": "Among trees after dark: leaves, two owls, wood that settles"
+  },
+  {
+   "id": "amb_marsh_day",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -8,
+   "files": [
+    "res://audio/ambient/amb_marsh_day.ogg"
+   ],
+   "use": "On the marsh by day: reeds, a warbler that never stops, frogs, flies, a bittern"
+  },
+  {
+   "id": "amb_marsh_night",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -8,
+   "files": [
+    "res://audio/ambient/amb_marsh_night.ogg"
+   ],
+   "use": "On the marsh after dark: frogs by the hundred, a bittern, something in the water"
+  },
+  {
+   "id": "amb_water",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -9,
+   "files": [
+    "res://audio/ambient/amb_water.ogg"
+   ],
+   "use": "Beside a brook or a river: water over stones"
+  },
+  {
+   "id": "amb_heights",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -7,
+   "files": [
+    "res://audio/ambient/amb_heights.ogg"
+   ],
+   "use": "Among hills and rock: a wind with nothing in its way, ravens"
+  },
+  {
+   "id": "amb_farm",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -8,
+   "files": [
+    "res://audio/ambient/amb_farm.ogg"
+   ],
+   "use": "Farmland by day: larks, sheep and their bells, flies over the furrows"
   },
   {
    "id": "amb_crypt",
