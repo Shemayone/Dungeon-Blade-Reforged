@@ -6033,6 +6033,7 @@
                     list: [
                         "By day an oak or a pine can be climbed, in 60 turns and for 4 stamina. It wants [[dodge|Dodge]] at Easy. A bad fall is a light wound to the legs.",
                         "From the top the log tells which way the small places, a roof, water and the larger animals within 48 tiles lie, and the map of the ground marks the places.",
+                        "In the afternoon the sky up there also tells what tomorrow's weather will be, and it does not lie.",
                         "Nobody climbs in the dark, in fog or with a heavy pack.",
                     ],
                 ),
