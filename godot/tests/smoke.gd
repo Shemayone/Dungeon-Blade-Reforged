@@ -2538,6 +2538,8 @@ func _run_wayside() -> void:
 	for key in ["oaks", "pines", "marsh", "meadow", "hills"]:
 		game.wayside_line("herbs " + key)
 		await _key(KEY_ENTER)
+		# No boar while the herbs are looked at.
+		game.deep_line("boar", true)
 		line = game.wayside_line("plant")
 		await get_tree().create_timer(0.3).timeout
 		print("%s: %s" % [key, line])
