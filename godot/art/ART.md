@@ -583,7 +583,7 @@ after a change to any of them.
 | `../homes/*.png` | Four frames of 64×64 from `homes_people.py` for each who lives there: two at rest, two at work. Their faces are `portraits/home_*.png` and their marks on the map `country/homes.png` |
 | `clouds.png` | 256×256, grey, from `clouds.py`: how thick the cloud is. It repeats, and every share of grey covers the same share of the sheet, so a threshold is a share of the sky |
 | `herbs.png` | Five frames of 32×32 from `herbs.py` (`ONLY=herbs`), a plant each in the order of `Plant`: bog herbs, woundwort, vervain, monkshood, and a pine stump bleeding resin |
-| `old_road.png` | Three sets of 16 transparent 32×32 paving fragments from `moor.py`. Edge bits run north, east, south and west. The moor and travel map use the same stone courses. |
+| `old_road.png` | Three sets of 16 transparent 32×32 paving fragments from `moor.py`. Edge bits run north, east, south and west. The moor and travel map use the same stone courses. Where the road is broad, eight more rows at the foot of `ground_corners.png` fill the hole between four fragments and the steps along its side. |
 | `barrow.png` | Two 320×288 banks with standing stones |
 | `great_barrow.png` | Two 512×448 banks with stone circles |
 | `portal.png`, `approach.png` | Fallback portal and path, each 3×2 tiles aligned to the mouth |

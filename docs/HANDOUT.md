@@ -543,7 +543,7 @@ Append an entry here for each part if you cannot write to the design document's 
 
 ### Rounded edges of the ground, 25 December 2026 (save 87)
 
-- **Built:** `surface/ground_corners.png` from `tools/art/moor.py`, `art::ground_corners`, drawn by `Art::round_corners`.
+- **Built:** `surface/ground_corners.png` from `tools/art/moor.py`, `art::ground_corners`, drawn by `Art::round_corners`. The old road has rows of its own there, so that a broad stretch is paved right through and does not run in steps.
 - **Bracken, heather, mire and water went up and down in steps.** Each kind of ground had its corners cut off on the outside and none filled on the inside, so a slanting shore was a staircase. Where the same ground lies on two sides of a tile that meet, it now spills into the corner between them. Only looks change: what can be walked on is the tile, as before.
 - **Of two kinds that meet one gives way,** always the same one, or each would bite into the other all along the edge. Water lies over mire, mire over what grows, and ploughland gives way to everything.
 - **The rubble of the mountains lies in tongues** with turf, ling, flowers and tussocks between, where it was one even sheet. Bare ploughland has a stone, a thistle or a tussock here and there.

@@ -561,6 +561,75 @@ def ground():
     return sheet
 
 
+def road_patch():
+    """Four by four tiles of the old road where it is whole, joining on
+    every side: flags in the courses of `old_road`, on worn earth."""
+    side = 128
+    r = Random(4190)
+    im = Image.new("RGBA", (side*3, side*3))
+    grit = [[(r.choices([2, 3, 4, 5], [2, 6, 4, 1])[0], r.randrange(120, 210)) for _ in range(side)] for _ in range(side)]
+    for y in range(side*3):
+        for x in range(side*3):
+            tone, thin = grit[y % side][x % side]
+            im.putpixel((x, y), tuple(bytes.fromhex(SOIL[tone][1:]))+(thin,))
+    d = ImageDraw.Draw(im)
+    dice = r.randrange(1 << 30)
+    for oy in range(3):
+        for ox in range(3):
+            m = Random(dice)
+            for j in range(21):
+                for i in range(14):
+                    if m.random() < .16:
+                        continue
+                    u = ox*side+round(i*side/14)+j % 2*4+m.randint(-1, 0)
+                    v = oy*side+round(j*side/21)+m.randint(0, 1)
+                    w, h, tone = m.randint(3, 4), m.randint(1, 2), m.choice([4, 5, 5, 6])
+                    slab = [(u-w, v-h+1), (u-w+1, v-h), (u+w-1, v-h),
+                            (u+w, v+h-1), (u+w-1, v+h), (u-w+1, v+h)]
+                    d.polygon([(a+1, b+1) for a, b in slab], STONE[1])
+                    d.polygon(slab, STONE[tone])
+                    d.line(slab[:3], STONE[tone+2])
+                    if m.random() < .3:
+                        d.line((u, v-h, u+2, v+h), STONE[3])
+    return im.crop((side, side, side*2, side*2))
+
+
+def road_corners():
+    """The fragments of the old road leave a hole of grass where four of
+    them meet. Four rows of frames fill it, for the corner of a tile of the
+    road that has the road all round it, and four round off the corner of a
+    tile beside it."""
+    side, frame, over, bend = 128, 48, 8, 15
+    patch = road_patch()
+    sheet = Image.new("RGBA", (frame*16, frame*8))
+    for corner in range(8):
+        inside, r = corner < 4, Random(4200+corner)
+        rag = noise(r, (side, side), 5)
+        for n in range(16):
+            tile = Image.new("RGBA", (frame, frame))
+            for y in range(frame):
+                for x in range(frame):
+                    u, v = x-over, y-over
+                    away = [v, 31-u, 31-v, u]
+                    a, b = away[corner % 4], away[(corner+1) % 4]
+                    p = (n % 4*32+u) % side, (n//4*32+v) % side
+                    reach = 1.5*rag(*p)+r.uniform(-1.5, 1.5)
+                    if inside:
+                        full = min(a, b) >= 0 and max(a, b) < 9+reach
+                    elif max(a, b) < 0:
+                        full = False
+                    elif min(a, b) >= 0:
+                        full = max(a, b) < bend and ((bend-a)**2+(bend-b)**2)**.5 > bend+reach
+                    else:
+                        # Over the ragged side of the road, and out.
+                        out, along = -min(a, b), max(a, b)
+                        full = out > reach+(along-bend)*.8
+                    if full:
+                        tile.putpixel((x, y), patch.getpixel(p))
+            sheet.paste(tile, (n*frame, corner*frame))
+    return sheet
+
+
 def ground_corners():
     """What rounds a corner off from the other side: where the same ground
     lies on two sides of a tile that meet, it spills over into the corner
@@ -570,7 +639,8 @@ def ground_corners():
     pixels all round, for what it takes up of the ragged sides beside it."""
     side, frame, over, bend = 128, 48, 8, 17
     kinds = GROUND[:-1]
-    sheet = Image.new("RGBA", (frame*16, frame*4*len(kinds)))
+    sheet = Image.new("RGBA", (frame*16, frame*(4*len(kinds)+8)))
+    sheet.paste(road_corners(), (0, frame*4*len(kinds)))
     for row, kind in enumerate(kinds):
         patch = ground_patch(kind)
         wet = kind in ('bog', 'shallow', 'deep')

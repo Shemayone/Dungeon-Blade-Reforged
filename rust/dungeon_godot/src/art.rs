@@ -194,19 +194,31 @@ pub(crate) fn ground_corners(level: &dungeon_core::Level, x: i32, y: i32) -> Vec
         Some(PLOUGH) => 1,
         Some(k) => k + 2,
     };
+    // The old road, which lies over all of them: its own corners where it
+    // goes on all round, and those of the tiles beside it.
+    const ROAD: i32 = (PLOUGH + 1) * 4;
+    let road = level.tile(x, y) == Tile::Path;
     let own = ground_kind(level, x, y);
     let gives_way = matches!(
         level.tile(x, y),
         Tile::Grass { .. } | Tile::Tree { .. } | Tile::Bog { .. } | Tile::Water { .. }
     );
-    if !gives_way {
+    if !gives_way && !road {
         return Vec::new();
     }
     let sides = &dungeon_core::Dir8::ALL[..4];
     let mut found = Vec::new();
+    let mut paved = Vec::new();
     for corner in 0..4 {
         let (a, b) = (sides[corner].delta(), sides[(corner + 1) % 4].delta());
-        let round = [a, b, (a.0 + b.0, a.1 + b.1)].map(|(dx, dy)| {
+        let round = [a, b, (a.0 + b.0, a.1 + b.1)];
+        if round.map(|(dx, dy)| level.tile(x + dx, y + dy)) == [Tile::Path; 3] {
+            paved.push(ROAD + corner as i32 + if road { 0 } else { 4 });
+        }
+        if road {
+            continue;
+        }
+        let round = round.map(|(dx, dy)| {
             let (x, y) = (x + dx, y + dy);
             level
                 .in_bounds(x, y)
@@ -231,6 +243,7 @@ pub(crate) fn ground_corners(level: &dungeon_core::Level, x: i32, y: i32) -> Vec
     found
         .into_iter()
         .map(|(k, corner)| k * 4 + corner)
+        .chain(paved)
         .collect()
 }
 
@@ -2101,6 +2114,15 @@ mod tests {
         assert!(ground_corners(&level, 2, 2).is_empty());
         level.set_tile(2, 2, Cover::Bracken.over(0));
         assert!(ground_corners(&level, 2, 2).is_empty());
+        // The old road fills up where it is broad.
+        let mut road = dungeon_core::Level::new(4, 4);
+        for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            road.set_tile(x, y, Tile::Path);
+        }
+        assert_eq!(ground_corners(&road, 0, 0), [(PLOUGH + 1) * 4 + 1]);
+        road.set_tile(1, 1, Tile::Grass { variant: 0 });
+        assert!(ground_corners(&road, 0, 0).is_empty());
+        assert_eq!(ground_corners(&road, 1, 1), [(PLOUGH + 1) * 4 + 7]);
         // Deep water rounds off as the shallows do.
         for (x, y, deep) in [(1, 1, true), (2, 1, false), (1, 2, true)] {
             level.set_tile(x, y, Tile::Water { deep });
