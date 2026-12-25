@@ -23,6 +23,7 @@ use godot::classes::{AtlasTexture, CanvasItem, ResourceLoader, Texture2D};
 use godot::prelude::*;
 
 use crate::crypt::Style;
+use crate::flora::{worn_look, worn_square, Worn};
 use crate::paint::TILE;
 
 /// File stem and width of one frame in pixels.
@@ -648,6 +649,21 @@ impl Art {
                 let corner = pos.to_vector2() * TILE + Vector2::new(0., TILE - CRAG.y) - up;
                 let source = crag_frame(&high, storey, pos);
                 self.part_of(c, "surface/crag", source, corner, within, tint);
+            }
+            // The square has to be level, or a crack would run over an edge.
+            if worn_look(x, y).is_some()
+                && worn_square(x, y)
+                    .iter()
+                    .all(|&(x, y)| storeys(level, x, y) == high[0])
+            {
+                let row = if high[0] > 2 {
+                    Worn::HighRock
+                } else {
+                    Worn::Rock
+                };
+                let up = Vector2::new(0., 4. + TILE - CRAG.y - (high[0] - 1) as f32 * STOREY);
+                let top = pos.to_vector2() * TILE + up;
+                self.worn(c, row, (x, y), top, within, tint);
             }
             if let Some(frame) = on_a_ledge(&high, x, y).and_then(growth_frame) {
                 let corner = growth_corner(pos) - Vector2::new(0., high[0] as f32 * STOREY);

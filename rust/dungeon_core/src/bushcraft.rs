@@ -1482,7 +1482,7 @@ impl World {
         [ItemKind::RawMeat, ItemKind::RawFish, ItemKind::SmokedMeat]
             .into_iter()
             .find(|k| self.carried_count(*k) > 0)
-            .filter(|_| self.flame_beside())
+            .filter(|_| self.camp_fire_beside())
     }
 
     /// A handful or two toward the day's food.
@@ -2356,13 +2356,12 @@ pub(crate) mod tests {
 
     #[test]
     fn greens_and_meat_over_a_fire_make_a_stew() {
-        let mut w = on("farmland");
+        let mut w = on("moor");
         w.larder.ate = None;
         w.hand_some(ItemKind::FieldGreens, 1, &mut Vec::new());
         w.hand_some(ItemKind::RawMeat, 1, &mut Vec::new());
         let label = |w: &World| w.forage_label(ItemKind::FieldGreens).unwrap().0;
         assert_eq!(label(&w), WORDS.eat_greens.0);
-        w.player_mut().pos = w.free_near(w.player().pos, 1).unwrap();
         w.qa_bushcraft("fire");
         assert_eq!(label(&w), WORDS.eat_stew.0);
         let id = w

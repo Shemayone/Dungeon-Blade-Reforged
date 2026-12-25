@@ -535,6 +535,11 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Bare rock and the old road, 25 December 2026 (save 87)
+
+- **The tops of the rock and the road were the emptiest ground there was.** Rock now has lichen, cracks, pools of rain and moss in its hollows, the highest storey old snow; the road has grass between its flags, puddles in the ruts and places where the flags have been carried off (`worn` in the front end's `flora.rs`, `tools/art/worn.py`).
+- **Looks only.** Each picture lies over two tiles each way and comes from the place alone, so nothing is saved and two chunks agree along their edge. It is left out where the square is not level or not all road.
+
 ### Three more meetings on the way, and a stew, 25 December 2026 (save 87)
 
 - **The hills, the woods and the meadows had one or two people each.** A shepherd who is a ewe short, two stags that have the path between them and an old gatherer of plants join them, each on their own ground (`meets` in `data/country.ron`) and each with a picture. Like the others they take the place of the common meetings, so a walk is as safe as it was.
