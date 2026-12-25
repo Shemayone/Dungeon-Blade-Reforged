@@ -545,7 +545,7 @@ Petr: "add more of them, like bows, crossbows, swords and pikes". Horses and mul
 - **The shoot key loads.** There is no key of its own to learn, and the line above the hands says "not loaded".
 - **The pike is the design document's long spear,** 4 cells and not 5, because no pack is 5 cells tall.
 - **A looter's own hands do not stand in the way of a long weapon.** Anybody else does, as before.
-- **No bows in graves.** Wood and sinew do not last there. The new swords, hammers, flails and javelins turn up among the common finds and take the places of others, so there is no more loot than before.
+- **No bows in graves.** Wood and sinew do not last there. The new swords, hammers, flails and javelins lie where an old weapon of about the same worth would have (`cousin` in `loot.rs`). It rolls beside the tomb's own dice, so every other find of a seed is what it was. Adding them to the list of weapons made a field about 5 percent richer and broke the economy test.
 - **Repaired on the way:** the six dead of `barrow_dead.rs` could take the places of the dead a hand of the lich keeps round it, so a seneschal could stand with one shambler. Those within 6 tiles of a hand are now left alone.
 - **No save change.** New kinds are at the end of `ItemKind`, and a bolt in a crossbow is its `fuel`.
 

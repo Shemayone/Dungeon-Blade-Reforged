@@ -602,16 +602,14 @@ fn pieces(
                 ItemKind::TwoHandedSword,
                 ItemKind::TwoHandedAxe,
                 ItemKind::Knife,
-                ItemKind::ShortSword,
-                ItemKind::Falchion,
-                ItemKind::LongSword,
-                ItemKind::GreatSword,
-                ItemKind::WarHammer,
-                ItemKind::Flail,
-                ItemKind::Javelin,
             ],
         )
-        .map(|f| vec![f]),
+        .map(|f| {
+            vec![Find {
+                kind: cousin(rng, f.kind),
+                ..f
+            }]
+        }),
         Good::Armour => geared(
             rng,
             &[
@@ -696,18 +694,42 @@ pub fn notable(rng: &mut Rng, burial: Burial) -> Find {
                 },
                 condition: Condition::Pristine,
             }),
-            ..Find::plain(rng.choose(&[
-                ItemKind::Sword,
-                ItemKind::Axe,
-                ItemKind::Spear,
-                ItemKind::LongSword,
-                ItemKind::Falchion,
-                ItemKind::WarHammer,
-            ]))
+            ..Find::plain({
+                let kinds = &[ItemKind::Sword, ItemKind::Axe, ItemKind::Spear];
+                let old = rng.choose(kinds);
+                cousin(rng, old)
+            })
         },
     };
     find.notable = true;
     find
+}
+
+/// The weapon that lies in the ground in place of an old one now and then:
+/// one much like it, and worth about as much on the whole, so a grave is as
+/// rich as it was. It has dice of its own beside `rng`, which is left where
+/// it was, and the rest of the tomb comes out the same.
+fn cousin(rng: &Rng, kind: ItemKind) -> ItemKind {
+    use ItemKind::*;
+    let mut own = Rng::new(rng.clone().next_u64() ^ 0x00C0_0517);
+    match kind {
+        // 79 silver in iron between them, against 80 for a sword.
+        Sword => own.choose(&[
+            Sword, Sword, Falchion, Falchion, WarHammer, Flail, LongSword,
+        ]),
+        // 160, and so is a two-handed sword.
+        TwoHandedSword => own.choose(&[
+            TwoHandedSword,
+            TwoHandedSword,
+            TwoHandedSword,
+            LongSword,
+            LongSword,
+            GreatSword,
+        ]),
+        Mace => own.choose(&[Mace, Mace, ShortSword]),
+        Dagger => own.choose(&[Dagger, Dagger, Javelin]),
+        other => other,
+    }
 }
 
 /// Everything a burial holds.
