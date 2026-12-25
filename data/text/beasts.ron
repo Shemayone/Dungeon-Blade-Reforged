@@ -1,0 +1,100 @@
+// The words for the looter's horses and mules (beasts.rs). {name} is the
+// beast's own, {beast} what it is, {silver} a sum, {n} a number.
+(
+    names: {
+        Horse: ["Bracken", "Tallow", "Sorrow", "Harrow", "Magpie", "Kettle", "Whin", "Captain"],
+        Mule: ["Deacon", "Turnip", "Old Debt", "Barley", "Widow", "Cobble", "Argument", "Pockets"],
+    },
+    kinds: {
+        Horse: "horse",
+        Mule: "mule",
+    },
+    looks: {
+        Horse: "{name}, a brown moor horse with a black mane and one white foot. The ears go to whatever you are about to notice.",
+        Mule: "{name}, a grey mule with a dark stripe down the back and a dark cross over the shoulders. It has thought about you and has not finished.",
+    },
+    lame_look: "{name} rests one hind foot on its toe and will not have it touched.",
+    hungry_look: "{name}'s ribs can be counted, and it noses at your sleeves for something to eat.",
+    bags: "saddlebags",
+    load: "The bags hold {n} of {most} stones.",
+    oats_left: "Oats for {n} days.",
+
+    // At the anvil in the village, and at the outfitter's.
+    buy: "A {beast}, shod and broken to the pack",
+    buy_notes: {
+        Horse: "Half the time on open ground, with you up. {n} stones, rider and all. Eats oats where there is no grass.",
+        Mule: "Slower than a horse, and as good on a mountain as on a road. {n} stones, rider and all. Eats anything.",
+    },
+    bought: {
+        Horse: "[farrier] walks the horse once round the anvil and listens to the four feet. \"That's sound. It was called {name} where I had it from, and answers to that when it wants to.\" He puts the rope in your hand.",
+        Mule: "\"{name},\" says [farrier], and the mule looks at the wall. \"Don't shout. It has heard shouting.\" He puts the rope in your hand and steps back further than he has to.",
+    },
+    full: "Two is as many as one pair of hands can see to.",
+    sell: "Sell {name} back",
+    sell_note: "He looks at the teeth and the feet, and offers what he offers.",
+    sell_loaded: "Empty the bags first.",
+    sell_away: "It is not here.",
+    sold: "[farrier] takes the rope. {name} goes round behind the forge and does not look back.",
+    oats: "Oats for {n} days, for {name}",
+    oats_note: "Horses eat it where there is no grass: under trees, in the marsh and on the mountains.",
+    oats_full: "The nosebag is full.",
+    oats_bought: "You fill {name}'s nosebag.",
+    word: "A horse or a mule",
+    word_note: "\"Not here. The smith at [village] has the shoeing of them, and sells what the carters leave.\"",
+
+    // What can be done with one.
+    ride: "Ride {name}",
+    down: "Get down",
+    tie: "Tie {name} here",
+    lead: "Take {name}'s rope",
+    lodge: "Leave {name} in the lines",
+    fetch: "Take {name} along next time",
+    open: "Look into the bags",
+    unload: "Carry the bags to your tent",
+    mounted: "You swing up onto {name}.",
+    dismounted: "You get down.",
+    tied: "You tie {name} to something that looks as if it will hold.",
+    led: "You take {name}'s rope.",
+    lodged: "{name} will stay in the lines when you go.",
+    fetched: "{name} will come when you go.",
+    unloaded: "What was in the bags goes into your chest.",
+    unloaded_part: "The chest takes what it can. The rest stays in the bags.",
+    empty_bags: "There is nothing in the bags.",
+    whistle: "You whistle, and {name} comes.",
+    whistle_none: "You whistle. Nothing comes, because nothing is there to.",
+
+    // Why not.
+    no_camp: "Nobody rides among the tents.",
+    no_lame: "{name} is lame. It will carry, but not you.",
+    no_load: "{name} has too much on its back already to take you as well.",
+    no_foe: "Not with something at your elbow.",
+    no_far: "You have to stand beside it.",
+    no_state: "You cannot get up there as you are.",
+    refuses: "That is more than {name} can carry.",
+
+    // On the way.
+    comes_home: "The boys at the gate take the beasts to the lines and leave the bags on.",
+    waits: "You tie up at the mouth. It is dark down there, and no place for hooves.",
+    collected: "You go back for {name} first.",
+    blown: "{name} is blown, and drops to a walk.",
+    no_gallop: "{name} does not run. {name} has seen where it gets people.",
+    balks: "{name} stops with all four feet. It will go no nearer to that.",
+    shies: "{name} throws up its head and dances sideways. You keep your seat.",
+    throws: "{name} goes up on its hind legs, comes down without you, and is off across the turf.",
+    struck: "The blow meant for you finds {name}. It staggers, and you are standing beside it before you know how.",
+    riding: "Riding {name}",
+    saddle: "in the saddle",
+    from_saddle: "from the saddle",
+    moving_seat: "a seat that moves",
+
+    // Left alone.
+    thief: "Somebody has been at {name}'s bags. The buckles are done up again, wrongly. Gone: {things}.",
+    thief_empty: "There are strange boot prints round {name}, and the bags have been opened and shut again on nothing.",
+    wolves: "{name} is standing where you left it, shaking, with blood down one leg. Something came out of the heather, and was kicked.",
+    killed: "{name} is dead where you tied it, and has been for a while. Something has eaten, and not been disturbed. What was in the bags is all over the ground.",
+
+    // Food.
+    sound: "{name} puts all four feet down and leans on none of them more than another. Sound again.",
+    ate_oats: "{name} has oats from the nosebag.",
+    hungry: "There is no grass here, and no oats in {name}'s nosebag. A hungry horse carries what it is given, and is in no hurry about it.",
+)

@@ -340,6 +340,8 @@ pub enum Deal {
     Order(Fare),
     /// Something of the village's smith or its alewife.
     Village(crate::village::Service),
+    /// A horse, a mule or something for one.
+    Stable(crate::beasts::StableDeal),
 }
 
 impl Deal {
@@ -369,6 +371,7 @@ impl Deal {
             Self::Speak(_) => Trader::Patron,
             Self::Spikes(_) => Trader::Smith,
             Self::Village(service) => service.trader(),
+            Self::Stable(deal) => deal.trader(),
         }
     }
 }
@@ -1501,7 +1504,7 @@ impl World {
     pub fn cannot_walk(&self) -> Option<String> {
         if self.fight_on {
             Some("Not with something at your heels.".into())
-        } else if self.burden() >= crate::carry::Burden::Pinned {
+        } else if self.riding().is_none() && self.burden() >= crate::carry::Burden::Pinned {
             Some("You cannot move under this load, let alone walk the trail.".into())
         } else {
             None
@@ -1523,7 +1526,9 @@ impl World {
             return 0;
         }
         let to_camp = !self.at_camp();
-        let mut turns = self.trail_turns();
+        self.beasts_gather(events);
+        self.mount_for_the_road(events);
+        let mut turns = self.trail_ridden();
         self.put_out_lights();
         self.player_mut().pos = if to_camp { gate } else { trailhead };
         self.set_on_trail(true);
@@ -1555,6 +1560,7 @@ impl World {
     /// on meanwhile.
     pub(crate) fn arrive_at_camp(&mut self, turns: u64, events: &mut Vec<Event>) {
         self.end_pact_in_camp(events);
+        self.beasts_arrive(events);
         self.magic.arcane.shield = 0;
         let voices = self.company_voices();
         self.camp.visit += 1;
@@ -1594,6 +1600,7 @@ impl World {
     /// Out from the camp to the field in hand.
     pub(crate) fn arrive_in_field(&mut self, turns: u64, events: &mut Vec<Event>) {
         self.camp.feast = false;
+        self.beasts_arrive(events);
         events.push(Event::Message(self.field_arrival(turns)));
         self.hired_travel(false, &[], events);
         self.plan_raids(events);
@@ -1906,7 +1913,8 @@ impl World {
         earlier: u32,
     ) -> Option<(u32, String)> {
         let item = self.item(id);
-        if item.kind == ItemKind::Coins || !self.carried_items().contains(&id) {
+        let here = self.carried_items().contains(&id) || self.bagged_in_camp().contains(&id);
+        if item.kind == ItemKind::Coins || !here {
             return None;
         }
         // Nobody buys a pack with things still in it.
@@ -2552,7 +2560,8 @@ impl World {
                 }
             }
             Trader::Farrier | Trader::Alewife => out.extend(self.village_offers(trader)),
-            Trader::Outfitter | Trader::Collector | Trader::Goldsmith => {}
+            Trader::Outfitter => out.extend(self.stable_offers(trader)),
+            Trader::Collector | Trader::Goldsmith => {}
         }
         if trader == Trader::Witch && !self.lore().cursed.is_empty() {
             let price = self.cleansing_price(crate::testament::rules().lift_curse * 10);
@@ -2576,6 +2585,7 @@ impl World {
     pub fn bids(&self, trader: Trader) -> Vec<(ItemId, u32, String)> {
         self.carried_items()
             .into_iter()
+            .chain(self.bagged_in_camp())
             .filter_map(|id| self.bid(trader, id).map(|(price, why)| (id, price, why)))
             .collect()
     }
@@ -3168,6 +3178,7 @@ impl World {
             }
             Deal::Settle => self.settle_hire(events),
             Deal::Village(service) => self.village_deal(service, events),
+            Deal::Stable(deal) => self.stable_deal(deal, events),
             Deal::FieldWord => {
                 if !self.buy_field_word(events) {
                     return 0;

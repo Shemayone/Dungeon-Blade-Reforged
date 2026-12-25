@@ -158,6 +158,9 @@ pub enum Sound {
     DogWhine,
     /// A sheep, about nothing much.
     Bleat,
+    /// The looter's horse, and the mule.
+    Whinny,
+    Bray,
     /// A crossbow let off, one being drawn, and a stone leaving a sling.
     CrossbowShot,
     CrossbowWind,
@@ -234,6 +237,8 @@ impl Sound {
             Self::DogGrowl | Self::DogBark | Self::DogWhine => "a dog",
             Self::EmberHiss => "a hiss of embers",
             Self::Bleat => "a sheep",
+            Self::Whinny => "a horse",
+            Self::Bray => "a mule",
             Self::CrossbowShot => "a hard, flat crack",
             Self::CrossbowWind => "the click of a ratchet",
             Self::SlingShot => "something whirled round in the air",

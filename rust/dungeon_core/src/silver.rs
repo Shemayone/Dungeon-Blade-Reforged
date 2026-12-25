@@ -120,6 +120,7 @@ impl World {
         for bag in std::iter::once(self.belt).chain(packs) {
             items.extend(self.container(bag).items().into_iter().map(|(i, _, _)| i));
         }
+        items.extend(self.bagged_out());
         let mut at = 0;
         while at < items.len() {
             if let Some(bag) = self.item(items[at]).container {

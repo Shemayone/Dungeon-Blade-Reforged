@@ -5815,6 +5815,7 @@
                         "Pine forest: 3 hours 20 minutes, 9 in 100. Marsh: the same time, 11 in 100.",
                         "Mountains: 7 hours 20 minutes, 8 in 100.",
                         "Open water is walked round.",
+                        "All of this is on foot. [[horses_and_mules|In the saddle]] most of it goes quicker.",
                     ],
                 ),
                 (
@@ -6098,6 +6099,7 @@
                         "Iron and steel are bought by weight of metal: 60 in 100 of the price of a sound one, rusted or not. Bronze and grave goods are not.",
                         "Worn or rusted iron in the pack can be mended, one step of wear at a time, up to sound. Each step costs 15 in 100 of the price.",
                         "A rusted blade or tool can be cut up into [[spikes]] for a silver.",
+                        "[farrier] also has [[horses_and_mules|horses and mules]] to sell, to ride and to carry.",
                     ],
                 ),
                 (
@@ -6138,7 +6140,7 @@
                     ],
                 ),
             ],
-            see_also: ["the_country", "hunting"],
+            see_also: ["the_country", "horses_and_mules", "hunting"],
         ),
         (
             id: "hunting",
@@ -6378,7 +6380,67 @@
                     ],
                 ),
             ],
-            see_also: ["households", "hunting", "living_out"],
+            see_also: ["households", "hunting", "living_out", "horses_and_mules"],
+        ),
+        (
+            id: "horses_and_mules",
+            kind: Page,
+            title: "Horses and mules",
+            group: "The camp and the road",
+            lead: [
+                "The smith at [[ashlode|the village]] sells horses and mules by day, at his anvil. A looter can see to two at a time, in any mix. Both carry saddlebags, and both can be ridden.",
+                "They follow at heel under the open sky. In camp they stand by the gate with their bags on, and they wait at the mouth of anything that goes underground.",
+            ],
+            sections: [
+                (
+                    heading: "The two of them",
+                    list: [
+                        "A horse costs about 200 silver and takes 45 stones. Its saddlebags are 6 by 5 cells. On open ground and on the road, a ride takes half the time of the walk. In the hills it takes 65 parts in 100, under oaks 70 and in the pines 85. In the marsh and on the mountains a horse is no quicker than its rider would be.",
+                        "A mule costs about 120 silver and takes 60 stones. Its saddlebags are 8 by 5 cells. A ride takes 75 parts in 100 of the walk on most ground, 70 in the hills and on the mountains, and 85 in the marsh.",
+                        "The smith buys them back for 60 in 100 of the price, with empty bags, and for half of that if they are lame.",
+                    ],
+                ),
+                (
+                    heading: "As pack animals",
+                    list: [
+                        "The bags are opened from the next tile, or from the saddle, and can be filled like any chest.",
+                        "In camp the traders buy straight out of the bags, wherever in camp they stand. A menu over the beast sends everything to the looter's own chest.",
+                        "When the pack is out of [[rations|bread]] or water, the day's share comes out of the bags.",
+                        "What is in the bags counts as brought home, and a partner with a share in the loot is owed on it.",
+                        "A beast can be left behind in the camp's lines, where it costs nothing.",
+                    ],
+                ),
+                (
+                    heading: "In the saddle",
+                    list: [
+                        "The rider counts as 20 stones and whatever they carry on top. If that and the bags together are too much, the beast will carry the load but not the looter. A looter in the saddle is not slowed by the load on their own back.",
+                        "The [[the_country|map of the country]] goes by the same times. At a signpost the looter mounts whatever will bear them, and the map shows how long the ride takes. With hired hands on foot, or a slower beast on the rope, everybody goes at the slowest pace.",
+                        "A horse can gallop, for twice the speed, 40 steps before it is blown. It gets a step back every three turns. A mule does not run.",
+                        "Digging, resting, sneaking, searching, dressing wounds, reading, rites and going underground are done on foot, and the looter gets down for them.",
+                        "Hooves are heard further off than feet.",
+                        "On the road, checks against whoever stands in the way are made with +2 from a horse and +1 from a mule.",
+                    ],
+                ),
+                (
+                    heading: "Trouble",
+                    list: [
+                        "Blows struck from the saddle have +1, and shots -2.",
+                        "One in four of the blows that miss a rider hits the beast. It goes lame for four days, and carries bags but nobody on its back.",
+                        "A horse that comes within three tiles of the dead shies. [[dodge|Dodge]] at Standard keeps the looter in the saddle. If it fails, they are thrown and the horse runs a little way off.",
+                        "A mule does not shy. It stops four tiles off, and goes no nearer.",
+                        "Nobody watches a beast that waits at a mound. Each hour there is 1 chance in 100 by day, and 4 by night, that something finds it. Six times in ten it is a thief, who takes the three best things in the bags, though never a named treasure. Otherwise it is teeth, and the beast is lamed. If it was lame already it dies, and the bags lie where it stood. A [[the_dog|dog]] who waits with it halves the chance.",
+                    ],
+                ),
+                (
+                    heading: "Feed",
+                    list: [
+                        "There is hay in camp, and grass on the moor, in the meadows, the hills and the fields.",
+                        "Under trees, in the marsh and on the mountains a horse eats a day's oats each dawn. The camp's outfitter sells three days of them for 1.5 silver, and a nosebag holds nine. Without oats the horse is no quicker than a walker until it has eaten. A mule lives on anything.",
+                    ],
+                ),
+            ],
+            notes: ["When a looter dies, the next one has whatever stood in the camp's lines. A beast that was out with the dead looter is gone, and its bags with it."],
+            see_also: ["the_country", "ashlode", "the_dog"],
         ),
         (
             id: "going_down",

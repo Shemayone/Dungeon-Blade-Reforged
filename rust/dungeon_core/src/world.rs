@@ -361,6 +361,7 @@ pub struct World<
     Wilds = crate::bushcraft::Bush,
     Hound = crate::dog::Kennel,
     Yard = crate::homes::Yard,
+    Stalls = crate::beasts::Stable,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -667,6 +668,8 @@ pub struct World<
     pub(crate) kennel: Hound,
     /// What the household on this ground has made of it (`homes.rs`).
     pub(crate) yard: Yard,
+    /// The looter's horses and mules (`beasts.rs`).
+    pub(crate) stable: Stalls,
 }
 
 impl World {
@@ -818,6 +821,7 @@ impl World {
             bush: Default::default(),
             kennel: Default::default(),
             yard: Default::default(),
+            stable: Default::default(),
         }
     }
 
@@ -1564,6 +1568,9 @@ impl World {
     pub fn storage_name(&self, id: ContainerId) -> &'static str {
         if id == self.belt {
             return "belt";
+        }
+        if self.bags_of(id).is_some() {
+            return &crate::beasts::words().bags;
         }
         if self.pack_pos(id).is_some() {
             return "hired hand's pack";

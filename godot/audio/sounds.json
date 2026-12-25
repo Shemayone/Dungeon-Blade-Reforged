@@ -990,6 +990,32 @@
    "use": "The looter's dog whines through its nose: something there"
   },
   {
+   "id": "whinny",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/whinny_1.wav",
+    "res://audio/sfx/whinny_2.wav"
+   ],
+   "use": "The looter's horse: a high neigh that shakes itself down"
+  },
+  {
+   "id": "bray",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/bray_1.wav",
+    "res://audio/sfx/bray_2.wav"
+   ],
+   "use": "The looter's mule: in through a rusty hinge and out through a horn"
+  },
+  {
    "id": "bear_roar",
    "kind": "sfx",
    "bus": "SFX",

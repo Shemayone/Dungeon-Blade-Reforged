@@ -535,7 +535,7 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
-### More weapons, 25 December 2026 (save 87)
+### More weapons, 25 December 2026 (save 88)
 
 Petr: "add more of them, like bows, crossbows, swords and pikes". Horses and mules, the other half of that message, are a part of their own.
 
@@ -545,9 +545,24 @@ Petr: "add more of them, like bows, crossbows, swords and pikes". Horses and mul
 - **The shoot key loads.** There is no key of its own to learn, and the line above the hands says "not loaded".
 - **The pike is the design document's long spear,** 4 cells and not 5, because no pack is 5 cells tall.
 - **A looter's own hands do not stand in the way of a long weapon.** Anybody else does, as before.
-- **No bows in graves.** Wood and sinew do not last there. The new swords, hammers, flails and javelins lie where an old weapon of about the same worth would have (`cousin` in `loot.rs`). It rolls beside the tomb's own dice, so every other find of a seed is what it was. Adding them to the list of weapons made a field about 5 percent richer and broke the economy test.
+- **No bows in graves.** Wood and sinew do not last there. The new swords, hammers, flails and javelins lie where an old weapon of about the same worth would have (`cousin` in `loot.rs`). It rolls beside the tomb's own dice, takes the same cells, and comes after the coin is counted, so every other find of a seed is what it was. What a roll leaves over is spent on more goods, so a cheaper weapon any earlier changes the whole field, and the economy test with it.
 - **Repaired on the way:** the six dead of `barrow_dead.rs` could take the places of the dead a hand of the lich keeps round it, so a seneschal could stand with one shambler. Those within 6 tiles of a hand are now left alone.
 - **No save change.** New kinds are at the end of `ItemKind`, and a bolt in a crossbow is its `fuel`.
+
+### Horses and mules, 25 December 2026 (save 88)
+
+Petr asked for "horses and mules as both pack animals and to be ridden". Built: `beasts.rs`, `data/beasts.ron`, `data/text/beasts.ron`, `beasts.rs` in the front end, five sheets by `tools/art/horses.py`, two sounds, the article "Horses and mules", the smoke scenario `horses`. The key N mounts, gets down and whistles.
+
+- **One kind of beast does both.** Every horse and mule has saddlebags and can be ridden, but the rider counts as 20 stones and what they carry, against what the beast can bear (45 stones a horse, 60 a mule). So a full load means walking beside it, and the choice comes up on every trip home.
+- **The horse is quick and the mule carries.** A ride takes 50 parts in 100 of the walk on open ground by horse, 75 by mule. In the hills the two are nearly even, on the mountains and in the marsh the mule is the better mount. The horse gallops, shies at the dead and wants oats where there is no grass; the mule does none of the three.
+- **They are sold in the village and not in camp,** at 200 and 120 silver. That is more than a first trip brings and about what a good barrow does, and it gives a reason to walk there. The smith gives 60 in 100 back, so that a beast is not a mistake for good.
+- **Two at the most.** With more, the bags would empty a mound in one trip, and a mound that takes two trips is where the rivals come in.
+- **Nothing rides into a mound or a maze.** The beasts wait outside, and each hour alone may bring a thief or wolves (1 in 100 by day, 4 by night, half with the dog there). They are not `Actor`s, so nothing else in the game targets them: only a missed blow at a rider does, one time in four, and it lames for four days. A beast dies only if teeth find it lame and alone.
+- **In camp the bags are part of the camp.** The traders buy out of them, so a trip home is not an hour of carrying. The scales, the partners' shares and the count of what was brought home read them as well.
+- **Whoever dies out there loses the beasts they had with them.** What stood in the camp's lines goes to the next looter, like the chest.
+- **Hired hands walk.** With any of them on foot the party goes at a walk, and the horse only carries.
+- **The dog was left behind when a looter walked over the edge of a hexagon** onto a burial field and back. It travels with them now, as the beasts do.
+- **Owed:** nothing. Petr has not said how it plays.
 
 ### The sky tells of tomorrow, 25 December 2026 (save 87)
 

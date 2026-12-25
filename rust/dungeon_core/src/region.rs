@@ -449,6 +449,9 @@ pub struct Traveller {
     odrun: crate::odrun::Odrun,
     living: crate::bushcraft::Living,
     training: crate::trainer::Training,
+    kennel: crate::dog::Kennel,
+    /// Horses and mules, their bags as numbers of the parcel.
+    stable: crate::beasts::Stable,
     /// The ground they left, as [`World::here_slot`] numbers it.
     slot: u16,
 }
@@ -526,6 +529,15 @@ impl World {
             Some(region) => self.trail_turns_of(region.here),
             None => crate::data::data().camp.trail_turns,
         }
+    }
+
+    /// The same trail as the looter goes now, on foot or in the saddle.
+    pub fn trail_ridden(&self) -> u64 {
+        let m = crate::country::map();
+        self.region
+            .as_ref()
+            .and_then(|r| self.way_turns(m.camp(), m.field(r.here)))
+            .unwrap_or_else(|| self.trail_turns())
     }
 
     /// The walk from the camp to a field of the region, in turns, as the
@@ -774,6 +786,10 @@ impl World {
         for (slot, item) in self.player().equipment.iter().enumerate() {
             equipment[slot] = item.map(|i| lift.item(i));
         }
+        let mut stable = self.stable.clone();
+        for beast in &mut stable.beasts {
+            beast.bags = ContainerId(lift.container(beast.bags));
+        }
         let mut lying = Vec::new();
         let mut chests = Vec::new();
         let level = &self.levels[camp];
@@ -851,6 +867,7 @@ impl World {
         hire.refused.clear();
         hire.sharing.clear();
         self.hire = Hire::default();
+        self.stable = Default::default();
         self.goods = Default::default();
 
         let mut camp_state = self.camp.clone();
@@ -930,6 +947,8 @@ impl World {
             odrun: std::mem::take(&mut self.odrun),
             living: std::mem::take(&mut self.bush.living),
             training: std::mem::take(&mut self.training),
+            kennel: std::mem::take(&mut self.kennel),
+            stable,
             slot: self.here_slot(),
         }
     }
@@ -1105,6 +1124,15 @@ impl World {
         self.bush.living = t.living;
         self.refresh_cold();
         self.training = t.training;
+        // Until save 88 the dog was left on the ground it was got on, where
+        // it is found again.
+        if t.kennel.had {
+            self.kennel = t.kennel;
+        }
+        self.stable = t.stable;
+        for beast in &mut self.stable.beasts {
+            beast.bags.0 += box_base;
+        }
         self.quests.camp = t.leads;
         self.elven.camp = t.elven;
         self.blade.camp = t.blade;

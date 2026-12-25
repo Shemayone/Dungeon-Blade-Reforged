@@ -388,6 +388,7 @@ impl World {
         if let Some(label) = self.dog_line(pos) {
             lines.push(MenuLine::new(label, self.dog_look(), true, Action::Scratch));
         }
+        lines.extend(self.beast_lines(pos));
         let mut well = false;
         for &s in &cell.structures {
             let st = self.structure(s);

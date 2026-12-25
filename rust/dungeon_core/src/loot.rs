@@ -460,6 +460,20 @@ fn good_from(
         let percent = rng.range(least as i32, most as i32) as u32;
         out.extend(share(left.min(coined), percent));
     }
+    // After the coin is counted: what a roll leaves over is spent, so a
+    // swap any earlier would change all that is laid after it.
+    let mut spare = budget - spent(&out);
+    for find in &mut out {
+        let new = Find {
+            kind: cousin(rng, find.kind),
+            ..*find
+        };
+        let dearer = new.value() - find.value();
+        if dearer <= spare.max(0) {
+            spare -= dearer;
+            *find = new;
+        }
+    }
     out
 }
 
@@ -604,12 +618,7 @@ fn pieces(
                 ItemKind::Knife,
             ],
         )
-        .map(|f| {
-            vec![Find {
-                kind: cousin(rng, f.kind),
-                ..f
-            }]
-        }),
+        .map(|f| vec![f]),
         Good::Armour => geared(
             rng,
             &[
@@ -706,28 +715,20 @@ pub fn notable(rng: &mut Rng, burial: Burial) -> Find {
 }
 
 /// The weapon that lies in the ground in place of an old one now and then:
-/// one much like it, and worth about as much on the whole, so a grave is as
-/// rich as it was. It has dice of its own beside `rng`, which is left where
-/// it was, and the rest of the tomb comes out the same.
+/// one much like it, and worth about as much on the whole. A dearer one lies
+/// there only if the roll can pay for it (`good_from`). It has dice of its
+/// own beside `rng`, which is left where it was, and it takes as many cells
+/// of the chest as the old one did, so the rest of the field comes out the
+/// same.
 fn cousin(rng: &Rng, kind: ItemKind) -> ItemKind {
     use ItemKind::*;
     let mut own = Rng::new(rng.clone().next_u64() ^ 0x00C0_0517);
     match kind {
-        // 79 silver in iron between them, against 80 for a sword.
-        Sword => own.choose(&[
-            Sword, Sword, Falchion, Falchion, WarHammer, Flail, LongSword,
-        ]),
-        // 160, and so is a two-handed sword.
-        TwoHandedSword => own.choose(&[
-            TwoHandedSword,
-            TwoHandedSword,
-            TwoHandedSword,
-            LongSword,
-            LongSword,
-            GreatSword,
-        ]),
-        Mace => own.choose(&[Mace, Mace, ShortSword]),
-        Dagger => own.choose(&[Dagger, Dagger, Javelin]),
+        Sword => own.choose(&[Sword, Sword, Falchion, WarHammer, Flail]),
+        TwoHandedSword => own.choose(&[TwoHandedSword, TwoHandedSword, LongSword]),
+        TwoHandedAxe if own.percent(10) => GreatSword,
+        Mace if own.percent(25) => Javelin,
+        Dagger if own.percent(20) => ShortSword,
         other => other,
     }
 }
@@ -1195,6 +1196,46 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_weapon_in_a_grave_takes_the_room_of_the_old_one() {
+        let mut met = std::collections::BTreeSet::new();
+        let old = [
+            ItemKind::Sword,
+            ItemKind::TwoHandedSword,
+            ItemKind::TwoHandedAxe,
+            ItemKind::Mace,
+            ItemKind::Dagger,
+            ItemKind::Spear,
+        ];
+        let (mut before, mut after) = (0, 0);
+        for seed in 0..400 {
+            let rng = Rng::new(seed);
+            for kind in old {
+                let new = cousin(&rng, kind);
+                assert_eq!(new.grid_size(), kind.grid_size(), "{new:?} for {kind:?}");
+                before += kind.def().price;
+                after += new.def().price;
+                met.insert(new.def().name.as_str());
+            }
+        }
+        for name in [
+            "falchion",
+            "war hammer",
+            "flail",
+            "long sword",
+            "great sword",
+            "javelin",
+            "short sword",
+        ] {
+            assert!(met.contains(name), "no grave has a {name}");
+        }
+        assert!(after <= before, "{after} silver where {before} lay");
+        assert!(
+            after * 10 >= before * 9,
+            "{after} silver where {before} lay"
+        );
+    }
 
     #[test]
     fn coin_of_one_make_lies_in_as_few_stacks_as_it_takes() {

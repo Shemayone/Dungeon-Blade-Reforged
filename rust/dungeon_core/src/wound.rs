@@ -379,7 +379,7 @@ impl Health {
         self.dying.is_some()
     }
 
-    fn has_untreated_serious(&self, location: Location) -> bool {
+    pub(crate) fn has_untreated_serious(&self, location: Location) -> bool {
         self.wounds
             .iter()
             .any(|w| w.location == location && w.severity == Severity::Serious && !w.treated)

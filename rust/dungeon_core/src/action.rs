@@ -154,6 +154,8 @@ pub enum Action {
     Home(crate::homes::HomeDeal),
     /// Make a fuss of the dog.
     Scratch,
+    /// Get up on a horse or a mule, or see to one.
+    Beast(crate::beasts::BeastAct),
 }
 
 /// Costs in hundredths of a turn.
@@ -308,6 +310,7 @@ impl World {
                 self.count_party_finds(false);
             }
             self.hold_tally(action);
+            self.beasts_before(action, &mut events);
             let spent = self.resolve(action, &mut events);
             self.settle_tally(&mut events);
             if transfer {
@@ -345,6 +348,7 @@ impl World {
                     action,
                     Action::Move(_) | Action::Sneak(_) | Action::StepBack(_)
                 )
+                && self.riding().is_none()
                 && self.burden() != crate::carry::Burden::Unburdened;
             if !health.is_down() && !health.is_bleeding() && !self.toiling && !hauling {
                 self.player_mut().recover(spent.div_ceil(100), resting);
@@ -385,6 +389,7 @@ impl World {
         self.wild_settle(spent, &mut events);
         self.bush_settle(spent, &mut events);
         self.dog_settle(spent, &mut events);
+        self.beasts_settle(spent, &mut events);
         self.notice_prints(&mut events);
         self.notice_spots(&mut events);
         self.note_beasts_in_sight();
@@ -507,6 +512,7 @@ impl World {
             Action::Learn(who, rating) => self.learn(who, rating, events),
             Action::Home(deal) => self.home_deal(deal, events),
             Action::Scratch => self.scratch_dog(events),
+            Action::Beast(act) => self.beast_act(act, events),
             Action::Liquid(a) => self.resolve_liquid(a, events),
             Action::Blade(a) => self.blade_act(a, events),
             Action::Undead(cmd) => self.resolve_undead(cmd, events),
@@ -567,7 +573,10 @@ impl World {
         }
         // Nobody runs on no wind.
         let run = crate::puzzle::rules().run_stamina;
-        let gait = if gait == Gait::Run && self.player().stamina < run {
+        let rides = self.riding().is_some();
+        let gait = if rides {
+            gait
+        } else if gait == Gait::Run && self.player().stamina < run {
             events.push(Event::Message(
                 "You have no wind left to run on. You walk.".into(),
             ));
@@ -721,11 +730,24 @@ impl World {
             return cost::FREE;
         }
         let forewarned = self.known_trap_ahead(target).is_some();
-        // The load has its say before the feet do.
-        if !self.haul(events) {
+        if self.mule_balks(target, events) {
             return cost::FREE;
         }
-        let burden = self.burden();
+        // The load has its say before the feet do.
+        if !rides && !self.haul(events) {
+            return cost::FREE;
+        }
+        // In the saddle it is the beast's to carry, and its wind that goes.
+        let burden = if rides {
+            crate::carry::Burden::Unburdened
+        } else {
+            self.burden()
+        };
+        let gait = if rides && gait == Gait::Run && !self.gallops(events) {
+            Gait::Walk
+        } else {
+            gait
+        };
         let threats = self.adjacent_enemies();
         if careful {
             if threats.is_empty() {
@@ -761,7 +783,7 @@ impl World {
                 }
             }
         }
-        if gait == Gait::Run {
+        if gait == Gait::Run && !rides {
             self.player_mut().stamina -= run;
         }
         let pace = match gait {
@@ -770,14 +792,18 @@ impl World {
             Gait::Run => cost::STEP / 2,
             _ => cost::STEP,
         };
-        let step = self.step_time(pace, burden);
+        let step = if rides {
+            pace
+        } else {
+            self.step_time(pace, burden)
+        };
         // On a day of rain the crypts' shallows rise and drag at the legs.
         let step = if self.rain_in_the_shallows(target) {
             step * crate::road::rules().rain_wade_percent / 100
         } else {
             step
         };
-        let step = step * self.wild_pace(target) / 100;
+        let step = step * self.wild_pace(target) / 100 * self.step_percent(target) / 100;
         // Every step is heard, mail most of all.
         let (sound, loudness) = match gait {
             Gait::Sneak => (Sound::SneakStep, loud::SNEAK),
@@ -787,7 +813,8 @@ impl World {
             ),
             _ => (Sound::Step, loud::WALK),
         };
-        let mut loudness = loudness + self.mail_worn();
+        let sound = if rides { Sound::Hooves } else { sound };
+        let mut loudness = loudness + self.mail_worn() + self.hooves_loud();
         // Spore lung coughs at every step.
         if self.player().health.spore_lung {
             loudness += crate::roster::SPORE_NOISE;
@@ -1324,6 +1351,7 @@ impl World {
                 .hands
                 .iter()
                 .filter_map(|h| h.pack)
+                .chain(self.beasts().iter().map(|b| b.bags))
                 .filter(|c| self.pack_in_reach(*c)),
         );
         out

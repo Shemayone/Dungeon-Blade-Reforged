@@ -725,7 +725,7 @@ fn make(w: Written, quotes: &BTreeMap<String, String>, known: &Known) -> Result<
             w.see_also
                 .iter()
                 .map(|id| match known.titles.get(id) {
-                    Some(t) => format!("[[{id}|{t}]]"),
+                    Some(t) => format!("[[{id}|{}]]", fill(t)),
                     None => format!("[[{id}]]"),
                 })
                 .collect(),

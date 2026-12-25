@@ -259,7 +259,26 @@ impl Country {
     /// From the middle of one hexagon to the middle of the next: half of
     /// each, so a way is as long back as it was out.
     pub fn stretch(&self, from: Hex, to: Hex) -> Option<u64> {
-        Some((self.turns(from)? + self.turns(to)?) / 2)
+        self.stretch_at(from, to, |_| 100)
+    }
+
+    /// The same for somebody who takes so many percent of a walker's time
+    /// over a hexagon.
+    pub fn stretch_at(&self, from: Hex, to: Hex, pace: impl Fn(Hex) -> u32) -> Option<u64> {
+        let half = |h: Hex| Some(self.turns(h)? * pace(h) as u64);
+        Some((half(from)? + half(to)?) / 200)
+    }
+
+    /// The turns of the quickest way on foot, at such a pace.
+    pub fn paced(&self, from: Hex, to: Hex, pace: impl Fn(Hex) -> u32) -> Option<u64> {
+        let (way, _) = self.route(from, to)?;
+        let mut at = from;
+        let mut turns = 0;
+        for next in way {
+            turns += self.stretch_at(at, next, &pace)?;
+            at = next;
+        }
+        Some(turns)
     }
 
     fn search(&self, from: Hex) -> (Vec<Option<u64>>, Vec<Hex>) {
@@ -390,6 +409,8 @@ pub struct CountryText {
     pub whole: String,
     pub keys: String,
     pub keys_abroad: String,
+    /// The same with a horse or a mule along.
+    pub keys_mounted: String,
     pub known: String,
     pub after: String,
 }
@@ -684,6 +705,9 @@ impl World {
             Action::ComeIn => self.come_in(events),
             Action::Bivouac if self.country.at.is_some() => self.bivouac(events),
             Action::Forage if self.country.at.is_some() => self.forage(events),
+            Action::Beast(act) if self.country.at.is_some() => {
+                self.beast_act(act, events);
+            }
             _ if self.country.at.is_some() => say(events, &words().abroad),
             _ => events.push(Event::Blocked),
         }
@@ -704,11 +728,14 @@ impl World {
             return false;
         }
         let (here, camp) = (self.country_here(), self.at_camp());
+        self.beasts_gather(events);
+        self.mount_for_the_road(events);
         self.put_out_lights();
         if let Some(gate) = self.camp.gate {
             self.player_mut().pos = gate;
         }
         self.country.at = Some(here);
+        self.beasts_settle(1, events);
         self.country.from_camp = camp;
         self.country.walked = 0;
         self.set_on_trail(true);
@@ -727,13 +754,15 @@ impl World {
             say(events, &words().not_beside);
             return;
         }
-        let Some(turns) = m.stretch(from, to) else {
+        if m.stretch(from, to).is_none() {
             say(events, &words().no_crossing);
             return;
-        };
+        }
         if self.country.at.is_none() && !self.set_out(events) {
             return;
         }
+        // As they go now: up in the saddle since the gate, it may be.
+        let turns = self.stretch(from, to).unwrap_or(0);
         self.pass_on_foot(turns, events);
         if self.over.is_some() {
             return;
@@ -920,6 +949,7 @@ impl World {
         if at == map().camp() {
             self.leave_country();
             if from_camp {
+                self.beasts_arrive(events);
                 // Out for a walk and back: nobody keeps count of that.
                 say(
                     events,
@@ -946,6 +976,7 @@ impl World {
                     self.arrive_in_field(walked, events);
                 } else {
                     // Back among the mounds they were digging an hour ago.
+                    self.beasts_arrive(events);
                     say(events, &self.field_arrival(walked));
                     events.push(Event::Travelled { to_camp: false });
                     self.refresh_sight();

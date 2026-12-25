@@ -1144,7 +1144,7 @@ impl World {
     }
 
     /// What the village charges this looter of a price.
-    fn village_charge(&self, price: u32) -> u32 {
+    pub(crate) fn village_charge(&self, price: u32) -> u32 {
         (price * self.village_percent() + 50) / 100
     }
 
@@ -1171,7 +1171,7 @@ impl World {
         let extra = crate::jobs::text();
         let offer =
             |label: String, price: u32, service: Service, note: String, bar: Option<String>| {
-                let bar = bar.or_else(|| (price > funds).then(|| w_cannot_pay().to_string()));
+                let bar = bar.or_else(|| (price > funds).then(|| cannot_pay().to_string()));
                 Offer {
                     label,
                     price: (price > 0).then_some(price),
@@ -1195,6 +1195,7 @@ impl World {
                     out.push(offer(label, price, service, String::new(), None));
                 }
             }
+            out.extend(self.stable_offers(trader));
             return out;
         }
         for (fare, words) in &w.fare {
@@ -1442,7 +1443,7 @@ impl World {
     }
 }
 
-fn w_cannot_pay() -> &'static str {
+pub(crate) fn cannot_pay() -> &'static str {
     "You cannot pay for it."
 }
 

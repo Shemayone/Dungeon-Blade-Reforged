@@ -146,6 +146,7 @@
     whole: "Whole map",
     keys: "Arrows choose    Enter travels    Tab next field    + and - zoom    Drag to look round    Esc closes",
     keys_abroad: "Arrows choose    Enter travels    Tab next field    + and - zoom    R makes camp    G gathers herbs    Esc menu",
+    keys_mounted: "Arrows choose    Enter travels    Tab next field    + and - zoom    R makes camp    G gathers herbs    N mounts    Esc menu",
     known: "{known} of {all} burial grounds known",
     after: "after {title}",
 )

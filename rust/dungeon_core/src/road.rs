@@ -744,6 +744,7 @@ impl World {
         if self.weather() == Weather::Fog {
             modifiers.push(Modifier::new("fog", rules().fog_trail));
         }
+        modifiers.extend(self.seat_modifier());
         modifiers
     }
 

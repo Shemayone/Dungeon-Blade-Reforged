@@ -64,6 +64,10 @@ impl INode2D for Shadows {
                 }
             }
         }
+        for (i, beast, pos, offset) in game.beasts_stand() {
+            let at = anchor(&mut canvas, pos, offset, 30.);
+            game.art_of_beast(&mut canvas, i, beast, at, game.beast_faces_right(i));
+        }
         if let Some((pos, offset)) = game.dog_stands() {
             let at = anchor(&mut canvas, pos, offset, 30.);
             game.art_of_dog(&mut canvas, at);
@@ -93,6 +97,10 @@ impl INode2D for Shadows {
             }
             let at = anchor(&mut canvas, pos, figure.offset, 30.);
             if id == ActorId::PLAYER {
+                if let Some((i, beast)) = game.mount() {
+                    game.art_of_beast(&mut canvas, i, beast, at, figure.right);
+                }
+                let at = at + game.seat();
                 // A single silhouette. Projecting each piece of armour would
                 // multiply opacity anywhere the clothing overlaps the body.
                 let look = world.background().map(background_slug);

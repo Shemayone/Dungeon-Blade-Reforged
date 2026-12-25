@@ -166,6 +166,10 @@ Deer, rabbits, foxes and boar live in the woods and on the land beside them. The
 
 ![Deer, a rabbit and a fox under the oaks](docs/play/wild-animals.webp)
 
+**Horses and mules.** The smith in the village down the road sells both. Either will follow you with saddlebags on, and either will carry you if the load allows. A horse halves the walk over open ground and can gallop, but it shies at the dead and wants oats where there is no grass. A mule is slower, carries more and minds nothing. They wait outside while you are in a mound, and somebody may find them there. In camp the traders buy straight out of the bags.
+
+![A looter riding over the moor with a mule behind](docs/play/horses.webp)
+
 ![In an oak wood of the open country](docs/play/open-country.webp)
 
 ![The map of a meadow with the river through it](docs/play/open-country-map.webp)
@@ -222,6 +226,7 @@ Every key can be changed under **Options**. These are the defaults.
 | 1, 2 | Use or draw what hangs at the belt |
 | S / J / V | Sneak / run / pace (careful, usual, hasty) |
 | < or > | Take the stair you stand on |
+| N | Mount, get down, or whistle for a horse or mule that stands off |
 | M | The map of the level (in camp, of the country); click to walk there |
 | G | On the map of the country: look for herbs on the hexagon you stand on |
 | Enter, < | On the map of the country: go down onto the ground of the hexagon you stand on, and back to the map |
