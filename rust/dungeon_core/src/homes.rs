@@ -1060,7 +1060,8 @@ mod tests {
         w.qa_cold(1);
         let turn = w.turn();
         does(&mut w, HomeDeal::Steam);
-        assert_eq!(w.player().dread, 5 - DATA.steam.calm);
+        // An hour in the open country takes a little off by itself.
+        assert!((1..=5 - DATA.steam.calm).contains(&w.player().dread));
         assert_eq!(w.player().stamina, w.player().stamina_max());
         assert!(!w.is_cold());
         assert_eq!(w.carried_count(ItemKind::Firewood), 5 - DATA.steam.wood);

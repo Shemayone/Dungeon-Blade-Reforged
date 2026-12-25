@@ -161,21 +161,25 @@ fn ground_kind(level: &dungeon_core::Level, x: i32, y: i32) -> Option<i32> {
         dungeon_core::Cover::Plough => Some(PLOUGH),
         cover => Some(cover as i32),
     };
+    // What grows on that many sides of a tile.
+    let round = |sides: usize| {
+        let all: Vec<i32> = dungeon_core::Dir8::ALL[..4]
+            .iter()
+            .filter_map(|d| cover(level.tile(x + d.delta().0, y + d.delta().1)))
+            .collect();
+        let often = |k: &&i32| all.iter().filter(|o| o == k).count() >= sides;
+        all.iter().find(often).copied()
+    };
     match level.tile(x, y) {
         Tile::Bog { .. } => Some(BOG),
         Tile::Water { deep } => Some(BOG + 1 + i32::from(deep)),
         Tile::Boards { water } => Some(BOG + i32::from(water)),
         Tile::Crag { .. } => Some(ROCK),
         // A tree stands in what grows on both sides of it.
-        Tile::Tree { .. } => {
-            let round: Vec<i32> = dungeon_core::Dir8::ALL[..4]
-                .iter()
-                .filter_map(|d| cover(level.tile(x + d.delta().0, y + d.delta().1)))
-                .collect();
-            let twice = |k: &&i32| round.iter().filter(|o| o == k).count() > 1;
-            round.iter().find(twice).copied()
-        }
-        tile => cover(tile),
+        Tile::Tree { .. } => round(2),
+        // One bare tile in the middle of it would be a hole and no clearing.
+        tile @ Tile::Grass { .. } => cover(tile).or_else(|| round(4)),
+        _ => None,
     }
 }
 
@@ -2087,6 +2091,11 @@ mod tests {
             "nothing on heather"
         );
         assert!(ground_corners(&level, 3, 3).is_empty());
+        // One bare tile in the middle of heather is heather too.
+        for (x, y) in [(3, 2), (2, 3)] {
+            level.set_tile(x, y, Cover::Heather.over(0));
+        }
+        assert_eq!(ground_layers(&level, 2, 2), [(Cover::Heather as i32, 15)]);
         // Not over a road, nor both ways where two kinds meet.
         level.set_tile(2, 2, Tile::Path);
         assert!(ground_corners(&level, 2, 2).is_empty());

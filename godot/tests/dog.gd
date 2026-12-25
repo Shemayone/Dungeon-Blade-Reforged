@@ -2,7 +2,8 @@ extends RefCounted
 
 # The marsh and the dog: the log way over the mire, a trap woven at a willow,
 # set in the shallows and emptied, and Bryde's dog, who points at game,
-# growls at what is no game, is scratched, and lies by the fire at night.
+# growls at what is no game, is scratched, and lies by the fire at night. Last
+# an hour in Osk's hut of hot stones.
 
 static func run(test: Node) -> void:
 	var game: Node = test.game
@@ -83,7 +84,7 @@ static func run(test: Node) -> void:
 
 	# What his nose tells.
 	game.dog_line("game")
-	await test._key(KEY_SPACE)
+	await test._key(KEY_KP_5)
 	await _wait(test, 0.3)
 	await test._shot("08_he_points")
 	print(game.dog_line(""))
@@ -91,7 +92,9 @@ static func run(test: Node) -> void:
 		return test._fail("He has it in his nose. " + game.dog_line(""))
 	test._alone()
 
-	# A fuss.
+	# A fuss, one step nearer.
+	await test._key(KEY_LEFT)
+	await _wait(test, 0.4)
 	var by: Vector2 = game.dog_beside()
 	await test._click(640 + by.x * 64, 360 + by.y * 64, MOUSE_BUTTON_RIGHT)
 	if not game.context_line().contains("Scratch Burr"):
@@ -102,11 +105,36 @@ static func run(test: Node) -> void:
 	# A night out with him.
 	game.bushcraft_line("night")
 	game.bushcraft_line("fire")
-	await test._key(KEY_SPACE)
+	await test._key(KEY_KP_5)
 	await _wait(test, 0.4)
 	await test._shot("10_by_the_fire")
 	game.dog_line("hungry")
 	print(game.dog_line(""))
+
+	# An hour over the stones at Osk's.
+	game.bushcraft_line("morning")
+	test._alone()
+	await test._up_to_the_map()
+	game.home_line("trapper")
+	await _wait(test, 0.2)
+	await test._key(KEY_ENTER)
+	await _wait(test, 0.4)
+	test._alone()
+	game.home_line("morning")
+	game.home_line("door")
+	game.bushcraft_line("cold")
+	game.bushcraft_line("wood 3")
+	await _wait(test, 0.3)
+	await test._shot("11_osks_yard")
+	if not game.do_in_reach("Talk"):
+		return test._fail("Osk is at home.")
+	await _wait(test, 0.3)
+	await test._shot("12_a_hut_to_ask_about")
+	await test._say("Is that hut warm?")
+	await _wait(test, 0.4)
+	await test._shot("13_steamed")
+	if not game.bushcraft_line("").begins_with("cold 0 "):
+		return test._fail("The stones drive the cold out. " + game.bushcraft_line(""))
 	await test._finish()
 
 
