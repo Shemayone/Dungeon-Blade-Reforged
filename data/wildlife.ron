@@ -97,6 +97,13 @@
         gives_up: 260, rests: 700,
         // How often in a hundred it finds somebody asleep without a fire.
         to_a_sleeper: 60,
+        // With no looter on its mind it goes for a sheep or a deer within so
+        // many tiles, which run from it within the second, on so many turns
+        // in a hundred. One kill feeds a pack for so many turns.
+        hunts: 16, feared: 4, wary: 30, fed: 8640,
+        // What the first one a looter kills in a day adds to the village's
+        // opinion.
+        thanks: 1,
     ),
     // A fox goes for a rabbit within this many tiles, a rabbit runs from
     // a fox within the second, on so many turns in a hundred. Fed, the fox

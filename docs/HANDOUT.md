@@ -541,6 +541,8 @@ Append an entry here for each part if you cannot write to the design document's 
 - **The words on the meadow spoke of sheep and there were none.** Flocks of four to seven now graze on meadows, three to a hexagon, and one on the hills and on farmland. They let a looter come within 3 tiles and run 12.
 - **They are the easiest meat in the country, and the dearest.** Every one has a notch in its ear. Killing one takes 2 off the village's opinion, on a scale from -10 to 10, whether anybody saw it or not. The same opinion sets prices and beds, so a looter who eats mutton for a week is turned away at the alehouse.
 - **Three cuts of meat and a fleece,** which the outfitter buys for 4 silver without asking. Three fleeces make a blanket.
+- **Wolves hunt.** A pack with no looter on its mind goes for a sheep or a deer within 16 tiles, and one kill feeds it for a day. What it leaves can be butchered and costs no opinion.
+- **The first wolf a looter kills in a day adds 1 to the village's opinion,** so there is a way back for whoever has eaten mutton, and a reason to go after a pack.
 - **The looter's dog lets them be.** He neither points at them nor hunts them.
 
 ### Farmland and water, 25 December 2026

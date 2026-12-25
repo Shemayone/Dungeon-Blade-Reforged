@@ -2196,6 +2196,8 @@
                         "By night, or after a looter who is bleeding, a pack that notices somebody within 14 tiles howls and follows 6 tiles off. After about 25 turns it comes in from more than one side.",
                         "It does not come within 3 tiles of a burning campfire. With a light in the hand each wolf dares only 2 times in 100 each turn.",
                         "It gives up after 260 turns, or 60 tiles from where it began.",
+                        "With no looter on its mind a pack goes for [[sheep]] or [[deer]] within 16 tiles. One kill feeds it for a day.",
+                        "The first wolf a looter kills in a day adds 1 to the village's opinion.",
                     ],
                 ),
                 (
@@ -2287,6 +2289,7 @@
                         "Sheep let a looter come within 3 tiles, and then run no further than about 12.",
                         "A dog of the looter's own takes no notice of them.",
                         "Each one killed takes 2 off what the village thinks of the looter, who saw it or not. Its notch is known.",
+                        "[[wolf|Wolves]] take them where both live on a hexagon. What a wolf has killed is nobody's fault, and can be butchered.",
                     ],
                 ),
             ],

@@ -117,6 +117,11 @@ struct Wolf {
     gives_up: u64,
     rests: u64,
     to_a_sleeper: u32,
+    hunts: u32,
+    feared: u32,
+    wary: u32,
+    fed: u64,
+    thanks: i8,
 }
 
 #[derive(Debug, Deserialize)]
@@ -141,6 +146,8 @@ struct Words {
     wolves_go: String,
     wolves_to_a_sleeper: String,
     fox_kills: String,
+    wolves_kill: (String, String),
+    wolf_dead: String,
     marked: String,
     no_edge: String,
     out_of_reach: String,
@@ -772,8 +779,16 @@ impl World {
             return Some(1);
         }
         let spent = match way.kind {
-            ActorKind::Rabbit => self.fears_the_fox(id, events),
+            ActorKind::Rabbit => {
+                let r = &RULES.fox;
+                self.fears(id, ActorKind::Fox, r.feared, r.wary, events)
+            }
+            ActorKind::Sheep | ActorKind::Deer => {
+                let r = &RULES.wolf;
+                self.fears(id, ActorKind::Wolf, r.feared, r.wary, events)
+            }
             ActorKind::Fox => self.fox_hunts(id, events),
+            ActorKind::Wolf => self.wolves_hunt(id, events),
             _ => None,
         };
         Some(spent.unwrap_or_else(|| self.beast_grazes(id, way, events)))
@@ -1078,20 +1093,41 @@ impl World {
             .map(|(_, id)| id)
     }
 
-    fn fears_the_fox(&mut self, id: ActorId, events: &mut Vec<Event>) -> Option<u32> {
+    /// Whether one that is hunted has smelt its hunter in time.
+    fn fears(
+        &mut self,
+        id: ActorId,
+        hunter: ActorKind,
+        near: u32,
+        wary: u32,
+        events: &mut Vec<Event>,
+    ) -> Option<u32> {
         let here = self.actor(id).pos;
-        let fox = self.nearest(ActorKind::Fox, here, RULES.fox.feared)?;
-        let from = self.actor(fox).pos;
+        let hunter = self.nearest(hunter, here, near)?;
+        let from = self.actor(hunter).pos;
         self.whim(id)
-            .percent(RULES.fox.wary)
+            .percent(wary)
             .then(|| self.take_flight(id, from, events))
             .map(|()| 1)
     }
 
+    /// Whether a hunter has eaten so lately that nothing tempts it.
+    fn is_fed(&self, id: ActorId, turns: u64) -> bool {
+        let fed = self.actor(id).mind.arrived_at;
+        fed.is_some_and(|at| self.time < at + turns * TURN)
+    }
+
+    /// It is upon its prey, and has eaten.
+    fn brings_down(&mut self, id: ActorId, prey: ActorId) -> u32 {
+        self.actors[prey.0 as usize].alive = false;
+        self.settle_down(id);
+        self.actors[id.0 as usize].mind.arrived_at = Some(self.time);
+        cost::STEP * 2
+    }
+
     fn fox_hunts(&mut self, id: ActorId, events: &mut Vec<Event>) -> Option<u32> {
         let r = &RULES.fox;
-        let fed = self.actor(id).mind.arrived_at;
-        if fed.is_some_and(|at| self.time < at + r.fed * TURN) {
+        if self.is_fed(id, r.fed) {
             return None;
         }
         let here = self.actor(id).pos;
@@ -1103,10 +1139,42 @@ impl World {
         if self.wild_news(id) && self.is_visible(at) {
             say(events, &WORDS.fox_kills);
         }
-        self.actors[rabbit.0 as usize].alive = false;
-        self.settle_down(id);
-        self.actors[id.0 as usize].mind.arrived_at = Some(self.time);
-        Some(cost::STEP * 2)
+        Some(self.brings_down(id, rabbit))
+    }
+
+    /// Wolves with no looter on their mind go for sheep, and for deer. One
+    /// kill feeds the pack, and is left lying when they have done with it.
+    fn wolves_hunt(&mut self, id: ActorId, events: &mut Vec<Event>) -> Option<u32> {
+        let r = &RULES.wolf;
+        if self.is_fed(id, r.fed) {
+            return None;
+        }
+        let here = self.actor(id).pos;
+        let prey = [ActorKind::Sheep, ActorKind::Deer]
+            .into_iter()
+            .find_map(|kind| self.nearest(kind, here, r.hunts))?;
+        let (kind, at) = (self.actor(prey).kind, self.actor(prey).pos);
+        if !here.is_adjacent(at) {
+            return self.step_toward(id, at, events);
+        }
+        if self.wild_news(id) && self.is_visible(at) {
+            let line = if kind == ActorKind::Sheep {
+                &WORDS.wolves_kill.0
+            } else {
+                &WORDS.wolves_kill.1
+            };
+            say(events, line);
+        }
+        let pack = self.herd_of(id);
+        let lying = StructureKind::Carcass(self.carcass_of(prey));
+        let spent = self.brings_down(id, prey);
+        for one in pack {
+            self.actors[one.0 as usize].mind.arrived_at = Some(self.time);
+        }
+        let today = self.today() as u32;
+        let dead = self.spawn_structure(lying, at);
+        self.structures[dead.0 as usize].base_turns = today;
+        Some(spent)
     }
 
     /// One that hangs in a snare is one fewer on the ground.
@@ -1129,10 +1197,20 @@ impl World {
         self.village_thinks(-RULES.sheep, events);
     }
 
-    /// An animal has been brought down, by whoever or whatever.
-    pub(crate) fn beast_falls(&mut self, id: ActorId, at: GridPos) {
-        let kind = self.actor(id).kind;
-        let carcass = match kind {
+    /// A wolf fewer among the flocks, which is worth something to the
+    /// village once a day.
+    pub(crate) fn a_wolf_is_killed(&mut self, events: &mut Vec<Event>) {
+        let today = self.today();
+        let wolves = self.wildlife.killed.iter();
+        if wolves.filter(|k| **k == (ActorKind::Wolf, today)).count() == 1 {
+            say(events, &WORDS.wolf_dead);
+            self.village_thinks(RULES.wolf.thanks, events);
+        }
+    }
+
+    /// What an animal leaves on the ground.
+    fn carcass_of(&self, id: ActorId) -> Carcass {
+        match self.actor(id).kind {
             ActorKind::Deer if self.is_stag(id) => Carcass::Stag,
             ActorKind::Deer => Carcass::Hind,
             ActorKind::Rabbit => Carcass::Rabbit,
@@ -1144,7 +1222,12 @@ impl World {
             ActorKind::Duck => Carcass::Duck,
             ActorKind::Sheep => Carcass::Sheep,
             _ => Carcass::Boar,
-        };
+        }
+    }
+
+    /// An animal has been brought down, by whoever or whatever.
+    pub(crate) fn beast_falls(&mut self, id: ActorId, at: GridPos) {
+        let (kind, carcass) = (self.actor(id).kind, self.carcass_of(id));
         let today = self.today();
         self.wildlife.killed.push((kind, today));
         let at = self.dog_fetches(carcass, at);
@@ -1900,6 +1983,30 @@ mod tests {
             "nature makes that good itself"
         );
         assert!(w.fox_hunts(fox, &mut events).is_none());
+    }
+
+    #[test]
+    fn wolves_take_a_sheep_and_the_village_likes_them_dead() {
+        let mut w = alone(7);
+        let ewe = put(&mut w, ActorKind::Sheep, 20);
+        let at = w.free_near(w.actor(ewe).pos, 1).unwrap();
+        let wolf = w.spawn_actor(ActorKind::Wolf, at).unwrap();
+        let mut events = Vec::new();
+        assert!(w.wolves_hunt(wolf, &mut events).is_some());
+        assert!(!w.actor(ewe).alive);
+        let sheep = StructureKind::Carcass(Carcass::Sheep);
+        assert!(w.structures().any(|(_, s)| s.kind == sheep));
+        assert!(w.wildlife.killed.is_empty() && !said(&events, &WORDS.marked));
+        let other = put(&mut w, ActorKind::Sheep, 20);
+        assert!(w.wolves_hunt(wolf, &mut events).is_none(), "fed");
+        assert!(w.actor(other).alive);
+        // One wolf a day gets about, and no more.
+        let thought = w.village_word();
+        w.hurt_creature(wolf, 9, &mut events);
+        assert!(said(&events, &WORDS.wolf_dead));
+        let second = w.spawn_actor(ActorKind::Wolf, at).unwrap();
+        w.hurt_creature(second, 9, &mut events);
+        assert_eq!(w.village_word(), thought + RULES.wolf.thanks);
     }
 
     #[test]

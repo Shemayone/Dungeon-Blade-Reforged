@@ -44,6 +44,9 @@
     wolves_to_a_sleeper: "Something breathes, and it is not you. There is no fire, and there are wolves round the place where you lie.",
     fox_kills: "The fox pounces, and comes up with a rabbit hanging from its jaws.",
 
+    // A sheep, and a deer.
+    wolves_kill: ("The wolves have a sheep down before the others have finished turning round.", "The wolves have a deer by the leg, and then by the throat."),
+    wolf_dead: "That is one that will not be among the sheep tonight. The village will hear of it.",
     marked: "There is a notch cut in its ear, and in the village they know every notch. It will get about.",
 
     no_edge: "It wants a blade to open it: a knife, a dagger, a sword or an axe.",
