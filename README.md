@@ -168,7 +168,7 @@ Deer, rabbits, foxes and boar live in the woods and on the land beside them. The
 
 **Horses and mules.** The smith in the village down the road sells both. Either will follow you with saddlebags on, and either will carry you if the load allows. A horse halves the walk over open ground and can gallop, but it shies at the dead and wants oats where there is no grass. A mule is slower, carries more and minds nothing. They wait outside while you are in a mound, and somebody may find them there. In camp the traders buy straight out of the bags.
 
-![A rider on the moor with a loaded mule behind](docs/play/horses.webp)
+![A looter riding over the moor with a mule behind](docs/play/horses.webp)
 
 ![In an oak wood of the open country](docs/play/open-country.webp)
 
