@@ -441,7 +441,7 @@ impl World {
     // ---- the bags ----------------------------------------------------------
 
     /// The beast whose saddlebags a storage is.
-    pub(crate) fn bags_of(&self, c: ContainerId) -> Option<usize> {
+    pub fn bags_of(&self, c: ContainerId) -> Option<usize> {
         self.stable.beasts.iter().position(|b| b.bags == c)
     }
 

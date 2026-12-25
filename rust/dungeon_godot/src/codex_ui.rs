@@ -23,7 +23,7 @@ const QUOTE: &str = "#d8c9a6";
 const ROW: &str = "#1b3130";
 const ROW_ALT: &str = "#142423";
 const HEAD: &str = "#3a2a1a";
-const TITLE_FONT: &str = "res://front/Jacquard24.ttf";
+const TITLE_FONT: &str = "res://front/NewRocker.ttf";
 
 /// A chapter with no more articles than this shows all of them when it
 /// opens. A longer one shows its groups, which open one by one.
@@ -113,7 +113,7 @@ impl IControl for CodexUi {
         if let Ok(font) = try_load::<godot::classes::Font>(TITLE_FONT) {
             name.add_theme_font_override("font", &font);
         }
-        name.add_theme_font_size_override("font_size", 34);
+        name.add_theme_font_size_override("font_size", 30);
         name.add_theme_color_override("font_color", Color::from_html(GOLD).unwrap());
         left.add_child(&name);
         let mut search = LineEdit::new_alloc();
@@ -654,7 +654,7 @@ fn picture(a: &Article) -> Option<String> {
 /// The article as BBCode, with its picture beside the opening quote.
 fn render(a: &Article, picture: Option<&str>) -> String {
     let mut out = format!(
-        "[font={TITLE_FONT}][font_size=40][color={GOLD}]{}[/color][/font_size][/font]\n",
+        "[font={TITLE_FONT}][font_size=34][color={GOLD}]{}[/color][/font_size][/font]\n",
         escape(&a.title)
     );
     out += &trail(a);
@@ -691,7 +691,7 @@ fn render(a: &Article, picture: Option<&str>) -> String {
             }
             Block::Heading(h) => {
                 out += &format!(
-                    "\n[font={TITLE_FONT}][font_size=28][color={GOLD}]{}[/color][/font_size][/font]\n",
+                    "\n[font={TITLE_FONT}][font_size=25][color={GOLD}]{}[/color][/font_size][/font]\n",
                     escape(h)
                 );
             }

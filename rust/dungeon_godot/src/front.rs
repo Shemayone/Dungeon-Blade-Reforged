@@ -91,7 +91,7 @@ impl Page {
     }
 
     pub fn heading(&self, x: f32, y: f32, s: &str, size: i32) {
-        let size = (size + 5).max(24);
+        let size = (size + 2).max(21);
         self.c
             .draw_string_ex(&self.title, Vector2::new(x, y), s)
             .font_size(size)
@@ -103,7 +103,7 @@ impl Page {
     pub fn fit_center(&self, area: Rect2, s: &str, mut size: i32, color: Color) {
         while size > 8 {
             let (font, px) = if size >= 20 {
-                (&self.title, size + 8)
+                (&self.title, size + 5)
             } else {
                 (&self.body, size + 5)
             };
@@ -132,7 +132,7 @@ impl Page {
 
     pub fn center(&self, area: Rect2, s: &str, size: i32, color: Color) {
         let (font, size) = if size >= 20 {
-            (&self.title, size + 8)
+            (&self.title, size + 5)
         } else {
             (&self.body, size + 5)
         };
