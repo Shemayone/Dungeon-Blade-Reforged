@@ -108,6 +108,8 @@ statuses! {
     Drained "drained" Bad,
     BreathGiven "breath_given" Bad,
     Chilled "chilled" Bad,
+    Cold "cold" Bad,
+    Freezing "freezing" Bad,
     Weakened "weakened" Bad,
     StrengthOwed "strength_owed" Bad,
     Cursed "cursed" Bad,
@@ -515,6 +517,11 @@ impl World {
         if health.chilled > 0 {
             let n = i32::from(health.chilled);
             add(Status::Chilled, new().set("pool", 2 * n).signed("n", -n));
+        }
+        if self.is_freezing() {
+            add(Status::Freezing, new());
+        } else if self.is_cold() {
+            add(Status::Cold, new());
         }
         if health.sore_head {
             let left = self.camp().sore_until.saturating_sub(self.turn());
@@ -943,6 +950,7 @@ impl World {
                 p.character.set_thirst(0);
                 p.character.set_fear(0);
                 p.stamina = p.stamina_max();
+                self.qa_cold(0);
                 self.meetings.mood = 0;
                 self.refresh_mood();
             }
@@ -974,6 +982,7 @@ impl World {
                 self.pace = if strong { Pace::Hasty } else { Pace::Careful };
                 self.camp.sore_until = now + 300;
                 self.brew.tipsy_until = now + 100;
+                self.qa_cold(if strong { 2 } else { 1 });
                 let half = (self.nerve() + 1) / 2;
                 let p = self.player_mut();
                 p.stamina = 0;

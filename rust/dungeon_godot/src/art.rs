@@ -10,8 +10,10 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use dungeon_core::below::Dweller;
+use dungeon_core::bushcraft::Raised;
 use dungeon_core::gate::Fallen;
 use dungeon_core::jobs::Sought;
+use dungeon_core::spots::Spot;
 use dungeon_core::wildlife::Carcass;
 use dungeon_core::{
     vergevil::Bed, Dressing, Item, ItemKind, OpenState, Prop, Scenery, Structure, StructureKind,
@@ -355,6 +357,9 @@ impl Barrow {
 }
 
 /// The strip of a wild animal: standing twice, at a run, dead, feeding.
+/// A frame of `surface/spots.png`.
+pub(crate) const SPOT: Vector2 = Vector2::new(64., 96.);
+
 fn carcass_sheet(what: Carcass) -> &'static str {
     match what {
         Carcass::Stag => "creatures/deer",
@@ -362,6 +367,11 @@ fn carcass_sheet(what: Carcass) -> &'static str {
         Carcass::Rabbit => "creatures/rabbit",
         Carcass::Fox => "creatures/fox",
         Carcass::Boar => "creatures/boar",
+        Carcass::Wolf => "creatures/wolf",
+        Carcass::Bear => "creatures/bear",
+        Carcass::Elk => "creatures/elk",
+        Carcass::Grouse => "creatures/grouse",
+        Carcass::Duck => "creatures/duck",
     }
 }
 
@@ -701,6 +711,44 @@ impl Art {
         self.blit_sheet_tinted(c, carcass_sheet(what), 3, at, mirrored, tint)
     }
 
+    /// What the looter has put up in the open country: a fire or the ash of
+    /// one, a snare set or sprung (each `live` or not), or a lean-to, whose
+    /// foot is the bottom of its tile.
+    pub fn raised(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        what: Raised,
+        live: bool,
+        highlight: bool,
+        beat: u32,
+        at: Vector2,
+    ) -> bool {
+        match what {
+            Raised::Fire => {
+                let frame = if live { 12 + beat % 2 } else { 14 };
+                self.blit_sheet(c, "surface/features", frame, at, false)
+            }
+            Raised::Snare => {
+                let frame = u32::from(!live) + 2 * u32::from(highlight);
+                self.blit_sheet(c, "surface/snare", frame, at, false)
+            }
+            Raised::LeanTo => {
+                let Some(sheet) = self.sheet("surface/raised") else {
+                    return false;
+                };
+                const SIZE: Vector2 = Vector2::new(64., 56.);
+                let corner = at + Vector2::new((TILE - SIZE.x) / 2., TILE - SIZE.y);
+                let source = Vector2::new(highlight as u32 as f32 * SIZE.x, 0.);
+                c.draw_texture_rect_region(
+                    &sheet,
+                    Rect2::new(corner, SIZE),
+                    Rect2::new(source, SIZE),
+                );
+                true
+            }
+        }
+    }
+
     /// A wild animal with its nose in the grass.
     pub fn feeding(
         &self,
@@ -721,6 +769,21 @@ impl Art {
         at: Vector2,
     ) -> bool {
         self.blit_sheet(c, fallen_sheet(who), highlight as u32, at, false)
+    }
+
+    /// A small place of the open country. The tile it stands on is the
+    /// middle of the foot of its frame.
+    pub fn spot(&self, c: &mut Gd<CanvasItem>, spot: Spot, highlight: bool, at: Vector2) -> bool {
+        let Some(sheet) = self.sheet("surface/spots") else {
+            return false;
+        };
+        let source = Rect2::new(
+            Vector2::new(spot as u32 as f32, f32::from(u8::from(highlight))) * SPOT,
+            SPOT,
+        );
+        let corner = at + Vector2::new((TILE - SPOT.x) / 2., TILE - SPOT.y);
+        c.draw_texture_rect_region(&sheet, Rect2::new(corner, SPOT), source);
+        true
     }
 
     /// Whoever a job of the village leads to, as they are found.
@@ -1236,6 +1299,8 @@ impl Art {
                     | StructureKind::Carcass(_)
                     | StructureKind::Landmark(_)
                     | StructureKind::PitGrave
+                    | StructureKind::Raised(_)
+                    | StructureKind::Spot(_)
                     | StructureKind::Building(_)
                     | StructureKind::BuildingPart
                     | StructureKind::Prop(_)

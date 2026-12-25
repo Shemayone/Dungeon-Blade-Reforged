@@ -476,7 +476,7 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
             c.draw_rect(part(at, s, 0.05, 0.3, 0.9, 0.55), rgb(98, 98, 100));
             c.draw_rect(part(at, s, 0.15, 0.38, 0.7, 0.2), rgb(146, 146, 148));
         }
-        StructureKind::Prop(_) => {
+        StructureKind::Raised(_) | StructureKind::Spot(_) | StructureKind::Prop(_) => {
             c.draw_rect(part(at, s, 0.2, 0.3, 0.6, 0.6), rgb(120, 90, 56));
         }
         StructureKind::Signpost => {
@@ -984,10 +984,23 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::CastleKey
         | K::RawMeat
         | K::RoastMeat
+        | K::Firewood
+        | K::Berries
+        | K::Mushrooms
+        | K::RawFish
+        | K::RoastFish
+        | K::SmokedMeat
+        | K::Honeycomb
+        | K::FishingRod
         | K::DeerHide
         | K::BoarHide
         | K::FoxPelt
         | K::RabbitSkin
+        | K::ElkHide
+        | K::WolfPelt
+        | K::BearPelt
+        | K::Feathers
+        | K::Snare
         | K::BladePiece
         | K::Salt
         | K::Wax

@@ -118,6 +118,9 @@ pub fn standing_modifiers(character: &Character, skill: Skill) -> Vec<Modifier> 
     if character.blade_hunger() {
         all.push(Modifier::new("the hungry sword", -1));
     }
+    if character.cold() {
+        all.push(Modifier::new(&crate::bushcraft::words().cold_modifier, -1));
+    }
     if character.mood_check() != 0 {
         all.push(Modifier::new(
             &crate::provisions::mood_text().modifier,

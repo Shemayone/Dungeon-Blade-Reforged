@@ -1,0 +1,58 @@
+// Living out in the open country: wood, fire, shelter, food, and the cold.
+// The rules are in bushcraft.rs, the words in data/text/bushcraft.ron. A
+// day is 3,600 turns of light and 5,040 of dark.
+(
+    wood: (
+        // Picking dead branches up, and cutting a log or a tree up with an
+        // axe or a handaxe: turns, pieces, and the stamina it takes.
+        gather_turns: 10, gathered: 1,
+        chop_turns: 60, chopped: 3, chop_stamina: 3,
+    ),
+    fire: (
+        // Pieces of wood to lay one, the turns that takes, and the turns
+        // each piece burns. No fire holds more than most.
+        wood: 2, turns: 30, burns: 900, most: 5400,
+        light: 6,
+        // Tiles within which it warms.
+        warms: 2,
+    ),
+    lean_to: (wood: 4, turns: 240, days: 12),
+    // Days before a berry bush or a patch of mushrooms has grown again.
+    again_days: 8,
+    // Handfuls that make a day's food, and days they keep.
+    handfuls: 3,
+    berries_keep: 5,
+    // How often in a hundred a mushroom nobody was sure of sickens.
+    false_cep: 45,
+    // Days meat and fish keep once they are roast. Smoked, they keep for good.
+    roast_keeps: 4,
+    fish: (
+        // Turns to a try, and how many a day a hexagon has to give.
+        turns: 90, a_day: 5,
+        // What deep water, rain, and dawn or dusk each add to a try.
+        deep: 1, rain: 1, dusk: 1,
+    ),
+    // Turns over a burning fire, for so many pieces at the most.
+    smoke: (turns: 300, pieces: 4),
+    snare: (
+        turns: 40,
+        // How often in a hundred one takes something in a night, and what a
+        // path of the animals or a tree beside it adds.
+        catches: 20, on_a_path: 25, by_cover: 10,
+        // Each other snare within so many tiles takes off so much.
+        apart: 10, crowded: 12,
+    ),
+    cold: (
+        // Tenths of a point a turn: by night, and on top of it for rain by
+        // day or night, for wind by night, and for standing in water.
+        night: 10, rain: 7, wind: 4, water: 10,
+        // What a dry day, a roof or the camp takes off, what a hide in the
+        // pack or a lean-to does, and what a fire does.
+        eases: 15, hide: 3, shelter: 6, fire: 60,
+        // Cold from here on: 1 off every check. Freezing from here on: a
+        // light wound, and another each time so much more has come on.
+        cold: 15000, freezing: 42000, step: 14000,
+    ),
+    // Dread that a night by a fire and under a roof of branches takes off.
+    good_night: 1,
+)

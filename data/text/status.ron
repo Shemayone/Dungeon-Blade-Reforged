@@ -134,6 +134,18 @@
             effects: ["-1 to attacks, Defence and most skill checks."],
             ends: ["Passes during the day."],
         ),
+        "cold": (
+            name: "Cold",
+            about: "The night has got in under your clothes.",
+            effects: ["-1 to every check."],
+            ends: ["Warm yourself at a fire, or wait for a dry day.", "It gets no worse under a roof."],
+        ),
+        "freezing": (
+            name: "Freezing",
+            about: "You have stopped shivering, which is worse.",
+            effects: ["-1 to every check.", "A light wound before long, and more after it."],
+            ends: ["Get to a fire."],
+        ),
         "tipsy": (
             name: "Tipsy",
             about: "Strong spirits are warming you.",

@@ -22,6 +22,9 @@
     // Per-roll chance to keep a gift and chance of one extra roll per
     // burial. A meagre grave can be bare, a rich commoner can have two.
     gifts: [(60, 0), (100, 0), (100, 60)],
+    // The same for graves of the first tier. Small mounds were never worth a
+    // robber's while, so more of what was laid in them is still there.
+    shallow_gifts: [(100, 10), (100, 30), (100, 60)],
     hazards: [(Clear, 40), (Guarded, 45), (Thick, 15)],
     // Minimum traps in a guarded or heavily trapped crypt, if space permits.
     guarded: 1,

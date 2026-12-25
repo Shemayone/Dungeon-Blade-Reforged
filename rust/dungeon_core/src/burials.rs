@@ -53,6 +53,8 @@ struct Rules {
     bias: Vec<Vec<(String, u32)>>,
     wealth: Vec<(Wealth, u32)>,
     gifts: Vec<(u32, u32)>,
+    /// The same for graves of the first tier.
+    shallow_gifts: Vec<(u32, u32)>,
     hazards: Vec<(Hazards, u32)>,
     guarded: usize,
     thick: usize,
@@ -79,9 +81,11 @@ fn rules() -> &'static Rules {
                 .iter()
                 .any(|(good, _)| good.bias_name() == name)));
         assert_eq!(r.gifts.len(), Wealth::Rich as usize + 1);
+        assert_eq!(r.shallow_gifts.len(), r.gifts.len());
         assert!(r
             .gifts
             .iter()
+            .chain(&r.shallow_gifts)
             .all(|(keep, more)| *keep <= 100 && *more <= 100));
         assert!(r.wealth.iter().any(|(_, n)| *n > 0) && r.hazards.iter().any(|(_, n)| *n > 0));
         assert!(r.guarded > 0 && r.thick > r.guarded);
@@ -99,11 +103,16 @@ impl Profile {
     pub(crate) fn bias(self) -> &'static [(String, u32)] {
         &rules().bias[self.kind as usize]
     }
-    pub(crate) fn presence(self) -> u32 {
-        rules().gifts[self.wealth as usize].0
-    }
-    pub(crate) fn extra(self) -> u32 {
-        rules().gifts[self.wealth as usize].1
+    /// The chance of each roll to keep its gift, and of one roll more, in a
+    /// grave of a tier.
+    pub(crate) fn gifts(self, tier: u8) -> (u32, u32) {
+        let r = rules();
+        let rows = if tier <= 1 {
+            &r.shallow_gifts
+        } else {
+            &r.gifts
+        };
+        rows[self.wealth as usize]
     }
 }
 

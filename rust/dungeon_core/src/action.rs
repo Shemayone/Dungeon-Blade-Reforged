@@ -378,6 +378,10 @@ impl World {
         }
         self.hire_settle(&mut events);
         self.wild_settle(spent, &mut events);
+        self.bush_settle(spent, &mut events);
+        self.notice_prints(&mut events);
+        self.notice_spots(&mut events);
+        self.note_beasts_in_sight();
         // Nothing of the quests or the story lies in the open country.
         let field = self.in_the_wild().is_none();
         if field {
@@ -647,6 +651,7 @@ impl World {
                     | StructureKind::BuildingPart
                     | StructureKind::Prop(_)
                     | StructureKind::Landmark(_)
+                    | StructureKind::Spot(_)
                     | StructureKind::Signpost => {
                         events.push(Event::Blocked);
                         return cost::FREE;
@@ -914,6 +919,7 @@ impl World {
                 }
                 self.speak_on_road(pos, events)
             }
+            (target, Interaction::Outdoors(work)) => self.outdoors(target, work, events),
             (InteractionTarget::Structure(s), Interaction::SleepHome) => self.sleep_home(s, events),
             (InteractionTarget::Actor(id), Interaction::Talk) => {
                 if self.can_hail(id) {
@@ -999,6 +1005,9 @@ impl World {
                             }
                             // A board reads the same whether hints are on.
                             _ if board.is_some() => board.unwrap_or_default().to_string(),
+                            _ if matches!(kind, StructureKind::Raised(_)) => {
+                                self.raised_look(s).map_or("", |(_, look)| look).to_string()
+                            }
                             _ => kind.description().to_string(),
                         },
                     };
@@ -1186,6 +1195,9 @@ impl World {
                 self.below_act(s, act, events)
             }
             (InteractionTarget::Structure(s), Interaction::Pick) => self.pick_plant(s, events),
+            (InteractionTarget::Structure(s), Interaction::Spot(act)) => {
+                self.spot_act(s, act, events)
+            }
             (InteractionTarget::Structure(s), Interaction::Landmark(act)) => {
                 self.landmark_act(s, act, events)
             }

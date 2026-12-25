@@ -65,6 +65,13 @@ pub enum Job {
     },
     /// Dig out one of the pits the Bronze Age dead lie in.
     DigGrave,
+    /// Something in the open country that takes a while (`bushcraft.rs`).
+    Outdoors {
+        work: crate::bushcraft::Work,
+        at: GridPos,
+        done: u32,
+        total: u32,
+    },
 }
 
 /// What a job asks, before the looter's skill and tools come into it.
@@ -97,6 +104,7 @@ impl Job {
             Self::BreakAnchor => "Break the rite",
             Self::StrikeChains => "Strike off the chains",
             Self::DigGrave => &crate::remains::words().dig,
+            Self::Outdoors { work, .. } => work.label(),
         }
     }
 
@@ -136,6 +144,7 @@ impl Job {
             Self::BreakAnchor => "unpicking the rite",
             Self::StrikeChains => "striking at her chains",
             Self::DigGrave => &crate::remains::words().digging,
+            Self::Outdoors { work, .. } => work.doing(),
         }
     }
 
@@ -160,7 +169,9 @@ impl Job {
             Self::DigGround { .. } => crate::dig::rules().job,
             Self::DigGrave => crate::remains::dig_spec(),
             Self::Ritual { rite, .. } => row(rite.turns(), Skill::Witchcraft, rite.difficulty(), 0),
-            Self::Rest | Self::Make => row(0, Skill::Stamina, Difficulty::Easy, 0),
+            Self::Rest | Self::Make | Self::Outdoors { .. } => {
+                row(0, Skill::Stamina, Difficulty::Easy, 0)
+            }
             Self::BreakProp => row(20, Skill::Toil, Difficulty::Standard, 3),
             Self::LiftSlab => row(40, Skill::Might, Difficulty::Hard, 6),
             Self::LiftVault => row(20, Skill::Might, Difficulty::Severe, 6),
@@ -451,7 +462,7 @@ impl World {
             Job::DigOut => shovel().ok_or_else(|| "That is work for a shovel.".to_string()),
             Job::DigGrave => shovel().ok_or_else(|| crate::remains::words().no_shovel.clone()),
             Job::DigGround { .. } => shovel().ok_or_else(|| crate::dig::words().shovel.clone()),
-            Job::Rest | Job::Make | Job::Ritual { .. } => Ok(bare(0)),
+            Job::Rest | Job::Make | Job::Ritual { .. } | Job::Outdoors { .. } => Ok(bare(0)),
             Job::SetSeal => Ok(bare(din::CROWBAR / 2)),
             Job::BreakAnchor => Ok(bare(0)),
             Job::StrikeChains => Ok(with(ItemKind::Crowbar, 2, din::CROWBAR, Sound::CrowbarPry)
@@ -623,7 +634,9 @@ impl World {
                 let (name, done, total) = self.batch_progress()?;
                 (format!("making {name}"), done, total)
             }
-            (None, Job::DigGround { done, total, .. }) => (task.job.doing().into(), done, total),
+            (None, Job::DigGround { done, total, .. } | Job::Outdoors { done, total, .. }) => {
+                (task.job.doing().into(), done, total)
+            }
             (None, Job::Rest) => {
                 let p = self.player();
                 (
@@ -907,6 +920,9 @@ impl World {
         if task.job == Job::Make {
             return self.make_turn(events);
         }
+        if let Job::Outdoors { .. } = task.job {
+            return self.outdoor_turn(events);
+        }
         let mut stop = |world: &mut World, text: &str| {
             world.task = None;
             events.push(Event::Message(text.to_string()));
@@ -1122,6 +1138,7 @@ impl World {
             | Job::DigGround { .. }
             | Job::BreakProp
             | Job::Make
+            | Job::Outdoors { .. }
             | Job::Ritual { .. }
             | Job::SetSeal
             | Job::BreakPillar

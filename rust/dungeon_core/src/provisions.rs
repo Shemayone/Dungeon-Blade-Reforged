@@ -222,6 +222,7 @@ impl World {
         let adjustment = check_adjustment(self.mood());
         self.player_mut().character.set_mood_check(adjustment);
         self.refresh_blade_hunger();
+        self.refresh_cold();
     }
 
     fn mood_after(&self, by: i8) -> i8 {
@@ -349,6 +350,23 @@ impl World {
         skins
     }
 
+    /// Whether a drink would do the looter any good, or their skins.
+    pub(crate) fn wants_water(&self) -> bool {
+        self.larder.thirst > 0
+            || self.larder.drank != Some(self.today())
+            || self
+                .skins()
+                .iter()
+                .any(|s| self.item(*s).fuel < rules().skin_drinks)
+    }
+
+    /// Fills every skin the looter carries.
+    pub(crate) fn fill_skins(&mut self) {
+        for skin in self.skins() {
+            self.items[skin.0 as usize].fuel = rules().skin_drinks;
+        }
+    }
+
     /// Whether standing water lies underfoot or a step away.
     pub(crate) fn water_at_hand(&self) -> bool {
         let at = self.player().pos;
@@ -433,6 +451,7 @@ impl World {
         }
         if dawned {
             self.meat_turns(events);
+            self.forage_turns(events);
             self.dawn_weather(events);
         }
     }
@@ -475,12 +494,19 @@ impl World {
                 }
             }
         }
-        if self.larder.ate != Some(day) && self.meat_at_dawn(ItemKind::RoastMeat, events) {
-            self.fed(day, r.mood.hot_meal);
+        for roast in [ItemKind::RoastMeat, ItemKind::RoastFish] {
+            if self.larder.ate != Some(day) && self.meat_at_dawn(roast, events) {
+                self.fed(day, r.mood.hot_meal);
+            }
         }
         let bread = self.carried_count(ItemKind::Rations) > 0;
-        if self.larder.ate != Some(day) && !bread && self.meat_at_dawn(ItemKind::RawMeat, events) {
-            self.fed(day, r.mood.poor_meal);
+        if self.larder.ate != Some(day) && !bread && self.forage_at_dawn(events) {
+            self.fed(day, r.mood.ration);
+        }
+        for raw in [ItemKind::RawMeat, ItemKind::RawFish] {
+            if self.larder.ate != Some(day) && !bread && self.meat_at_dawn(raw, events) {
+                self.fed(day, r.mood.poor_meal);
+            }
         }
         if self.larder.ate != Some(day) {
             match self
@@ -605,6 +631,18 @@ impl World {
         if !raw {
             p.stamina = (p.stamina + r.ration_stamina).min(p.stamina_max());
         }
+        p.stamina - before
+    }
+
+    /// A meal as good as a ration, of something else. Returns the stamina
+    /// it gave back.
+    pub(crate) fn plain_meal(&mut self) -> i32 {
+        let r = rules();
+        self.fed(self.today(), r.mood.ration);
+        self.feel_provisions();
+        let p = self.player_mut();
+        let before = p.stamina;
+        p.stamina = (p.stamina + r.ration_stamina).min(p.stamina_max());
         p.stamina - before
     }
 

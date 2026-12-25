@@ -32,7 +32,7 @@ def item_modules():
     tables = []
     for name, attr in (("items_weapons", "WEAPONS"), ("items_tools", "TOOLS"),
                        ("items_wearables", "WEARABLES"), ("items_loot", "LOOT"),
-                       ("items_extra", "EXTRA"), ("items_game", "GAME"),
+                       ("items_extra", "EXTRA"), ("items_game", "GAME"), ("items_outdoors", "OUTDOORS"), ("items_wilds", "WILDS"),
                        ("items_grave", "GRAVE"), ("items_artifacts", "ARTIFACTS")):
         try:
             table = dict(getattr(importlib.import_module(name), attr))
@@ -192,7 +192,7 @@ if __name__ == "__main__" and "--creatures" in sys.argv:
 
 # Modules with a build() that returns {path under godot/art: PIL image}.
 EXTRA_MODULES = ("structures_tomb", "structures_obstacles", "structures_extra", "tiles_districts",
-                 "surface_camp", "moor", "growth", "undergrowth", "herbs", "landmarks", "crypts", "remains", "ui_art", "pack_gear", "petr_barrows", "players", "gear", "portraits", "grubstake",
+                 "surface_camp", "moor", "growth", "undergrowth", "raised", "tracks", "spots", "herbs", "landmarks", "crypts", "remains", "ui_art", "pack_gear", "petr_barrows", "players", "gear", "portraits", "grubstake",
                  "endings", "magic", "maelis_portrait", "ysveth_portrait", "king_portrait", "camp_portraits", "whisperers",
                  "camp_guests", "vergevil", "odrun", "blade", "below", "gate", "sought", "country", "road_portraits", "wyrm_portrait", "wyrm_sheet", "wyrm_hall", "mist", "status")
 

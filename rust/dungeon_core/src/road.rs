@@ -85,6 +85,7 @@ pub struct RoadRules {
     pub dead_dread: i32,
     pub light_dread: i32,
     pub night_base: u32,
+    pub drover: u32,
 }
 
 impl RoadRules {
@@ -158,6 +159,10 @@ pub struct TrailWords {
     pub dropped: Meeting,
     pub dead: Meeting,
     pub light: Meeting,
+    pub burners: Meeting,
+    pub drover: Meeting,
+    pub fisher: Meeting,
+    pub pack: Meeting,
 }
 
 /// The words of `data/text/road.ron`.
@@ -198,7 +203,10 @@ impl RoadText {
             return Err("data/text/road.ron: every list needs a line".into());
         }
         let m = &t.trail;
-        let fails = [&m.lost, &m.fellow, &m.dogs, &m.dead, &m.light];
+        let fails = [
+            &m.lost, &m.fellow, &m.dogs, &m.dead, &m.light, &m.burners, &m.drover, &m.fisher,
+            &m.pack,
+        ];
         if fails.iter().any(|m| m.pass.is_empty() || m.fail.is_empty())
             || m.footpads.toll.is_empty()
             || m.footpads.beaten.is_empty()
@@ -295,6 +303,11 @@ pub enum Trouble {
     Dropped,
     Dead,
     CorpseLight,
+    /// These keep to their own ground (`meets` in data/country.ron).
+    Burners,
+    Drover,
+    Fisher,
+    Pack,
 }
 
 impl Trouble {
@@ -325,6 +338,10 @@ impl Trouble {
             Self::Dropped => &t.dropped.meet,
             Self::Dead => &t.dead.meet,
             Self::CorpseLight => &t.light.meet,
+            Self::Burners => &t.burners.meet,
+            Self::Drover => &t.drover.meet,
+            Self::Fisher => &t.fisher.meet,
+            Self::Pack => &t.pack.meet,
         }
     }
 }
@@ -519,7 +536,63 @@ impl World {
                 *turns += more;
                 say(events, &line.replace("{duration}", &duration(more)));
             }
-            (Trouble::Fellow, "pass") => say(events, &ends["pass"]),
+            (Trouble::Fellow | Trouble::Burners | Trouble::Drover | Trouble::Fisher, "pass") => {
+                say(events, &ends["pass"])
+            }
+            (Trouble::Burners, _) => {
+                if self.trail_check(Skill::Empathy, hard, events) {
+                    say(events, &t.burners.pass);
+                    self.hand_some(ItemKind::Firewood, 2, events);
+                    let p = self.player_mut();
+                    p.dread = (p.dread - 1).max(0);
+                    self.told_on_the_way(events);
+                } else {
+                    say(events, &t.burners.fail);
+                }
+            }
+            (Trouble::Drover, _) => {
+                if self.trail_check(Skill::Might, hard, events) {
+                    let silver = r.drover;
+                    say(
+                        events,
+                        &t.drover.pass.replace("{silver}", &silver.to_string()),
+                    );
+                    self.earn(silver * 10, events);
+                    self.told_on_the_way(events);
+                } else {
+                    say(events, &t.drover.fail);
+                    self.last_harm = "a drover's ox".into();
+                    self.add_wound(Location::Body, Severity::Light, events);
+                }
+            }
+            (Trouble::Fisher, _) => {
+                if self.trail_check(Skill::Lore, hard, events) {
+                    say(events, &t.fisher.pass);
+                    self.hand_some(ItemKind::RawFish, 2, events);
+                } else {
+                    say(events, &t.fisher.fail);
+                }
+            }
+            (Trouble::Pack, "meat") => {
+                self.drop_meat_for_wolves();
+                say(events, &ends["meat"]);
+            }
+            (Trouble::Pack, how) => {
+                // Wolves think twice about a flame.
+                let torch = how == "torch";
+                let (skill, hard) = if torch {
+                    (Skill::Guts, Difficulty::Easy)
+                } else {
+                    (Skill::Guts, hard)
+                };
+                if self.trail_check(skill, hard, events) {
+                    say(events, if torch { &ends["torch"] } else { &t.pack.pass });
+                } else {
+                    say(events, &t.pack.fail);
+                    self.last_harm = "wolves on the trail".into();
+                    self.add_wound(Location::Legs, Severity::Light, events);
+                }
+            }
             (Trouble::Fellow, _) => {
                 if self.trail_check(Skill::Empathy, hard, events) {
                     say(events, &t.fellow.pass);

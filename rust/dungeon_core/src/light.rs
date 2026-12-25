@@ -321,6 +321,11 @@ impl World {
                     cast(st.pos, radius, LightKind::Lamp);
                 }
             }
+            if let Some(radius) = self.camp_fire_light(crate::StructureId(index as u32)) {
+                if nearby(st.pos, radius) {
+                    cast(st.pos, radius, LightKind::Flame);
+                }
+            }
             if st.kind == StructureKind::Brazier && !st.gone {
                 let enchantment = self.eternal_brazier(crate::StructureId(index as u32));
                 let radius = enchantment.unwrap_or(BRAZIER_LIGHT);

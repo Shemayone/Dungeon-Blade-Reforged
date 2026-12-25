@@ -1091,6 +1091,18 @@ fn item_group(kind: ItemKind) -> &'static str {
             | K::BoarHide
             | K::FoxPelt
             | K::RabbitSkin
+            | K::ElkHide
+            | K::WolfPelt
+            | K::BearPelt
+            | K::Feathers
+            | K::Snare
+            | K::Firewood
+            | K::Berries
+            | K::Mushrooms
+            | K::RawFish
+            | K::RoastFish
+            | K::SmokedMeat
+            | K::Honeycomb
             | K::Waterskin
             | K::WoodenMug
             | K::BeerSkin

@@ -294,6 +294,123 @@ def light():
     return image
 
 
+def trunks(d, seed, count, foot, tones, wide=(3, 7)):
+    g = random.Random(seed)
+    for _ in range(count):
+        x, w = g.randrange(-3, SIZE), g.randrange(*wide)
+        d.rectangle([x, -1, x + w, foot + g.randrange(-3, 4)], fill=tones[0])
+        d.line([(x, 0), (x, foot - 3)], fill=tones[1])
+
+
+def burners():
+    image = sky((30, 34, 40), (92, 88, 76), 31)
+    d = ImageDraw.Draw(image)
+    trunks(d, 32, 12, 62, ((38, 40, 42), (62, 64, 60)))
+    d.rectangle([0, 60, SIZE, SIZE], fill=(36, 32, 30))
+    # The clamp, and its smoke going up between the trees.
+    for k in range(7):
+        x, y, r = 66 + math.sin(k * 0.9) * 5, 38 - k * 7, 5 + k * 1.6
+        d.ellipse([x - r, y - r * 0.8, x + r, y + r * 0.8], fill=(98 - k * 5, 96 - k * 4, 92 - k * 3))
+    trunks(d, 33, 4, 66, ((22, 22, 26), (52, 50, 48)), (5, 9))
+    d.pieslice([40, 36, 94, 104], 180, 360, fill=(30, 28, 28), outline=INK)
+    d.arc([42, 38, 90, 102], 190, 262, fill=(84, 78, 70), width=2)
+    for x, y in ((56, 66), (60, 63), (76, 60), (82, 67)):
+        d.line([(x, y), (x + 3, y + 1)], fill=(214, 104, 40))
+        d.point([(x + 1, y)], fill=(255, 204, 110))
+    hooded(d, 18, 82, 44, (40, 36, 38), (184, 116, 66), (255, 220, 170))
+    hooded(d, 38, 88, 40, (48, 40, 38), (204, 126, 70), (255, 220, 170))
+    grass(d, 82, 99, [(26, 24, 24), (58, 50, 42), (42, 38, 32)], 90, 34)
+    # A little fire of their own before them.
+    d.ellipse([24, 88, 50, 97], fill=(74, 40, 26))
+    for x, tall, c in ((31, 11, (206, 84, 34)), (37, 16, (236, 132, 48)), (43, 10, (206, 84, 34)), (37, 9, (255, 222, 132))):
+        d.polygon([(x - 4, 94), (x, 94 - tall), (x + 4, 94)], fill=c)
+    return image
+
+
+def ox(d, x, y, s, hide, lit, horn=(214, 204, 176)):
+    def at(a, b):
+        return (x + a * s, y + b * s)
+
+    for a in (-11, -7, 7, 11):
+        d.line([at(a, -12), at(a, 0)], fill=INK, width=max(3, round(s * 4)))
+        d.line([at(a, -12), at(a, -1)], fill=hide, width=max(1, round(s * 2.4)))
+    d.polygon([at(-14, -24), at(-4, -27), at(10, -28), at(15, -20), at(13, -10), at(-12, -9)], fill=hide, outline=INK)
+    d.line([at(-13, -23), at(-4, -26), at(9, -27)], fill=lit, width=max(1, round(s)))
+    d.line([at(-14, -22), at(-17, -10)], fill=INK, width=2)
+    d.polygon([at(12, -28), at(21, -27), at(25, -18), at(21, -14), at(13, -18)], fill=hide, outline=INK)
+    d.line([at(14, -27), at(20, -26), at(24, -19)], fill=lit)
+    for a, b, u, v in ((14, -28, 11, -36), (19, -28, 24, -35)):
+        d.line([at(a, b), at(u, v)], fill=INK, width=max(3, round(s * 3)))
+        d.line([at(a, b), at(u, v)], fill=horn, width=max(1, round(s * 1.5)))
+    d.point([at(19, -23)], fill=(240, 220, 170))
+
+
+def drover():
+    image = sky((104, 122, 138), (206, 188, 150), 35)
+    d = ImageDraw.Draw(image)
+    ridge(d, 46, 7, (112, 120, 108), 36)
+    ridge(d, 58, 6, (84, 94, 66), 37)
+    ridge(d, 74, 4, (68, 78, 50), 38)
+    grass(d, 62, 98, [(92, 102, 60), (54, 62, 40), (126, 126, 76)], 170, 39)
+    for x, y, s in ((64, 58, 0.45), (82, 60, 0.5), (50, 61, 0.5)):
+        ox(d, x, y, s, (46, 38, 36), (104, 88, 76))
+    ox(d, 74, 80, 0.85, (36, 30, 30), (112, 88, 72))
+    # The old man, with his stick up.
+    hooded(d, 22, 88, 52, (96, 74, 52), (160, 128, 86), None, 1)
+    ox(d, 56, 97, 1.15, (42, 32, 30), (128, 96, 74))
+    grass(d, 92, 99, [(62, 70, 42), (100, 104, 62)], 50, 40)
+    return image
+
+
+def fisher():
+    image = sky((86, 110, 118), (182, 196, 176), 41, horizon=46)
+    d = ImageDraw.Draw(image)
+    ridge(d, 40, 6, (92, 112, 98), 42)
+    ridge(d, 48, 4, (62, 82, 66), 43)
+    d.rectangle([0, 54, SIZE, SIZE], fill=(58, 88, 94))
+    g = random.Random(44)
+    for _ in range(90):
+        x, y = g.randrange(SIZE), g.randrange(55, SIZE)
+        d.line([(x, y), (x + g.randrange(3, 12), y)], fill=g.choice([(84, 118, 120), (44, 70, 78), (128, 156, 148)]))
+    # Her back, her hat, and the rod out over the pool.
+    d.line([(44, 48), (92, 20)], fill=INK, width=3)
+    d.line([(44, 48), (92, 20)], fill=(168, 128, 78))
+    d.line([(92, 20), (84, 74)], fill=(214, 222, 208))
+    for r in (3, 7):
+        d.arc([84 - r * 1.6, 75 - r * 0.6, 84 + r * 1.6, 75 + r * 0.6], 0, 360, fill=(188, 208, 196))
+    d.polygon([(24, 42), (44, 42), (48, 78), (20, 78)], fill=(116, 66, 50), outline=INK)
+    d.line([(25, 44), (22, 76)], fill=(176, 108, 76), width=2)
+    d.polygon([(40, 44), (47, 50), (45, 54), (36, 52)], fill=(134, 78, 58), outline=INK)
+    d.rectangle([31, 34, 37, 43], fill=(196, 146, 108), outline=INK)
+    d.polygon([(30, 40), (38, 40), (36, 60), (32, 60)], fill=(74, 50, 36))
+    d.polygon([(19, 35), (49, 35), (42, 29), (39, 21), (29, 21), (26, 29)], fill=(170, 142, 84), outline=INK)
+    d.line([(26, 30), (42, 30)], fill=(98, 72, 44), width=2)
+    for y in (77, 80, 84):
+        d.line([(14 - (y - 77), y), (54 + (y - 77), y)], fill=(150, 176, 168))
+    grass(d, 88, 99, [(48, 66, 44), (82, 98, 58), (32, 46, 34)], 90, 45)
+    for x in (6, 11, 80, 88, 92):
+        d.line([(x, 98), (x + 2, 70)], fill=(62, 82, 50), width=2)
+        d.line([(x + 2, 66), (x + 2, 73)], fill=(74, 48, 30), width=3)
+    return image
+
+
+def pack():
+    image = sky((8, 12, 26), (36, 52, 70), 46, 30)
+    d = ImageDraw.Draw(image)
+    d.ellipse([10, 6, 30, 26], fill=(206, 214, 204))
+    trunks(d, 47, 9, 66, ((16, 22, 32), (40, 54, 68)))
+    d.rectangle([0, 62, SIZE, SIZE], fill=(20, 28, 36))
+    path(d, (46, 58, 66), (28, 38, 46), top=64)
+    dog(d, 74, 70, 0.8, (44, 52, 64), (84, 98, 110), (246, 206, 92), -1)
+    dog(d, 20, 74, 0.9, (46, 54, 66), (84, 98, 110), (246, 206, 92))
+    trunks(d, 48, 3, 78, ((8, 10, 16), (30, 40, 52)), (7, 11))
+    dog(d, 54, 94, 1.5, (58, 68, 80), (158, 174, 182), (255, 220, 110), -1)
+    for x, y in ((8, 48), (12, 48), (86, 52), (90, 52), (64, 46), (67, 46)):
+        d.point([(x, y), (x, y + 1)], fill=(246, 206, 92))
+    grass(d, 80, 99, [(16, 22, 28), (44, 58, 64), (28, 38, 44)], 110, 49)
+    return image
+
+
 def build():
-    pieces = (footpads, lost, fellow, dogs, dead, light)
+    pieces = (footpads, lost, fellow, dogs, dead, light, burners, drover, fisher, pack)
     return {f"portraits/road_{p.__name__}.png": p() for p in pieces}

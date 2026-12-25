@@ -508,9 +508,17 @@ impl Bot {
                 !worn.contains(i) && !self.own.contains(i) && w.item(*i).kind != ItemKind::Coins
             })
             .collect();
-        // Take wall offerings and jewellery to the better bidder first.
-        // A fresh quote excludes sold goods and the buyer's reserved mask.
-        for trader in [Trader::Collector, Trader::Goldsmith, Trader::Fence] {
+        // Everything goes to whoever pays most for it. The fence comes last
+        // and takes what is left; a fresh quote at each table excludes sold
+        // goods and the buyer's reserved mask.
+        const BUYERS: [Trader; 5] = [
+            Trader::Collector,
+            Trader::Goldsmith,
+            Trader::Witch,
+            Trader::Smith,
+            Trader::Fence,
+        ];
+        for trader in BUYERS {
             if !self.stand_by(w, trader) {
                 continue;
             }
@@ -518,13 +526,18 @@ impl Bot {
                 let Some((price, _)) = w.bid(trader, item) else {
                     continue;
                 };
-                if trader != Trader::Fence
-                    && w.bid(Trader::Fence, item)
-                        .is_some_and(|(bid, _)| bid >= price)
-                {
-                    continue;
+                let better = BUYERS.iter().any(|other| {
+                    *other != trader && w.bid(*other, item).is_some_and(|(bid, _)| bid > price)
+                });
+                if !better {
+                    self.act(w, Action::Deal(Deal::Sell(trader, item)));
                 }
-                self.act(w, Action::Deal(Deal::Sell(trader, item)));
+            }
+        }
+        for item in loot {
+            // Somebody turned out to be away from their table.
+            if w.bid(Trader::Fence, item).is_some() && self.stand_by(w, Trader::Fence) {
+                self.act(w, Action::Deal(Deal::Sell(Trader::Fence, item)));
             }
         }
         // Coin goes with the fence, not into the barrows.

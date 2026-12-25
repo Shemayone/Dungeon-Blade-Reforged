@@ -769,6 +769,9 @@ impl INode2D for Game {
                 }
                 if open_country {
                     self.landmark_ground(&mut canvas, pos);
+                    if visible {
+                        self.art.print(&mut canvas, &self.world, pos);
+                    }
                 }
                 let drawn =
                     self.ground_look(pos, cell).mound.is_some() && self.art.has_mound_mouth();
@@ -847,6 +850,22 @@ impl INode2D for Game {
                     }
                     if let StructureKind::Sought(who) = st.kind {
                         if !self.art.sought(&mut canvas, who, hovered, at) {
+                            paint::structure(&mut canvas, st, at);
+                        }
+                        continue;
+                    }
+                    if let StructureKind::Spot(spot) = st.kind {
+                        if !self.art.spot(&mut canvas, spot, hovered, at) {
+                            paint::structure(&mut canvas, st, at);
+                        }
+                        continue;
+                    }
+                    if let StructureKind::Raised(what) = st.kind {
+                        let live = match what {
+                            dungeon_core::bushcraft::Raised::Fire => self.world.fire_burns(*s),
+                            _ => st.state == OpenState::Open,
+                        };
+                        if !self.art.raised(&mut canvas, what, live, hovered, beat, at) {
                             paint::structure(&mut canvas, st, at);
                         }
                         continue;
@@ -2522,6 +2541,21 @@ impl Game {
             self.refresh_ui();
         }
         GString::from(self.world.wildlife_line().as_str())
+    }
+
+    /// Living out in the open country, for the test scripts: see
+    /// `World::qa_bushcraft`. Returns `World::bushcraft_line`.
+    #[func]
+    fn bushcraft_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            self.world.qa_bushcraft(&what.to_string());
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.bushcraft_line().as_str())
     }
 
     /// Enter on the map of the country, or its first button: walk to the
@@ -4422,7 +4456,12 @@ impl Game {
             .map(|d| here.offset(d.delta().0, d.delta().1))
             .chain([here])
             .flat_map(|p| self.world.interactions_at(p))
-            .find(|(_, action)| action.label().starts_with(&label));
+            .find(|(target, action)| match action {
+                Interaction::Outdoors(work) => {
+                    self.world.outdoor_label(*target, *work).starts_with(&label)
+                }
+                _ => action.label().starts_with(&label),
+            });
         match found {
             Some((target, action)) => {
                 self.qa_whole_walk = action == Interaction::Travel && !self.asks_which_field();
@@ -4432,6 +4471,24 @@ impl Game {
             }
             None => false,
         }
+    }
+
+    /// Stands the looter beside a small place of the open country, for the
+    /// test scripts (`World::qa_spot`), and tells of all of them.
+    #[func]
+    fn spots_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            if !self.world.qa_spot(&what.to_string()) {
+                return GString::from("no room");
+            }
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.spots_line().as_str())
     }
 
     /// In camp, with more than one field known, the scripts choose on the
@@ -7335,6 +7392,7 @@ impl Game {
                 (Some(_), _) => "WORKING",
                 (None, dungeon_core::Job::Make) => "MAKING",
                 (None, dungeon_core::Job::DigGround { .. }) => "DIGGING",
+                (None, dungeon_core::Job::Outdoors { work, .. }) => work.doing(),
                 (None, Job::Ritual { .. }) => spells::line("ritual_ui_work"),
                 _ => "RESTING",
             };
@@ -9541,6 +9599,11 @@ impl Game {
                     self.world.cannot_forage().is_none(),
                 )
             }),
+            finds: dungeon_core::country::map()
+                .hexes()
+                .map(|h| (h, self.world.found_on(h)))
+                .filter(|(_, line)| !line.is_empty())
+                .collect(),
             ground: dungeon_core::wild::cannot_enter(&self.world).is_none(),
             held,
             stats: stats.join("    "),
@@ -10563,6 +10626,7 @@ impl Game {
             }
             InteractionTarget::Actor(a) => self.world.actor(a).kind.name(),
             InteractionTarget::Trap(t) => self.world.traps()[t as usize].kind.name(),
+            InteractionTarget::Ground(at) => self.world.ground_name(at),
             _ => "thing",
         }
     }
@@ -10577,6 +10641,15 @@ impl Game {
     }
 
     fn menu_label(&self, target: InteractionTarget, action: Interaction) -> String {
+        if let Interaction::Outdoors(work) = action {
+            let label = self.world.outdoor_label(target, work);
+            let note = self.world.outdoor_note(target, work);
+            return if note.is_empty() {
+                label
+            } else {
+                format!("{label} ({})", note.trim_end_matches('.'))
+            };
+        }
         match target {
             InteractionTarget::Structure(_) if action == Interaction::SleepHome => action.label().into(),
             InteractionTarget::Structure(s) if action == Interaction::Force => format!(
@@ -10775,7 +10848,9 @@ impl Game {
                     _ => format!("{} {name}", action.label()),
                 }
             }
-            InteractionTarget::ItemsAt(_) => action.label().to_string(),
+            InteractionTarget::ItemsAt(_) | InteractionTarget::Ground(_) => {
+                action.label().to_string()
+            }
             InteractionTarget::Walker(_) => format!("{} {}",action.label(),self.target_name(target)),
             InteractionTarget::Trap(t) => {
                 let name = self.world.traps()[t as usize].kind.name();

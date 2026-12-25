@@ -96,6 +96,9 @@ pub(crate) struct RegionData {
     /// What the button for herbs says, where any grow, and whether they
     /// can be looked for now.
     pub herbs: Option<(String, bool)>,
+    /// What the looter found on the hexagons they walked: the small places
+    /// and the beasts of prey.
+    pub finds: Vec<(Hex, String)>,
     /// The looter can go down onto the ground they stand on.
     pub ground: bool,
     /// Why nobody can set out now, if they cannot.
@@ -378,6 +381,15 @@ impl IControl for RegionUi {
             15,
             INK,
         );
+        // A place with a long story of its own needs the room for it.
+        let told = p.body.get_multiline_string_size_ex(&text);
+        let told = told.width(SIDE.size.x).font_size(19).done().y;
+        if known && !camp && spot.is_none() && pick != m.village() && told < 46.0 {
+            if let Some(line) = t.yields.get(&m.ground(pick).key) {
+                let area = rect(SIDE.position.x, 330.0, SIDE.size.x, 42.0);
+                p.paragraph(area, line, 14, FAINT);
+            }
+        }
         let night = data.phase == DayPhase::Night;
         let risk = match m.risk(pick, night) {
             _ if !known => "?".to_string(),
@@ -421,6 +433,14 @@ impl IControl for RegionUi {
         }
         p.rule(SIDE.position.x, 530.0, SIDE.size.x);
         let mut y = 552.0;
+        let found = data.finds.iter().find(|(h, _)| *h == pick);
+        if let Some((_, line)) = found.filter(|_| data.held.is_empty()) {
+            p.text(SIDE.position.x, y, &t.found_here, 14, GOLD);
+            y += 20.0;
+            p.paragraph(rect(SIDE.position.x, y, SIDE.size.x, 58.0), line, 14, INK);
+            let font = p.body.get_multiline_string_size_ex(line);
+            y += font.width(SIDE.size.x).font_size(18).done().y + 8.0;
+        }
         if data.held.is_empty() && !self.journal.is_empty() {
             p.text(SIDE.position.x, y, &t.journal, 14, GOLD);
             y += 20.0;

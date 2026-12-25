@@ -89,11 +89,17 @@ pub enum ActorKind {
     Keener,
     PyreDead,
     Oathman,
+    /// More of the wild animals.
+    Wolf,
+    Bear,
+    Elk,
+    Grouse,
+    Duck,
 }
 
 impl ActorKind {
     /// Every kind with a row in `data/creatures.ron`.
-    pub const CREATURES: [ActorKind; 39] = [
+    pub const CREATURES: [ActorKind; 44] = [
         Self::RatPack,
         Self::BoneWalker,
         Self::Shambler,
@@ -133,6 +139,11 @@ impl ActorKind {
         Self::Keener,
         Self::PyreDead,
         Self::Oathman,
+        Self::Wolf,
+        Self::Bear,
+        Self::Elk,
+        Self::Grouse,
+        Self::Duck,
     ];
 
     /// The kind a theme file or a stamp names, if the roster has it.
@@ -177,6 +188,11 @@ impl ActorKind {
             "keener" => Self::Keener,
             "pyre_dead" => Self::PyreDead,
             "oathman" => Self::Oathman,
+            "wolf" => Self::Wolf,
+            "bear" => Self::Bear,
+            "elk" => Self::Elk,
+            "grouse" => Self::Grouse,
+            "duck" => Self::Duck,
             _ => return None,
         })
     }

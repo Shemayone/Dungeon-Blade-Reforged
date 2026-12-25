@@ -576,6 +576,7 @@ pub fn enter(
 fn stand(world: &mut World, at: GridPos) {
     world.player_mut().pos = at;
     world.sow();
+    world.set_spots();
     world.company_closes_up();
     world.refresh_sight();
 }

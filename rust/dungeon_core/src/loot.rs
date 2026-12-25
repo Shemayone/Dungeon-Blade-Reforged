@@ -828,13 +828,14 @@ pub fn scraps(rng: &mut Rng) -> Vec<Find> {
 impl World {
     /// Mound wealth changes the number of offerings. Both mounds and
     /// districts favour goods of their own kind.
-    pub(crate) fn goods_table_at(&self, at: crate::GridPos) -> GoodsTable<'static> {
+    pub(crate) fn goods_table_at(&self, at: crate::GridPos, tier: u8) -> GoodsTable<'static> {
         let fortune = self.fortune_at(at);
         if let Some(profile) = self.burial_profile_at(at) {
+            let (presence, extra) = profile.gifts(tier);
             return GoodsTable {
                 bias: profile.bias(),
-                presence: profile.presence(),
-                extra: profile.extra(),
+                presence,
+                extra,
                 fortune,
                 place: "",
             };
@@ -849,7 +850,9 @@ impl World {
 
     fn grave_goods(&mut self, burial: Burial, id: StructureId) -> Vec<Find> {
         let at = self.structure(id).pos;
-        let mut finds = self.goods_table_at(at).roll(&mut self.play_rng, burial);
+        let mut finds = self
+            .goods_table_at(at, burial.tier)
+            .roll(&mut self.play_rng, burial);
         self.age_of_goods(at, &mut finds);
         finds
     }
@@ -863,7 +866,8 @@ impl World {
         };
         let (lo, hi) = burial.rank.rolls();
         let rolls = (lo + hi) as u32;
-        (worth * (rolls * profile.presence() + 2 * profile.extra()) / (100 * rolls)).max(1)
+        let (presence, extra) = profile.gifts(burial.tier);
+        (worth * (rolls * presence + 2 * extra) / (100 * rolls)).max(1)
     }
 
     /// Makes a find real, at a place. `None` if it does not fit there.

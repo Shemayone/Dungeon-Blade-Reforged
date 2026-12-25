@@ -43,6 +43,9 @@ pub enum InteractionTarget {
     Trap(u32),
     /// A passing burglar, checked against the road again on interaction.
     Walker(GridPos),
+    /// Bare ground of the open country, or what grows on it
+    /// (`bushcraft.rs`).
+    Ground(GridPos),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -142,8 +145,13 @@ pub enum Interaction {
     Pick,
     /// Count the stones, climb the tower and so on (`landmarks.rs`).
     Landmark(crate::landmarks::LandmarkAct),
+    /// What is done at a small place of the open country (`spots.rs`).
+    Spot(crate::spots::SpotAct),
     /// Tie somebody's bones up to be carried (`remains.rs`).
     GatherBones,
+    /// Pick, cut, build, fish or sleep in the open country
+    /// (`bushcraft.rs`).
+    Outdoors(crate::bushcraft::Work),
 }
 
 impl Interaction {
@@ -192,6 +200,8 @@ impl Interaction {
             Self::Butcher => "Butcher",
             Self::Pick => &crate::wayside::words().pick,
             Self::Landmark(act) => act.label(),
+            Self::Spot(act) => act.label(),
+            Self::Outdoors(work) => work.label(),
             Self::GatherBones => &crate::remains::words().gather,
             Self::Pull => "Pull",
             Self::Reset => "Set it again",
@@ -348,6 +358,7 @@ pub struct World<
     Bones = crate::remains::Remains,
     Houses = crate::delves::Delves,
     Teacher = crate::odrun::Odrun,
+    Wilds = crate::bushcraft::Bush,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -648,6 +659,8 @@ pub struct World<
     pub(crate) delves: Houses,
     /// The dead master of melee (`odrun.rs`).
     pub(crate) odrun: Teacher,
+    /// Living out in the open country (`bushcraft.rs`).
+    pub(crate) bush: Wilds,
 }
 
 impl World {
@@ -796,6 +809,7 @@ impl World {
             remains: Default::default(),
             delves: Default::default(),
             odrun: Default::default(),
+            bush: Default::default(),
         }
     }
 
@@ -1518,6 +1532,8 @@ impl World {
                 OpenState::Closed => &words.stone,
                 OpenState::Open => &words.hollow,
             }
+        } else if let Some((name, _)) = self.raised_look(id) {
+            name
         } else {
             st.kind.name()
         }
@@ -1675,6 +1691,14 @@ impl World {
                         .into_iter()
                         .map(|act| (target, Interaction::Landmark(act))),
                 );
+                out.extend(
+                    self.spot_acts(s)
+                        .into_iter()
+                        .map(|act| (target, Interaction::Spot(act))),
+                );
+                if matches!(st.kind, StructureKind::Raised(_) | StructureKind::Spot(_)) {
+                    out.extend(self.outdoor_acts(pos));
+                }
                 if self.plant_of(s).is_some() {
                     out.push((target, Interaction::Pick));
                 }
@@ -1908,6 +1932,13 @@ impl World {
                 out.extend(self.light_interaction(i).map(|a| (target, a)));
             }
             out.push((target, Interaction::Examine));
+        }
+        if !matches!(self.actor_at(pos), Some(a) if a != ActorId::PLAYER) {
+            out.extend(
+                self.outdoor_acts(pos)
+                    .into_iter()
+                    .filter(|(t, _)| matches!(t, InteractionTarget::Ground(_))),
+            );
         }
         out
     }

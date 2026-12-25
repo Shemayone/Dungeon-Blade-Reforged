@@ -133,6 +133,11 @@ cloth at the neck, the `foul_skin` is slack and crusted.
 `roast_meat` and `rabbit_skin` in one cell, `fox_pelt` in one by two, and
 `deer_hide` and `boar_hide` in two by two.
 
+`tools/art/items_outdoors.py` draws what is lived on in the open country:
+`firewood`, `berries`, `mushrooms`, `raw_fish`, `roast_fish`, `smoked_meat`,
+`honeycomb` and `rod_and_line`. `tools/art/items_wilds.py` draws `elk_hide`,
+`bear_pelt`, `wolf_pelt`, `feathers` and the `snare`.
+
 `tools/art/blade.py` draws everything of the Dungeon Blade: the items
 `piece_of_a_blade`, `dungeon_blade` (three dark seams where the pieces
 met), `hungry_blade` (black, a red channel, a guard of thorns) and
@@ -308,6 +313,11 @@ has five 64-pixel frames: at ease, a breath, running, dead on its side, and
 feeding with the head down. The dead frame also lies on the ground as the
 carcass, and the third is the boar's charge. The game picks stag or hind by the
 animal's number. Run `python3 tools/art/wildlife.py` to redraw them.
+
+`tools/art/wildlife_more.py` draws the ones further out with the same five
+frames: `wolf.png`, `bear.png`, `elk.png`, `grouse.png` and `duck.png`. The
+last frame goes by kind: a wolf with its head down, a bear on its hind legs, the
+others feeding.
 
 Edit the pixel patterns in `tools/art/creatures_*.py`. The common drawing
 helpers in `tools/art/bestiary.py` use the same one-character inks as
@@ -558,6 +568,10 @@ after a change to any of them.
 | `crag.png` | 32×56 frames from `growth.py`: across, which sides have rock beside them (north 1, east 2, south 4, west 8); down, the looks |
 | `undergrowth.png` | 4×18 frames of 32×32 from `undergrowth.py`, a row for each `Under` in `flora.rs` |
 | `trail.png` | Four 48×48 dabs of trodden earth from `undergrowth.py`, laid on each tile of a deer path and halfway to the next |
+| `raised.png` | Two frames of 64×56 from `raised.py` (`ONLY=raised python3 tools/art/build.py --extra`), what a looter puts up; the foot is the bottom of the tile it stands on. The fire is the one of `features.png` |
+| `tracks.png` | 5×8 frames of 32×32 from `tracks.py`: the split hoof of a deer or a boar, an elk, a fox, a wolf, a bear across, and the eight ways they point down, from north by east |
+| `snare.png` | Four 32×32 frames from `tracks.py`: a snare set, one sprung, and both under the pointer |
+| `spots.png` | 18×2 frames of 64×96 from `spots.py`, a small place each in the order of `Spot::ALL`, and the same under the pointer |
 | `herbs.png` | Five frames of 32×32 from `herbs.py` (`ONLY=herbs`), a plant each in the order of `Plant`: bog herbs, woundwort, vervain, monkshood, and a pine stump bleeding resin |
 | `old_road.png` | Three sets of 16 transparent 32×32 paving fragments from `moor.py`. Edge bits run north, east, south and west. The moor and travel map use the same stone courses. |
 | `barrow.png` | Two 320×288 banks with standing stones |

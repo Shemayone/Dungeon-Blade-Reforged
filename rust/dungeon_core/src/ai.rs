@@ -175,7 +175,7 @@ impl ActorKind {
             Self::CryptSpider => (Sound::SpiderSkitter, loud::WALK),
             Self::StoneWarden => (Sound::WardenStep, loud::WALK),
             Self::CairnWalker => (Sound::WardenStep, loud::DRAG),
-            Self::Deer | Self::Boar => (Sound::Hooves, loud::WALK),
+            Self::Deer | Self::Boar | Self::Elk | Self::Bear => (Sound::Hooves, loud::WALK),
             Self::Ghoul
             | Self::GhoulKing
             | Self::HalfHand
@@ -214,6 +214,10 @@ impl ActorKind {
             Self::Rabbit => Sound::RabbitThump,
             Self::Fox => Sound::FoxYelp,
             Self::Boar => Sound::BoarSqueal,
+            Self::Elk => Sound::DeerBark,
+            Self::Wolf => Sound::WolfSnarl,
+            Self::Bear => Sound::BearRoar,
+            Self::Grouse | Self::Duck => Sound::WingBeat,
             Self::NicheLurker
             | Self::HalfHand
             | Self::Wight
@@ -732,7 +736,9 @@ impl World {
                 (ActorKind::Shambler, _) => {
                     "Something heavy turns toward you. The shambler is coming.".into()
                 }
-                (ActorKind::Boar, _) => Self::boar_line().into(),
+                (ActorKind::Boar | ActorKind::Wolf | ActorKind::Bear, _) => {
+                    Self::beast_comes(kind).into()
+                }
                 (ActorKind::HalfHand, _) => crate::odrun::stirs().into(),
                 (ActorKind::Looter, _) => String::new(),
                 (other, _) => crate::barrow_dead::finds(other, was == State::Dormant)

@@ -107,6 +107,10 @@ impl World {
             return None;
         }
         let what = under(seed, place, cell.tile, &round(level, at))?;
+        // What was picked has to grow again; the rest of the bush stands.
+        if self.picked_bare(at) {
+            return None;
+        }
         Some((what, (roll(seed, 60, place.0, place.1) % 4) as u8))
     }
 }

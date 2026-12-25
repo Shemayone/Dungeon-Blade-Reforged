@@ -90,6 +90,8 @@
         (id: "drained", see: "wight", text: "A smaller stamina pool until a night's sleep in camp."),
         (id: "breath_given", see: "half_hand", text: "A stamina pool one smaller, for good. It is what bringing [master] back costs."),
         (id: "chilled", see: "wraith", text: "A smaller stamina pool and wound threshold until a night's sleep in camp."),
+        (id: "cold", see: "living_out", text: "A night or a wet day in the open country without a fire. -1 to every check until the looter is warm."),
+        (id: "freezing", see: "living_out", text: "The cold has begun to do harm. -1 to every check, and a light wound for every few hours more of it."),
         (id: "weakened", see: "testament", text: "A testament's harm. A smaller stamina pool for a while."),
         (id: "strength_owed", see: "borrowed_strength", text: "The price of the rite. Strength is lower until a night's sleep."),
         (id: "cursed", see: "testament", text: "A testament's harm. One skill is a point lower until the witch lifts it."),
@@ -1910,7 +1912,7 @@
                         "Risen dead never flee and rarely leave their district. Most lie dormant until their tomb is disturbed.",
                         "Spirits pass through walls and doors and cannot be harmed by plain steel. A burning weapon does half damage to them, and weapons of magical alloy, [[ghost_salt|ghost salt]] and most spells do full damage.",
                         "Constructs guard a hall or threshold and do not leave it.",
-                        "Beasts are the animals of the woods, met only out in the country. [[boar|Boar]] fight, and the others run. [[hunting|Hunting]] tells more.",
+                        "Beasts are the animals of the woods, met only out in the country. [[boar|Boar]], [[bear|bears]] and [[wolf|wolves]] fight, and the others run. [[hunting|Hunting]] tells more.",
                         "The living carry light, can be talked to before a fight, pick up loot, and remember the looter between expeditions.",
                     ],
                 ),
@@ -2152,7 +2154,7 @@
             id: "boar",
             kind: Creature,
             lead: [
-                "Boar are the only wild animals that fight. They root about in the woods in groups of 1 to 3, most of them under oaks, with a few on the land beside a wood.",
+                "Boar warn, and then they fight. They root about in the woods in groups of 1 to 3, most of them under oaks, with a few on the land beside a wood.",
             ],
             sections: [
                 (
@@ -2179,6 +2181,115 @@
             ],
             notes: ["A dead boar gives 4 cuts of [[raw_meat|raw meat]] and a [[boar_hide|hide]]."],
             see_also: ["hunting", "deer"],
+        ),
+        (
+            id: "wolf",
+            kind: Creature,
+            lead: [
+                "Wolves live in packs of 2 to 4 in pine forest, hills, rock and moor. About one such hexagon in five has a pack, and it is the same hexagon for the whole game.",
+            ],
+            sections: [
+                (
+                    heading: "Behaviour",
+                    list: [
+                        "By day wolves run from a looter who is not wounded.",
+                        "By night, or after a looter who is bleeding, a pack that notices somebody within 14 tiles howls and follows 6 tiles off. After about 25 turns it comes in from more than one side.",
+                        "It does not come within 3 tiles of a burning campfire. With a light in the hand each wolf dares only 2 times in 100 each turn.",
+                        "It gives up after 260 turns, or 60 tiles from where it began.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Build a fire. [[living_out|Living off the land]] tells how.",
+                        "Two pieces of [[firewood]] in the pack are worth the weight after dark.",
+                        "Somebody asleep without a fire where a pack lives is found by it 60 times in 100.",
+                    ],
+                ),
+            ],
+            notes: ["A dead wolf gives a [[wolf_pelt|pelt]] and no meat."],
+            see_also: ["hunting", "living_out", "bear"],
+        ),
+        (
+            id: "bear",
+            kind: Creature,
+            lead: [
+                "A bear lives alone, in pine forest, oak wood or rock, on about one such hexagon in six. It is the strongest of the wild animals by far.",
+            ],
+            sections: [
+                (
+                    heading: "Behaviour",
+                    list: [
+                        "A bear that notices a looter within 8 tiles gets up on its hind legs and roars. This is a warning.",
+                        "It charges a looter who comes within 4 tiles, or who is still in front of it 20 turns later. Backing off 10 tiles calms it.",
+                        "It gives up a chase 34 tiles from where it began.",
+                        "A loud noise sends it off, unless it is charging already.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Leave when it stands up.",
+                        "Its prints are as long as a forearm. Following them is a choice.",
+                        "Bring a [[spear]], somebody hired, and a way back.",
+                    ],
+                ),
+            ],
+            notes: ["A dead bear gives 5 cuts of [[raw_meat|raw meat]] and a [[bear_pelt|pelt]]."],
+            see_also: ["hunting", "boar", "wolf"],
+        ),
+        (
+            id: "elk",
+            kind: Creature,
+            lead: [
+                "Elk live alone or in pairs in pine forest and marsh. They are the largest of the animals that run.",
+            ],
+            sections: [
+                (
+                    heading: "Behaviour",
+                    list: [
+                        "An elk runs from a looter within 13 tiles and goes about 50 before it stops.",
+                        "A wounded one runs at half the pace.",
+                    ],
+                ),
+            ],
+            notes: ["A dead elk gives 6 cuts of [[raw_meat|raw meat]] and a [[elk_hide|hide]]. It takes 70 turns to butcher."],
+            see_also: ["hunting", "deer"],
+        ),
+        (
+            id: "grouse",
+            kind: Creature,
+            lead: [
+                "Black grouse live on moor, hills and rock and in the woods, 2 to 4 together, away from the trees.",
+            ],
+            sections: [
+                (
+                    heading: "Behaviour",
+                    list: [
+                        "Grouse sit until a looter is within 5 tiles, then fly about 22.",
+                        "They go into a [[snare]] set on the ground.",
+                    ],
+                ),
+            ],
+            notes: ["A dead one gives 1 cut of [[raw_meat|raw meat]] and [[feathers]]."],
+            see_also: ["hunting", "duck", "snare"],
+        ),
+        (
+            id: "duck",
+            kind: Creature,
+            lead: [
+                "Ducks live along rivers and in the marsh, 2 to 5 together, near the water.",
+            ],
+            sections: [
+                (
+                    heading: "Behaviour",
+                    list: [
+                        "Ducks take off when a looter is within 7 tiles, and come down about 26 tiles away.",
+                    ],
+                ),
+            ],
+            notes: ["A dead one gives 1 cut of [[raw_meat|raw meat]] and [[feathers]]."],
+            see_also: ["hunting", "grouse"],
         ),
         (
             id: "poltergeist",
@@ -4209,6 +4320,65 @@
             ],
         ),
         (
+            id: "elk_hide",
+            kind: Item,
+            lead: [
+                "The skin of an [[elk]], taken off whole with [[crafting|Crafting]] at Easy. The outfitter buys it at full value.",
+                "Carried in the pack it slows the cold down out in the country, as any hide or pelt does.",
+            ],
+            see_also: ["hunting", "living_out"],
+        ),
+        (
+            id: "wolf_pelt",
+            kind: Item,
+            lead: [
+                "The skin of a [[wolf]], taken off whole with [[crafting|Crafting]] at Easy. The outfitter buys it at full value.",
+            ],
+            see_also: ["hunting", "living_out"],
+        ),
+        (
+            id: "bear_pelt",
+            kind: Item,
+            lead: [
+                "The skin of a [[bear]], taken off whole with [[crafting|Crafting]] at Easy. The outfitter buys it at full value, which is more than for any other.",
+            ],
+            see_also: ["hunting", "living_out"],
+        ),
+        (
+            id: "feathers",
+            kind: Item,
+            lead: [
+                "Wing feathers of a [[grouse]] or a [[duck]]. A handful of them and a piece of [[firewood]] make five [[arrows]], with [[crafting|Crafting]] at Standard, in 80 turns.",
+            ],
+            see_also: ["hunting", "arrows"],
+        ),
+        (
+            id: "snare",
+            kind: Item,
+            lead: [
+                "A noose for rabbits and [[grouse]]. The outfitter sells them, and one [[burial_cloth|burial cloth]] makes two with [[crafting|Crafting]] at Easy.",
+            ],
+            sections: [
+                (
+                    heading: "Setting one",
+                    list: [
+                        "It is set from the menu over open ground, or from the list of things to make, in 40 turns.",
+                        "It takes something 20 times in 100 each night. On or beside a path of the animals it is 25 more, and beside a tree 10 more. Every other snare within 10 tiles takes off 12.",
+                        "The menu gives the chance for the place.",
+                        "It works on hexagons where rabbits or grouse live.",
+                    ],
+                ),
+                (
+                    heading: "Coming back",
+                    list: [
+                        "What has been caught is settled in the morning, for the nights the looter was away as well. After a day or two a fox may have been there first.",
+                        "A sprung snare can be set again where it stands.",
+                    ],
+                ),
+            ],
+            see_also: ["hunting", "living_out"],
+        ),
+        (
             id: "raw_meat",
             kind: Item,
             lead: [
@@ -4222,10 +4392,91 @@
             id: "roast_meat",
             kind: Item,
             lead: [
-                "[[raw_meat|Raw meat]] cooked over a flame, with [[crafting|Crafting]] at Easy. It takes 60 turns in the field beside a burning torch or lamp, or an evening in camp. It does not spoil.",
+                "[[raw_meat|Raw meat]] cooked over a flame, with [[crafting|Crafting]] at Easy. It takes 60 turns in the field beside a burning torch or lamp, or an evening in camp. It keeps for four days, and for good if it is [[smoked_meat|smoked]] instead.",
                 "It feeds a looter for a day as [[rations]] do, and gives back 4 stamina if eaten by choice. It is a hot meal, so it also lifts the mood. At a dawn away from camp it is eaten before rations.",
             ],
             see_also: ["hunting", "rations"],
+        ),
+        (
+            id: "smoked_meat",
+            kind: Item,
+            lead: [
+                "Raw meat or raw fish hung over a burning campfire. A fire takes up to 4 pieces at once and wants 300 turns, with [[crafting|Crafting]] at Easy. A failure leaves half.",
+                "It feeds a looter for a day as [[rations]] do and never spoils. At a dawn away from camp it is eaten after roast meat and before rations.",
+            ],
+            see_also: ["living_out", "raw_meat", "raw_fish"],
+        ),
+        (
+            id: "honeycomb",
+            kind: Item,
+            lead: [
+                "Taken out of a bee tree in an oak wood ([[small_places|Small places]]). It feeds a looter for a day as [[rations]] do, lifts the mood, and never spoils.",
+                "The keeper of the red alehouse buys it.",
+            ],
+            see_also: ["small_places", "living_out"],
+        ),
+        (
+            id: "raw_fish",
+            kind: Item,
+            lead: [
+                "Caught with a [[fishing_rod|rod and line]] or a [[spear]]. One fish and a flame make one [[roast_fish|roast fish]].",
+                "Eaten raw it is the same as [[raw_meat|raw meat]]: a poor meal, and 35 times in 100 weak poison. It keeps for two days.",
+            ],
+            see_also: ["living_out", "roast_fish", "smoked_meat"],
+        ),
+        (
+            id: "roast_fish",
+            kind: Item,
+            lead: [
+                "[[raw_fish|Raw fish]] cooked over a flame in 40 turns, with [[crafting|Crafting]] at Easy. It keeps for four days.",
+                "It feeds a looter for a day, gives back 4 stamina if eaten by choice, and lifts the mood as any hot meal does.",
+            ],
+            see_also: ["living_out", "rations"],
+        ),
+        (
+            id: "berries",
+            kind: Item,
+            lead: [
+                "Bilberries grow in the woods, crowberries on the heath and cloudberries in the bog. They are picked with X beside the bush. [[lore|Lore]] at Easy decides whether it is one handful, two or three.",
+                "Three handfuls in one day make a day's food. They keep for five days. At a dawn away from camp with nothing better in the pack they are eaten if there are three.",
+            ],
+            notes: [
+                "A bush that has been picked bears again after eight days.",
+            ],
+            see_also: ["living_out", "mushrooms"],
+        ),
+        (
+            id: "mushrooms",
+            kind: Item,
+            lead: [
+                "They grow under oaks and pines and are picked as [[berries]] are. They are cooked and eaten over a flame, and one is worth two handfuls of berries.",
+                "If the [[lore|Lore]] roll fails, one of them is doubtful, and the examine line says so. A doubtful one sickens 45 times in 100: weak poison.",
+            ],
+            notes: [
+                "They keep for five days.",
+            ],
+            see_also: ["living_out", "berries"],
+        ),
+        (
+            id: "firewood",
+            kind: Item,
+            lead: [
+                "Dead branches from the woods, one piece at a time in 10 turns. An axe or a [[handaxe]] gets three pieces from a tree or a fallen trunk in 60 turns, for 3 stamina. The chopping can be heard.",
+                "Two pieces make a campfire and four a lean-to. A piece laid on a fire burns for 900 turns, which is two and a half hours.",
+            ],
+            see_also: ["living_out"],
+        ),
+        (
+            id: "fishing_rod",
+            kind: Item,
+            lead: [
+                "For fishing from the bank or a ford. The keeper of the alehouse and the outfitter sell it, and it can be made from one piece of [[firewood]] and one [[burial_cloth|burial cloth]] with [[crafting|Crafting]] at Easy.",
+                "A try takes 90 turns and is a roll of [[lore|Lore]] at Standard, with +1 for deep water near by, +1 for rain, and +1 early in the day and at dusk. A roll 2 or more over brings in two fish.",
+            ],
+            notes: [
+                "A [[spear]] does as well where the water is shallow. The roll is then [[stealth|Stealth]].",
+            ],
+            see_also: ["living_out", "raw_fish"],
         ),
         (
             id: "deer_hide",
@@ -5490,6 +5741,15 @@
                     ],
                 ),
                 (
+                    heading: "Met on their own ground",
+                    list: [
+                        "Charcoal burners, in the woods by day: [[empathy|Empathy]] at Standard and there is room at their fire. Two pieces of [[firewood]], 1 [[dread]] less, and sometimes word of a place.",
+                        "A drover, on hills, moor and pasture by day: [[might|Might]] at Standard turns his beasts and earns 6 silver. Failed, a light wound to the body.",
+                        "A fisher, in the marsh by day: [[lore|Lore]] at Standard and two [[raw_fish|fish]].",
+                        "[[wolf|Wolves]], in woods, hills and mountains by night: [[guts|Guts]] at Hard, or at Easy with a torch or a light, or a light wound to the legs. A piece of meat or a fish dropped for them settles it.",
+                    ],
+                ),
+                (
                     heading: "The barrows after dark",
                     text: ["Out on a field's surface at night there is a check every 50 turns, at 8 in 100 and more as the field grows restless, never above 25. Under the earth the usual wandering table is used. What the night sends: one or two [[bone_walker|bone-walkers]] or [[shambler|shamblers]] (30 in 100), two [[ghoul|ghouls]] (15), a gang of [[rival_looter|rival looters]] if none is about already (15), a [[whisperer]] (15), or only a sign of something out there (25)."],
                 ),
@@ -5497,6 +5757,7 @@
             notes: [
                 "Wounds count against every check out in the country.",
                 "The weather of a day is the same in every field of the region.",
+                "The map of the country says under each hexagon what a looter could live on there, and keeps a list of the [[small_places|small places]] they found and of the wolves and bears they saw or tracked.",
             ],
             see_also: ["the_country", "guts", "torch", "rations"],
         ),
@@ -5565,7 +5826,7 @@
             title: "Hunting",
             group: "The camp and the road",
             lead: [
-                "Four kinds of wild animal live in the woods of [[the_country|the country]]: [[deer]], [[rabbit|rabbits]], [[fox|foxes]] and [[boar]]. They are met on foot, on the ground of a hexagon, and not on the map.",
+                "Nine kinds of wild animal live in [[the_country|the country]]: [[deer]], [[rabbit|rabbits]], [[fox|foxes]], [[boar]], [[elk]], [[grouse]], [[duck|ducks]], [[wolf|wolves]] and [[bear|bears]]. They are met on foot, on the ground of a hexagon, and not on the map.",
                 "Hunting feeds a looter on a long trip and brings in a little silver. A day of it is worth much less than a day in the barrows.",
             ],
             sections: [
@@ -5574,16 +5835,21 @@
                     list: [
                         "Pine forest and oak wood have the most, about 20 herds to a hexagon. Oaks have more boar, pines more deer and foxes.",
                         "Every hexagon that borders on a wood has about half as many, most of them on the side nearest the trees. This includes the land round a burial field.",
-                        "Hexagons with no wood beside them have none.",
+                        "[[grouse|Grouse]] live on moor, hills and rock, [[duck|ducks]] by rivers and marsh, [[elk]] in pines and marsh, and rabbits on farmland too, with or without a wood near by.",
+                        "A few hexagons have a pack of [[wolf|wolves]] or a [[bear]].",
                         "A hexagon keeps the same number of animals for the whole game. What runs over its edge is back the next morning. What is killed is replaced after two days for rabbits, six for deer and foxes, and eight for boar.",
                     ],
+                ),
+                (
+                    heading: "Tracks",
+                    text: ["Deer, elk, boar, foxes, wolves and bears leave prints. They show on the ground and point the way the animal went, and stepping on them tells what it was and how old they are. The prints behind a herd lead to it. They fade after two days."],
                 ),
                 (
                     heading: "Getting close",
                     list: [
                         "Creeping or standing still, the looter rolls [[stealth|Stealth]] once every 20 turns for each herd in range. A light in hand, mail and a heavy pack count against it as they always do.",
                         "Walking up to them on foot never works.",
-                        "Deer, rabbits and foxes do not stop a long walk or any work. A boar does.",
+                        "What only runs does not stop a long walk or any work. A boar, a wolf or a bear does.",
                     ],
                 ),
                 (
@@ -5597,10 +5863,109 @@
                 ),
                 (
                     heading: "Selling",
-                    text: ["The outfitter buys hides and pelts and the keeper buys [[raw_meat|raw meat]], both at full value. It has to reach her within two days, or be roasted first."],
+                    text: ["The outfitter buys hides and pelts and the keeper buys [[raw_meat|raw meat]], both at full value. It has to reach her within two days, or be roasted or [[smoked_meat|smoked]] first."],
                 ),
             ],
-            see_also: ["the_country", "rations", "raw_meat", "roast_meat"],
+            see_also: ["the_country", "living_out", "snare", "raw_meat", "roast_meat"],
+        ),
+        (
+            id: "living_out",
+            kind: Page,
+            title: "Living off the land",
+            group: "The camp and the road",
+            lead: [
+                "Out on the ground of a hexagon a looter can gather wood, build a fire and a roof, find food, and sleep till dawn. None of it works in camp, in [[ashlode|the village]] or among the mounds of a burial field. The heath and the woods round a field will do.",
+                "It saves a walk home and a day's bread. The keeper pays 1 silver for a fish or a piece of smoked meat, and nobody pays for wood, berries or mushrooms.",
+            ],
+            sections: [
+                (
+                    heading: "Fire",
+                    list: [
+                        "A campfire takes two pieces of [[firewood]] and 30 turns. It burns 900 turns for each piece, up to 5400 if it is fed. A whole night is 5040.",
+                        "In the rain without a roof it wants [[crafting|Crafting]] at Easy with -1. [[pine_resin|Pine resin]] in the pack adds 3.",
+                        "It gives light for six tiles, warms anyone within two, and does for a flame wherever cooking or brewing asks for one.",
+                        "[[raw_meat|Raw meat]] and [[raw_fish|raw fish]] can be smoked over it, and then they keep for good.",
+                    ],
+                ),
+                (
+                    heading: "The cold",
+                    list: [
+                        "By night the cold comes on, slowly on a dry night and faster in rain, in wind or in water. Rain does it by day as well.",
+                        "Four hours of a dry night make a looter cold: -1 to every check. Most of a night, or half a wet one, makes them freezing, and that is a light wound, with more to follow.",
+                        "A fire drives it out in a few minutes. A dry day does it in about as long as it took to come on.",
+                        "A hide or a pelt in the pack slows it, and so does a lean-to.",
+                    ],
+                ),
+                (
+                    heading: "Sleeping out",
+                    list: [
+                        "A lean-to takes four pieces of firewood and 240 turns. It keeps out rain and wind and stands for twelve days.",
+                        "After dark a looter can sleep till dawn beside a fire or under a lean-to. The [[the_road|night roads]] may send someone first.",
+                        "A warm sleeper wakes with full stamina. Under a roof and by a fire the night also takes off a point of [[dread]] and counts as a good bed. A cold one wakes with half the stamina and still cold.",
+                        "A fire that burns out before dawn warms for only as long as it lasted.",
+                        "Where [[wolf|wolves]] live, nobody should sleep without one.",
+                    ],
+                ),
+                (
+                    heading: "Food",
+                    list: [
+                        "[[berries|Berries]] and [[mushrooms]] are picked from the undergrowth.",
+                        "The water of a hexagon gives five fish a day, to a [[fishing_rod|rod and line]] or a [[spear]].",
+                        "A [[snare]] catches small game while nobody is there.",
+                        "[[hunting|Hunting]] brings in the most.",
+                    ],
+                ),
+            ],
+            see_also: ["the_country", "small_places", "hunting", "the_road", "herbs"],
+        ),
+        (
+            id: "small_places",
+            kind: Page,
+            title: "Small places",
+            group: "The camp and the road",
+            lead: [
+                "Every hexagon of open country has a few places where somebody has been before, always in the same spots. A line in the log tells of each when it first comes into view, and the map of the ground keeps it.",
+                "Most can be gone over once, in 30 turns, for what was left there. Everybody finds something, and [[detection|Detection]] at Standard finds the rest, sometimes with a few silver.",
+            ],
+            sections: [
+                (
+                    heading: "In the woods",
+                    list: [
+                        "Bee tree, in the oaks: [[honeycomb]]. A burning light or a fire close by keeps the bees off. Without one it wants [[lore|Lore]] at Standard, or the stings cost 5 stamina. It fills again in thirty days.",
+                        "Hollow oak, charcoal clamp and hunter's hide: wood, food for the bow, a [[snare]] now and then.",
+                        "Den: if a [[bear]] lives on the hexagon, this is where.",
+                    ],
+                ),
+                (
+                    heading: "On open ground",
+                    list: [
+                        "Drover's bothy: a roof, and wood for whoever comes next. It is stocked again in forty days.",
+                        "Peat cutting and sheepfold, on the moor and the hills.",
+                        "Rock shelter: a dry floor under a cliff.",
+                        "Haystack: a dry bed among the fields.",
+                        "Old camp: anywhere that people walk.",
+                    ],
+                ),
+                (
+                    heading: "By the water",
+                    list: [
+                        "Fish trap: fish, and again every four days.",
+                        "Stranded boat and sunken cart: rope, wood, and what went down with them.",
+                        "Spring, in high country: good water for the skins.",
+                    ],
+                ),
+                (
+                    heading: "Where people leave things",
+                    list: [
+                        "At a boundary stone, a wayside shrine, a spring or the bog posts a looter can leave a silver, once a day at each. It takes 2 points off [[dread]].",
+                    ],
+                ),
+                (
+                    heading: "A roof for the night",
+                    text: ["The bothy, the hide, the rock shelter, the haystack and the boat keep rain and wind off as a lean-to does, and a looter can sleep there after dark ([[living_out|Living off the land]]). None of them is warm without a fire."],
+                ),
+            ],
+            see_also: ["the_country", "living_out", "hunting"],
         ),
         (
             id: "going_down",

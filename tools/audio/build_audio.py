@@ -951,6 +951,49 @@ def boar_squeal(rng, v):
     return x
 
 
+@sound("wolf_howl", "sfx", "SFX", "Wolves: one lifts its head and howls, and another takes it up", variants=2, volume_db=-9)
+def wolf_howl(rng, v):
+    x = np.zeros(secs(3.6))
+    for start, top, loud in ((0.0, rng.uniform(400, 440), 1.0), (0.9, rng.uniform(470, 520), 0.45)):
+        n = secs(rng.uniform(2.0, 2.4))
+        bend = np.interp(np.linspace(0, 1, n), [0, 0.14, 0.3, 0.75, 1], [0.6, 0.98, 1.03, 1.0, 0.7])
+        f = top * bend * (1 + 0.012 * sine(5.2, n) + 0.01 * smooth_random(n, 6, rng, -1, 1))
+        y = sine(f) + 0.32 * sine(2 * f) + 0.12 * sine(3 * f) + 0.03 * bandpass(white(n, rng), 500, 2500)
+        place(x, y * adsr(n, 0.25, 0.2, 0.85, 0.7) * 0.4 * loud, secs(start))
+    return x
+
+
+@sound("wolf_snarl", "sfx", "SFX", "Wolf: a snarl through the teeth as it comes in", variants=2, volume_db=-7)
+def wolf_snarl(rng, v):
+    n = secs(0.75)
+    f = rng.uniform(95, 115) * np.interp(np.linspace(0, 1, n), [0, 0.5, 1], [0.9, 1.15, 0.95])
+    rough = saw(f) * (0.6 + 0.4 * np.maximum(sine(27, n), 0)) + 0.45 * pink(n, rng)
+    y = formant(rough, [(520, 1.0), (1250, 0.8), (2600, 0.45)], q=3.5)
+    return soft_clip(y, 1.7) * adsr(n, 0.05, 0.1, 0.8, 0.25)
+
+
+@sound("bear_roar", "sfx", "SFX", "Bear: up on its hind legs, and the roar that goes with it", variants=2, volume_db=-4)
+def bear_roar(rng, v):
+    n = secs(1.5)
+    f = rng.uniform(62, 74) * np.interp(np.linspace(0, 1, n), [0, 0.25, 0.7, 1], [0.7, 1.3, 1.15, 0.65])
+    rough = saw(f * (1 + 0.05 * smooth_random(n, 30, rng, -1, 1))) + 0.7 * brown(n, rng) + 0.35 * pink(n, rng)
+    y = formant(rough, [(300, 1.0), (680, 0.9), (1500, 0.4)], q=3.0)
+    return soft_clip(y, 2.0) * adsr(n, 0.09, 0.2, 0.8, 0.5)
+
+
+@sound("wing_beat", "sfx", "SFX", "Grouse and duck: wings clapping up out of the heather", variants=3, volume_db=-8)
+def wing_beat(rng, v):
+    x = np.zeros(secs(0.95))
+    t, gap = 0.0, 0.055
+    for k in range(12):
+        n = secs(0.045)
+        flap = bandpass(white(n, rng), 250, 2600) * np.sin(np.linspace(0, np.pi, n)) ** 1.4
+        place(x, flap * 0.8 * (1 - k * 0.07), secs(t))
+        t += gap * rng.uniform(0.9, 1.1)
+        gap *= 1.03
+    return x
+
+
 @sound("hand_bell", "sfx", "SFX", "A small bell out of a grave, rung once", volume_db=-5)
 def hand_bell(rng, v):
     x = bell(rng, 1046.5, 2.6, 1.6)

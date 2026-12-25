@@ -42,6 +42,25 @@ impl Art {
             .done();
     }
 
+    /// The print of an animal on a tile, fainter as it gets old.
+    pub(crate) fn print(&self, c: &mut Gd<CanvasItem>, world: &World, pos: GridPos) {
+        let Some(print) = world.print_at(pos) else {
+            return;
+        };
+        let Some(col) = print.kind.way().and_then(|w| w.print) else {
+            return;
+        };
+        let old = world.turn().saturating_sub(u64::from(print.turn)) as f32;
+        let tile = Vector2::splat(TILE);
+        let source = Rect2::new(
+            Vector2::new(f32::from(col), f32::from(print.dir)) * TILE,
+            tile,
+        );
+        let at = corner(pos.x, pos.y);
+        let tint = Color::from_rgba(1., 1., 1., (1. - old / 11_000.).clamp(0.3, 1.));
+        self.part_of(c, "surface/tracks", source, at, Rect2::new(at, tile), tint);
+    }
+
     /// All that lies low within a part of the ground, in tiles.
     pub(crate) fn low_growth(&self, c: &mut Gd<CanvasItem>, world: &World, area: Rect2i) {
         let within = Rect2::new(
@@ -80,7 +99,10 @@ impl Art {
         for y in area.position.y..area.end().y {
             for x in area.position.x..area.end().x {
                 let pos = GridPos::new(0, x, y);
-                let look = (x * 5 + y * 3).rem_euclid(4) as f32;
+                // No rhythm to it, or a wide field shows its tiles.
+                let mix =
+                    (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77);
+                let look = (mix.wrapping_mul(0xC2B2_AE3D) >> 30) as f32;
                 let (sheet, col, row) = if let Some(crop) = world.crop_on(pos) {
                     let row = match crop {
                         Crop::Wheat => 0,

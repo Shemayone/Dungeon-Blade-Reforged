@@ -10,6 +10,8 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `creatures.ron` | Stat blocks |
 | `barrow_dead.ron` | The barrow hound, the barrow bowman, the cairn walker, the keener, the pyre-dead and the oathman: whose places they take, at which tiers, how often and how many to a mound or district, and the numbers of what each one does |
 | `wildlife.ron` | The animals of the woods: herds to a hexagon by its ground and by the woods beside it, how near a looter may come, how far each kind runs, days until a killed one is replaced, meat and hide, a boar's patience and charge, a fox's hunting, and how long raw meat keeps. How many go together is `group` in `creatures.ron`. |
+| `spots.ron` | The small places of the open country: which kind of ground has which, how common they are, what going over one turns up, and whether it has a roof, water or a use for a coin |
+| `bushcraft.ron` | Living out in the open country: turns and wood for a fire and a lean-to, how berries, mushrooms, fish and smoked meat feed and keep, and how fast the cold comes on by night, in rain, wind and water |
 | `bogwalkers.ron` | Outer radius, terrain search, spacing, trail clearance and wake distance. Starting and maximum totals count the dead. Disturbance, completed digs and wet weather raise the field’s total. |
 | `recovery.ron` | `bandage_speed` divides the time left on a light wound, rounded up to a whole tick. `serious_days` measures full days after treatment. |
 | `voices.ron` | Whisperer dispositions, question and scouting intervals in turns, distances in tiles and chances in percent. Each reply changes trust, attachment and resentment in that order. |

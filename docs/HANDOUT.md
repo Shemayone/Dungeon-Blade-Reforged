@@ -535,6 +535,56 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Shallow graves hold a little more, 25 December 2026
+
+- **Measured on 430 trips instead of the 150 the test looks at, a trip to the near fields brought home 146 silver,** under the 150 the table asks for. The test had passed by luck, and any change that shifts the seeds could fail it.
+- **Graves of the first tier under mounds have their own row, `shallow_gifts` in `data/burials.ron`:** no bare meagre grave there, and more often a second gift. Deeper graves, the maze and the price of every single thing stay as they were.
+- **The measuring looter sold everything to the fence, the collector or the goldsmith.** It now takes the best bid in camp, so arms go to the smith and jars to the witch, as any player would sell them.
+- Raising the tier's worth or the luck of the tombs was tried first. Both lifted the best finds over their limits before they lifted an ordinary trip.
+
+### The country map knows what you found, 25 December 2026 (save 86)
+
+- **Under each hexagon the map says what a looter could live on there,** and lists the small places they found and the wolves and bears they saw or tracked. So a night can be planned: walk to the bothy, keep out of the wolves' wood.
+- **Four meetings keep to their own ground:** charcoal burners in the woods, a drover on hills and pasture, a fisher in the marsh, wolves by night. `meets` in `data/country.ron` gives them a share of the meetings there. They take the place of the common ones and do not make the way more dangerous.
+- **Three of the four are people at work who mean no harm.** The country had nobody in it but thieves.
+- **A torch or a piece of meat settles wolves,** so both are worth carrying.
+
+### Small places of the open country, 25 December 2026 (save 86)
+
+- **Built:** `spots.rs`, `data/spots.ron`, `data/text/spots.ron`, eighteen pictures from `tools/art/spots.py`, honeycomb, the article "Small places", the scripted run `spots`.
+- **Every kind of ground has its own:** bee tree, hollow oak, charcoal clamp, hunter's hide, den, old camp, boundary stone, peat cutting, bothy, sheepfold, spring, rock shelter, sunken cart, fish trap, stranded boat, haystack, wayside shrine, bog posts. A few to a hexagon, in the same places for the whole game, set out when the hexagon is first walked.
+- **Each is worth the detour and none is worth a trip.** Going over one gives wood, food or a tool to anybody, and a few silver to a good eye. A barrow stays the better day's work.
+- **Six have a roof,** and there a looter can sleep as under a lean-to. None is warm by itself.
+- **The bees can be smoked out.** A light in the hand does it, so nobody is stung who thinks of it.
+- **A bear is at home in a den** on the hexagons where a bear lives. Elsewhere it is empty.
+- **A coin at a stone, a shrine, a spring or the bog posts** takes 2 off dread, once a day at each. It is the only thing out there that silver buys.
+
+### Wolves, bears and tracks, 25 December 2026 (save 86)
+
+- **Built:** wolf, bear, elk, grouse and duck in `wildlife.rs`, `tracks.rs`, snares in `bushcraft.rs`, pictures from `tools/art/wildlife_more.py`, `items_wilds.py` and `tracks.py`, five items, two recipes, an article for each, the scripted run `prowlers`.
+- **A few hexagons have a pack, a few a bear,** the same ones for the whole game. The others have none, so there is quiet country to be found.
+- **Wolves are afraid by day and not by night,** and not of anybody who is bleeding. They follow first, and come in only after they have looked for a while. They do not come to a fire, and a light in the hand makes them think twice. So a fire is the answer to the night, as it is to the cold.
+- **A bear stands up before it charges.** Whoever backs off is let go.
+- **Everything that walks leaves prints,** which point the way it went, fade in days and are washed out by rain. They lead to the herds, so hunting is something a looter can set out to do.
+- **A snare works while nobody is there.** The path of the animals is the best place. Snares close together share what comes.
+- **Hides are the hunter's silver;** feathers make arrows.
+
+### Living out in the open country, 25 December 2026 (save 86)
+
+Petr's wish is the one below this entry. This is the part of it that is rules and not pictures: what a looter can do out there.
+
+- **Built:** dead wood and felled trees, campfires, lean-tos, berries, mushrooms, fishing, smoking, the cold, and sleeping till dawn on the ground of a hexagon. `bushcraft.rs`, `data/bushcraft.ron`, `data/text/bushcraft.ron`, seven items, two status icons, `tools/art/items_outdoors.py`, `tools/art/raised.py`, the article "Living off the land".
+- **Only in the open country.** Not in camp, not in the village, not among the mounds, not below. The heath round a burial field counts.
+- **What is picked stays picked** for eight days, and a tree that is cut leaves its stump for good. Both are saved with the ground.
+- **The cold is slow.** A dry night takes four hours to tell (1 off every check) and most of the night to wound. Rain, wind and wading are quicker. A fire ends it in minutes. A looter who only crosses a hexagon after dusk will not notice it, and one who waits for morning without a fire will.
+- **Nothing of this is tracked on the map of the country,** where bivouacs keep their own rules, or in camp, which warms.
+- **Sleeping out rolls for company once,** on the table of the country's nights.
+- **It is worth food and no silver.** Nobody buys wood, berries or mushrooms, and the keeper gives a silver for a fish, so hunting keeps its place and looting keeps its own.
+- **Roast meat now keeps four days.** Before this it kept for good, which left nothing for smoking to do. Meat roasted in an older save has no day on it and still keeps.
+- **A doubtful mushroom says so** when it is looked at. Nobody is poisoned by a roll they were not told of.
+- **Water can be drunk where it runs,** and the skins filled, on any hexagon with a brook or a pool.
+- **A lean-to is one tile and stops nobody.** A burning fire stops everybody, ash does not.
+
 ### The open country looks like country, 25 December 2026 (no save change)
 
 Petr: "Wilderness and other than cairn hexagon tiles needs more polish, draw inspiration from unreal world, Finnish game (game from Finland)."

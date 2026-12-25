@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 85;
+pub const VERSION: u32 = 86;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -125,7 +125,14 @@ const MIGRATIONS: &[Migration] = &[
     before_the_remains,
     before_the_kept_houses,
     before_the_master,
+    before_the_campfires,
 ];
+
+// Living out in the open country is appended: nobody has picked or lit
+// anything yet. New kinds stand at the end of their lists.
+fn before_the_campfires(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // A creature, a speaker and one of the named dead are appended.
 // restore_world_tail adds a camp where nobody has spoken of the master.
@@ -1191,6 +1198,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1246,6 +1254,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(83, crate::remains::Remains);
     field!(84, crate::delves::Delves);
     field!(85, crate::odrun::Odrun);
+    field!(86, crate::bushcraft::Bush);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1497,6 +1506,9 @@ mod tests {
         if version < 85 {
             tail.extend(postcard::to_allocvec(&w.odrun).unwrap());
         }
+        if version < 86 {
+            tail.extend(postcard::to_allocvec(&w.bush).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1721,6 +1733,18 @@ mod tests {
         assert_eq!(w.master(), crate::odrun::Master::Unasked);
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 84, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_85_has_picked_nothing_and_is_warm() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 85, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.bush, crate::bushcraft::Bush::default());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 85, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 
