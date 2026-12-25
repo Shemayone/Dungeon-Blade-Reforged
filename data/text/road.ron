@@ -74,6 +74,21 @@
             pass: "You stop, and turn, and shout, and walk straight at the nearest pair of eyes. They let you have the road.",
             fail: "They come in low from behind. You get your back to a tree, but one has had your leg first: a light wound.",
         ),
+        shepherd: (
+            meet: "A girl with a crook comes down the slope at a run, sees that you are nobody she knows, and asks all the same. She is one ewe short, and it will be dark before she has looked in every hollow.",
+            pass: "You hear it before you see it, on its back in a hole and very angry. She pulls a fleece off the hurdle for you, and says she will tell them in the village who it was.",
+            fail: "You look in every hollow on your side, and it costs you {duration}. When you come back the ewe is standing beside her, chewing.",
+        ),
+        stags: (
+            meet: "A crack like a split plank, and then another. Two stags have the path between them, heads down, and the ground is torn up all round.",
+            pass: "You lie under a holly and watch until one of them has had enough. The other stands and steams, and then he roars. You go on with your hands still cold and feel better than you have for days.",
+            fail: "A stick goes under your knee. They come apart, and the one that is losing takes the way out that you are lying in: a light wound.",
+        ),
+        gatherer: (
+            meet: "Somebody very old is on their knees by the path with a basket and a bent knife, telling a plant what they think of it.",
+            pass: "You say which part of it stops blood, and get a long look. They make room for you, and you work along the bank together. Half of what is in the basket ends up with you.",
+            fail: "You name it wrong. They tell you what happens to people who drink that, in order, and go on cutting.",
+        ),
     ),
     // What the surface gives the looter after dark, when nothing comes.
     night_signs: [

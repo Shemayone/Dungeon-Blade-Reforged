@@ -476,7 +476,7 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | Road and day | ~~Trail encounters (one roll each way), the harder surface night table, weather at dawn (clear 3 in 6; rain, fog, wind 1 in 6 each, with the effects in the design's road-and-day table)~~ Done in PR 98 | 9, 10 | Must |
 | Field | Hidden buried mounds found by Detection; daylight down entrances and the collapse pit | 9 | Should |
 | Field | ~~Lighting an unlit brazier~~ Done in PR 79 with the Smith-King's Forge | 9 | Must |
-| Field | Deep water as a crossing; a ragged pit sprite | 9 | Should |
+| Field | ~~Deep water as a crossing~~ (swimming, PR 195); a ragged pit sprite | 9 | Should |
 | The dead | ~~Creatures using stairs; a wight following to another level and to the surface at night; parley with a wight~~ Done in PR 99 | 9, 10b | Must |
 | The dead | Bone-walkers standing again at a restock unless the skull was smashed | 10d | Should |
 | The dead | Ghoul dragging; the niche lurker holding the searching arm; spider webs that hold; distracting rats with rations; beetles going to a light left on the ground | 10a | Should |
@@ -535,6 +535,13 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Three more meetings on the way, and a stew, 25 December 2026 (save 87)
+
+- **The hills, the woods and the meadows had one or two people each.** A shepherd who is a ewe short, two stags that have the path between them and an old gatherer of plants join them, each on their own ground (`meets` in `data/country.ron`) and each with a picture. Like the others they take the place of the common meetings, so a walk is as safe as it was.
+- **None of the three pays silver.** The ewe gives a fleece and a point of the village's opinion, the stags lift the mood of whoever watches them unseen, the gatherer gives a bandage and bog herbs. The two that can go wrong cost time or a light wound.
+- **The stags can be waited out** for 20 minutes, so that nobody who creeps badly has to try.
+- **Greens and a piece of meat or fish over a fire are a stew:** a day's food that lifts the mood as well. The pot is taken for granted, as it is for tea and roast meat.
+
 ### A share of the catch, 25 December 2026 (save 87)
 
 - **Built:** `SpotAct::Share` in `spots.rs`, `share` in `data/spots.ron`, a line in the article "Small places". The day is kept where the day of a coin is kept, so nothing new is saved.
@@ -554,6 +561,7 @@ Append an entry here for each part if you cannot write to the design document's 
 - **Built:** `Plot::strip` in `ground.rs`, `Work::Pull` in `bushcraft.rs`, `ItemKind::FieldGreens` with its article and picture, `field` in `data/bushcraft.ron`.
 - **A field was one sheet of one crop,** 40 tiles by 26. It is now three strips, each under a crop of its own, with a tile of grass and flowers between them and room at the ends to turn an ox. Ground walked in an older save keeps its fields.
 - **Cabbages, onions and turnips can be pulled up,** in 6 turns, for food: two armfuls are a day's. They belong to somebody. By day it is seen and takes 1 off the village's opinion, once a day; after dark nobody sees it. So hunger near the village is a question of when, and the fields are worth crossing at night.
+- **With a piece of meat or fish over a fire they are a stew,** a day's food that lifts the mood as honey does.
 
 ### Six more small places, 25 December 2026 (save 87)
 

@@ -64,14 +64,14 @@
     // Meetings that keep to their own ground: who, whether by night, and in
     // how many of a hundred meetings there it is them.
     meets: {
-        "pines": [(Burners, false, 30), (Pack, true, 45)],
-        "oaks": [(Burners, false, 30), (Pack, true, 30)],
-        "mountains": [(Drover, false, 15), (Pack, true, 45)],
-        "hills": [(Drover, false, 35), (Pack, true, 25)],
-        "moor": [(Drover, false, 20)],
-        "meadow": [(Drover, false, 35)],
-        "farmland": [(Drover, false, 30)],
-        "marsh": [(Fisher, false, 35)],
+        "pines": [(Burners, false, 30), (Stags, false, 20), (Pack, true, 45)],
+        "oaks": [(Burners, false, 30), (Stags, false, 30), (Pack, true, 30)],
+        "mountains": [(Drover, false, 15), (Shepherd, false, 20), (Pack, true, 45)],
+        "hills": [(Drover, false, 30), (Shepherd, false, 30), (Pack, true, 25)],
+        "moor": [(Drover, false, 20), (Gatherer, false, 15)],
+        "meadow": [(Drover, false, 30), (Shepherd, false, 25), (Gatherer, false, 20)],
+        "farmland": [(Drover, false, 30), (Gatherer, false, 20)],
+        "marsh": [(Fisher, false, 35), (Gatherer, false, 25)],
     },
     // Silver on the drowned man a light leads to, a d6 times this.
     drowned: 4,

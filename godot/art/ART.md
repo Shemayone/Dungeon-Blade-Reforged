@@ -351,7 +351,7 @@ are 48×48 on transparent backgrounds. Run `ONLY=camp_portraits python3 tools/ar
 to draw them from the face patterns in `portraits.py` and the clothing and details in
 `camp_portraits.py`. Retired looters and passing burglars use the background miniatures.
 
-The six pictures of what is met out in the country, `portraits/road_*.png`, are 96×96 night
+The thirteen pictures of what is met out in the country, `portraits/road_*.png`, are 96×96 night
 and dusk pieces from `tools/art/road_portraits.py` (`ONLY=road_portraits`): footpads, a way
 that is lost, a fellow digger, dogs, one of the dead and a light over the bog.
 

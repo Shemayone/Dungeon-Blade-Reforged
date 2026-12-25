@@ -274,6 +274,8 @@ pub struct Words {
     seen_pulling: String,
     eat_greens: Line,
     ate_greens: String,
+    eat_stew: Line,
+    ate_stew: String,
     crops: [String; 3],
     treetop: TreeWords,
     trap_emptied: String,
@@ -1388,6 +1390,7 @@ impl World {
         let line = match kind {
             ItemKind::Berries => &t.eat_berries,
             ItemKind::Mushrooms => &t.eat_mushrooms,
+            ItemKind::FieldGreens if self.for_a_stew().is_some() => &t.eat_stew,
             ItemKind::FieldGreens => &t.eat_greens,
             ItemKind::SmokedMeat => &t.eat_smoked,
             ItemKind::Honeycomb => &t.eat_honey,
@@ -1452,6 +1455,15 @@ impl World {
                     self.poison(false, events);
                 }
             }
+            ItemKind::FieldGreens if self.for_a_stew().is_some() => {
+                if let Some(meat) = self.for_a_stew() {
+                    self.spend(meat, 1);
+                }
+                let gained = self.plain_meal();
+                self.change_mood(1);
+                say(events, t.ate_stew.replace("{n}", &gained.to_string()));
+                return crate::provisions::rules().eat_turns * cost::STEP;
+            }
             ItemKind::FieldGreens => {
                 say(events, &t.ate_greens);
                 self.some_food(2, events);
@@ -1462,6 +1474,15 @@ impl World {
             }
         }
         3 * cost::STEP
+    }
+
+    /// The meat or fish that would go into the pot with greens, where there
+    /// is a flame to hang it over.
+    fn for_a_stew(&self) -> Option<ItemKind> {
+        [ItemKind::RawMeat, ItemKind::RawFish, ItemKind::SmokedMeat]
+            .into_iter()
+            .find(|k| self.carried_count(*k) > 0)
+            .filter(|_| self.flame_beside())
     }
 
     /// A handful or two toward the day's food.
@@ -2331,6 +2352,28 @@ pub(crate) mod tests {
             w.perform(Action::UseItem(id));
         }
         assert!(w.has_eaten());
+    }
+
+    #[test]
+    fn greens_and_meat_over_a_fire_make_a_stew() {
+        let mut w = on("farmland");
+        w.larder.ate = None;
+        w.hand_some(ItemKind::FieldGreens, 1, &mut Vec::new());
+        w.hand_some(ItemKind::RawMeat, 1, &mut Vec::new());
+        let label = |w: &World| w.forage_label(ItemKind::FieldGreens).unwrap().0;
+        assert_eq!(label(&w), WORDS.eat_greens.0);
+        w.player_mut().pos = w.free_near(w.player().pos, 1).unwrap();
+        w.qa_bushcraft("fire");
+        assert_eq!(label(&w), WORDS.eat_stew.0);
+        let id = w
+            .carried_items()
+            .into_iter()
+            .find(|i| w.item(*i).kind == ItemKind::FieldGreens)
+            .unwrap();
+        w.perform(Action::UseItem(id));
+        assert!(w.has_eaten());
+        assert_eq!(w.carried_count(ItemKind::RawMeat), 0);
+        assert_eq!(w.carried_count(ItemKind::FieldGreens), 0);
     }
 
     #[test]

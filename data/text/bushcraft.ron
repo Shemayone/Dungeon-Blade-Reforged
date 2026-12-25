@@ -126,6 +126,8 @@
     ),
     seen_pulling: "Two fields off somebody straightens up from the furrow and stands looking at you. They will have a story to tell in the village.",
     eat_greens: ("Eat field greens", "Raw, off the knife. As good as two handfuls of berries."),
+    eat_stew: ("Cook a stew of greens and meat", "Over the fire, with one piece of meat or fish. A day's food, and it lifts the mood."),
+    ate_stew: "You cut everything small, let it come to the boil and wait as long as you can bear. It is the first thing in days that tasted of more than one thing ({n} stamina).",
     ate_greens: "It is cold and it crunches, and there is sand in it.",
 
     // Through the river.
