@@ -535,6 +535,14 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Preparing 0.82, 25 December 2026 (save version 89)
+
+Petr asked for the 0.82 release. It holds everything merged after 0.81, pull requests 150 to 203. The crates are 0.82.0, Godot shows 0.82 and the Windows file and product versions are 0.82.0.0. The save format stays at 89, and one save is kept under the tag name v0.82 beside the three older ones, which are unchanged. No rule changed.
+
+- **The notes lead with the country,** since that is the largest change for whoever comes from 0.81, and say what happens to an older save: silver for development points, new ground for fields not yet visited, no way back to an older version.
+- **The readme** no longer speaks of points spent under Z or of one shape for every field.
+- **A trial build on both platforms comes before the tag.** The tag publishes, so Petr makes it.
+
 ### Engines, chasms, sunk tombs and unmarked graves, 25 December 2026 (save 89)
 
 Petr asked for larger tombs "with some unique feeling traps or z level crossings", such as "narrow bridges crossing 4 z level pit, secret burial mounds, large stone ball rock that gets triggered by pressure plate once, arrows or darts trap, blades that visibly cuts on one tile per 3 turns for example". Built: `engines.rs`, `drop.rs`, `shafts.rs`, `unmarked.rs`, their files under `data`, `engines.rs` in the front end, two sheets by `tools/art/engines.py`, four articles, the smoke scenario `sunk`.
