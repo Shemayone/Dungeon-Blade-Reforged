@@ -65,10 +65,10 @@ through whole rounds in the 64, so the loop has no seam. `python3 tools/art/titl
 the skull, `title_letters.py` the letters. `vault.webp` and `title.webp`
 belong to the title page of the old style.
 
-The interface uses [Jacquard 24](https://github.com/google/fonts/tree/main/ofl/jacquard24)
+The interface uses [New Rocker](https://github.com/google/fonts/tree/main/ofl/newrocker)
 for headings and [Jersey 10](https://github.com/google/fonts/tree/main/ofl/jersey10)
 for smaller text. Both are distributed under the SIL Open Font License
-([Jacquard](../front/Jacquard24-OFL.txt), [Jersey](../front/Jersey10-OFL.txt)).
+([New Rocker](../front/NewRocker-OFL.txt), [Jersey](../front/Jersey10-OFL.txt)).
 
 ## Ending pictures: `endings/`
 

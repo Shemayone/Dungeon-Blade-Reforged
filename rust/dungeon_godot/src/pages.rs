@@ -138,7 +138,7 @@ impl Layout {
     }
 
     fn head(&mut self, words: &str) {
-        let (y, px, side) = (self.y, self.px + 18, HorizontalAlignment::CENTER);
+        let (y, px, side) = (self.y, self.px + 14, HorizontalAlignment::CENTER);
         self.y = self.put((0.0, y), self.width, words, px, GOLD, side, true) + 8.0;
         self.rule(0.0, self.width);
     }
