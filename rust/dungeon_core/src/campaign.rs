@@ -469,7 +469,9 @@ impl Bot {
             self.buy(w, Trader::Smith, "crowbar");
         }
         for (kind, word, want) in [
-            (ItemKind::Torch, "torch", 4),
+            // Two are enough, now that none burns through the digging. Each
+            // one more is a piece of the grave goods left behind.
+            (ItemKind::Torch, "torch", 2),
             (ItemKind::Rations, "ration", 2),
             (ItemKind::Bandage, "bandage", 3),
         ] {
@@ -1488,13 +1490,21 @@ impl Bot {
         let torch = w
             .carried_items()
             .into_iter()
-            .find(|i| w.item(*i).kind == ItemKind::Torch && !w.item(*i).lit);
+            .filter(|i| w.item(*i).kind == ItemKind::Torch && !w.item(*i).lit)
+            .min_by_key(|i| !matches!(w.item(*i).location, ItemLocation::Equipped(_)));
         // A hand for it: the shield goes on the back.
         let hands = [
             crate::entity::EquipSlot::OffHand,
             crate::entity::EquipSlot::MainHand,
         ];
+        // One put out for the digging is still in the hand.
+        let held = torch.is_some_and(|t| {
+            hands
+                .iter()
+                .any(|s| w.player().equipment[s.index()] == Some(t))
+        });
         if torch.is_some()
+            && !held
             && hands
                 .iter()
                 .all(|s| w.player().equipment[s.index()].is_some())

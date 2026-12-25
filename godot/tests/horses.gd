@@ -67,10 +67,9 @@ static func run(test: Node) -> void:
 	if game.horse_beside(0) == Vector2.ZERO:
 		return test._fail("It walks behind. " + game.horse_line(""))
 	var by: Vector2 = game.horse_beside(0)
-	while maxf(absf(by.x), absf(by.y)) > 1:
-		await test._key(KEY_N)
-		by = game.horse_beside(0)
-	await _wait(test, 0.4)
+	# Two steps behind is near enough: no whistle, and no step back to it.
+	if maxf(absf(by.x), absf(by.y)) > 5:
+		return test._fail("It keeps up. " + game.horse_line(""))
 	await test._click(640 + by.x * 64, 360 + by.y * 64, MOUSE_BUTTON_RIGHT)
 	if not game.context_line().contains("Look into the bags"):
 		return test._fail("There is a menu over it. " + game.context_line())

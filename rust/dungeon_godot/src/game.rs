@@ -1,6 +1,6 @@
 //! The main scene node: owns the world, draws the map and handles input.
 
-use dungeon_core::{ritual::RitualAction, spells};
+use dungeon_core::{bushcraft, ritual::RitualAction, spells};
 use dungeon_core::{
     Action, ActorId, ActorKind, Background, Blow, Character, ContainerId, Dir8, Event, GridPos,
     Interaction, InteractionTarget, Job, MoundState, OpenState, Sound, State, StructureKind,
@@ -63,6 +63,13 @@ pub struct Game {
     camera: Option<Gd<Camera2D>>,
     /// The window a right click opens.
     context: Option<Gd<ContextUi>>,
+    /// What the looter has looked into on this ground, so that the Use key
+    /// can pass over what they know to be empty.
+    looked_into: std::collections::HashSet<dungeon_core::ContainerId>,
+    /// A walk ordered by a click on the ground says nothing of setting out
+    /// and arriving.
+    quiet_walk: bool,
+    clicked: bool,
     choosing_dig: bool,
     aim: Option<(Action, GridPos, Option<GridPos>)>,
     log_label: Option<Gd<godot::classes::RichTextLabel>>,
@@ -217,6 +224,9 @@ impl INode2D for Game {
             pack_for_storage: false,
             camera: None,
             context: None,
+            looked_into: Default::default(),
+            quiet_walk: false,
+            clicked: false,
             choosing_dig: false,
             aim: None,
             log_label: None,
@@ -6614,6 +6624,7 @@ impl Game {
     /// Forgets every drawn chunk: the world is another one.
     fn clear_the_ground(&mut self) {
         self.feedback = Feedback::default();
+        self.looked_into.clear();
         for (_, (mut node, _)) in self.chunks.drain() {
             node.queue_free();
         }
@@ -6862,6 +6873,13 @@ impl Game {
                     let name = self.world.player().name.clone();
                     self.log(&format!("{name} takes up where they left off."));
                     self.refresh_ui();
+                    // Out on the map, what the next key means is what it meant
+                    // when the looter stopped: the ground under their feet.
+                    if self.world.abroad().is_some() {
+                        if let Some(map) = &mut self.region_map {
+                            map.bind_mut().choose_here();
+                        }
+                    }
                 }
                 Err(e) => return Some(e.to_string()),
             },
@@ -8329,7 +8347,26 @@ impl Game {
             {
                 self.back_to_country();
             } else {
-                self.act(Action::TakeStair);
+                // `<` is no way down, nor `>` a way up, to a stair that is
+                // still a step off.
+                let up = key != Key::GREATER && !(shift && key == Key::PERIOD);
+                let here = self.world.player().pos;
+                let other = self.world.stair_beside().is_some_and(|d| {
+                    let at = here.offset(d.delta().0, d.delta().1);
+                    let change = self.world.current_level().tile(at.x, at.y).level_change();
+                    change.is_some_and(|c| (c < 0) != up)
+                });
+                let on = self
+                    .world
+                    .current_level()
+                    .tile(here.x, here.y)
+                    .level_change()
+                    .is_some();
+                if other && !on {
+                    self.log("There is no such way where you stand.");
+                } else {
+                    self.act(Action::TakeStair);
+                }
             }
             return;
         }
@@ -8473,7 +8510,13 @@ impl Game {
                 {
                     self.perform(InteractionTarget::ItemsAt(here), Interaction::TakeAll);
                 } else {
-                    self.log("There is nothing at your feet to pick up.");
+                    // Nothing underfoot, but it may lie a step off.
+                    let (choices, sides) = self.loose_beside();
+                    if choices.is_empty() {
+                        self.log("There is nothing at your feet to pick up.");
+                    } else {
+                        self.offer(choices, sides);
+                    }
                 }
             }
             Key::TAB => self.cycle_target(),
@@ -8521,6 +8564,11 @@ impl Game {
 
     /// Sends one player action to the world and plays back what happened.
     pub(crate) fn act(&mut self, action: Action) {
+        self.quiet_walk = match action {
+            Action::Travel(..) => std::mem::take(&mut self.clicked),
+            Action::Continue => self.quiet_walk,
+            _ => false,
+        };
         // Settle before opening a map or shelving the current field.
         if self.world.at_camp()
             && self.world.by_signpost()
@@ -8600,8 +8648,13 @@ impl Game {
             .any(|e| matches!(e, Event::Dialogue(dungeon_core::dialogue::Topic::Crew(..))));
         for event in events {
             match event {
+                Event::Message(text)
+                    if self.quiet_walk
+                        && (text.starts_with(dungeon_core::travel::SET_OUT)
+                            || text == dungeon_core::travel::ARRIVED) => {}
                 Event::Message(text) => self.log(&text),
                 Event::ContainerOpened(c) => {
+                    self.looked_into.insert(c);
                     if let Some(pos) = self.world.storage_pos(c) {
                         self.open_storage = Some((c, pos));
                         if !self.inventory_visible() {
@@ -10623,6 +10676,9 @@ impl Game {
                 || dig.is_some()
                 || !self.world.uses_at(tile).is_empty());
         let Some(pos) = self.pointed_at(local).or(bare.then_some(tile)) else {
+            if button == MouseButton::LEFT {
+                self.walk_by_click(tile);
+            }
             return;
         };
         if button == MouseButton::LEFT {
@@ -10680,10 +10736,8 @@ impl Game {
                         action
                     };
                 self.perform(target, action);
-            } else if (self.world.at_camp() || self.world.on_open_land(pos))
-                && self.world.is_passable(pos)
-            {
-                self.act(Action::Travel(pos.x, pos.y));
+            } else {
+                self.walk_by_click(pos);
             }
         } else if button == MouseButton::RIGHT {
             let idle = self.world.interactions_at(pos).is_empty();
@@ -10706,6 +10760,29 @@ impl Game {
         }
     }
 
+    /// A click on bare ground: a step if it is beside the looter, whatever
+    /// else is about, and otherwise a walk there by the way they know.
+    fn walk_by_click(&mut self, to: GridPos) {
+        let here = self.world.player().pos;
+        if to == here || !self.world.is_remembered(to) || !self.world.is_passable(to) {
+            return;
+        }
+        let beside = Dir8::ALL
+            .into_iter()
+            .find(|d| here.offset(d.delta().0, d.delta().1) == to)
+            .filter(|_| {
+                self.world
+                    .route_to(to.x, to.y)
+                    .is_some_and(|r| r.len() == 1)
+            });
+        if let Some(dir) = beside {
+            self.act(Action::Move(dir));
+        } else {
+            self.clicked = true;
+            self.act(Action::Travel(to.x, to.y));
+        }
+    }
+
     /// The Use key: everything hands can be laid on from here. One
     /// choice is done at once; several are listed, to be picked by
     /// number.
@@ -10721,13 +10798,28 @@ impl Game {
                         Interaction::Examine | Interaction::Attack(_) | Interaction::Shove
                     );
                     // What is already being looked into needs no second look.
-                    let shown = action == Interaction::Rummage && self.looking_into(target);
+                    let shown = action == Interaction::Rummage
+                        && (self.looking_into(target) || self.known_empty(target));
+                    // One reach of water or one oak is as good as the next,
+                    // and a night by the fire is the night under the roof
+                    // beside it.
+                    let again = choices.iter().any(|(t, a)| {
+                        *a == action
+                            && (action == Interaction::Outdoors(bushcraft::Work::Sleep)
+                                || matches!(
+                                    (target, t),
+                                    (InteractionTarget::Ground(_), InteractionTarget::Ground(_))
+                                ))
+                    });
                     if hands_on
                         && !shown
+                        && !again
                         && (action == Interaction::Talk
                             || matches!(
                                 target,
-                                InteractionTarget::Structure(_) | InteractionTarget::Trap(_)
+                                InteractionTarget::Structure(_)
+                                    | InteractionTarget::Trap(_)
+                                    | InteractionTarget::Ground(_)
                             ))
                     {
                         choices.push((target, action));
@@ -10736,12 +10828,17 @@ impl Game {
                 }
             }
         }
+        if choices.is_empty() {
+            (choices, sides) = self.loose_beside();
+        }
         match choices.len() {
             0 => {
                 let tile = self.world.current_level().tile(here.x, here.y);
-                if tile.level_change().is_some() {
+                if tile.level_change().is_some() || self.world.stair_beside().is_some() {
                     // Nothing else to use here but the stair itself.
                     self.act(Action::TakeStair);
+                } else if let Some(bags) = self.world.bags_at_hand() {
+                    self.act(bags);
                 } else {
                     self.log("There is nothing in reach to use.");
                 }
@@ -10774,6 +10871,43 @@ impl Game {
         }
     }
 
+    /// What lies loose within a step, to be picked up.
+    fn loose_beside(&self) -> (Vec<(InteractionTarget, Interaction)>, Vec<&'static str>) {
+        let here = self.world.player().pos;
+        let mut choices = Vec::new();
+        let mut sides = Vec::new();
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                let taken = self
+                    .world
+                    .interactions_at(here.offset(dx, dy))
+                    .into_iter()
+                    .find(|(target, action)| {
+                        matches!(
+                            (target, action),
+                            (InteractionTarget::ItemsAt(_), Interaction::TakeAll)
+                                | (InteractionTarget::Item(_), Interaction::Take)
+                        )
+                    });
+                if let Some(found) = taken {
+                    choices.push(found);
+                    sides.push(side_name(dx, dy));
+                }
+            }
+        }
+        (choices, sides)
+    }
+
+    /// Whether the looter has looked into something and left nothing in it.
+    fn known_empty(&self, target: InteractionTarget) -> bool {
+        let InteractionTarget::Structure(s) = target else {
+            return false;
+        };
+        self.world.structure(s).container.is_some_and(|c| {
+            self.looked_into.contains(&c) && self.world.container(c).items().is_empty()
+        })
+    }
+
     /// Does the one thing offered, or lists what is offered to be
     /// picked by number.
     fn offer(
@@ -10782,7 +10916,16 @@ impl Game {
         sides: Vec<&'static str>,
     ) {
         if let [(target, action)] = choices[..] {
-            return self.perform(target, action);
+            // Nobody lifts the dead out of their grave, climbs a tree or goes
+            // into deep water by a press of Use too many: that has to be
+            // picked from the list.
+            if !matches!(
+                action,
+                Interaction::GatherBones
+                    | Interaction::Outdoors(bushcraft::Work::Climb | bushcraft::Work::Swim)
+            ) {
+                return self.perform(target, action);
+            }
         }
         choices.truncate(MOST_CHOICES);
         let labels: Vec<String> = choices

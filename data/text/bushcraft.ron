@@ -89,6 +89,11 @@
 
     // Sleep and cold.
     not_dark: "It is not dark yet, and you are not tired enough to sleep through the light.",
+    // Wood laid on before lying down, and what a night here will be like.
+    banked: "You bank the fire for the night with {what}.",
+    no_fire: "no fire",
+    fire_lasts: "the fire will last",
+    fire_short: "{n} more wood to last till dawn",
     nothing_comes: "You lie down and pull what you have over you, and nothing comes that you wake for.",
     slept_warm: "You wake dry and warm, with the ashes still ticking. It was a better bed than some you have paid for.",
     slept_well: "You wake stiff in one shoulder, and otherwise yourself.",

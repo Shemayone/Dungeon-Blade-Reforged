@@ -121,6 +121,7 @@ pub(crate) struct Words {
     gives: String,
     pub edge: (String, String),
     pub plank_bends: String,
+    pub steps_out: String,
     pub wavers: String,
     pub grips: String,
     pub slips: String,

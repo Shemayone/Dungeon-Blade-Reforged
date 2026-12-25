@@ -319,6 +319,10 @@ pub(crate) mod din {
 }
 
 /// Turns to tie a rope off, to take it up again, and to climb it.
+/// Turns of work under a bright sky from which the looter puts a torch or a
+/// lamp out before they begin.
+const SPARES_THE_TORCH: u32 = 20;
+
 const TIE_ROPE: u32 = 500;
 const UNTIE_ROPE: u32 = 300;
 const CLIMB: u32 = 1000;
@@ -381,6 +385,28 @@ impl World {
             0 => Some(Modifier::new("darkness", -3)),
             b if b <= DIM_LIGHT => Some(Modifier::new("dim light", -1)),
             _ => None,
+        }
+    }
+
+    /// Nobody burns a torch down by broad day while they have both hands on
+    /// a stone.
+    fn spare_the_torch(&mut self, events: &mut Vec<Event>) {
+        if !self.is_open_sky(self.player().pos.level)
+            || crate::light::daylight(self.turn()) < crate::light::FULL_LIGHT
+        {
+            return;
+        }
+        let lit = self.lit_carried();
+        for light in &lit {
+            self.items[light.0 as usize].lit = false;
+        }
+        if let Some(light) = lit.first() {
+            let here = self.player().pos;
+            self.make_noise(here, 0, Sound::FlameOut, ActorId::PLAYER, false, events);
+            events.push(Event::Message(format!(
+                "You put out the {} first. There is daylight enough.",
+                self.item(*light).kind.name()
+            )));
         }
     }
 
@@ -796,6 +822,9 @@ impl World {
             }
             turns
         };
+        if total >= SPARES_THE_TORCH {
+            self.spare_the_torch(events);
+        }
         self.task = Some(Task {
             job,
             target,
@@ -1508,6 +1537,32 @@ mod tests {
             assert!(guard < 10_000, "the work never ends");
         }
         events
+    }
+
+    #[test]
+    fn a_torch_is_put_out_for_long_work_by_daylight_and_not_below() {
+        for (level, burns) in [(0, false), (1, true)] {
+            let (mut w, id) = blocked_by(StructureKind::Capstone, Background::Gravedigger);
+            let hand = ItemLocation::Equipped(crate::entity::EquipSlot::OffHand);
+            if let Some(held) = w.player().equipment[EquipSlot::OffHand.index()] {
+                w.destroy_item(held);
+            }
+            let torch = w.spawn_item(ItemKind::Torch, hand).unwrap();
+            w.items[torch.0 as usize].lit = true;
+            if level == 0 {
+                w.levels[0] = w.levels[1].clone();
+                w.player_mut().pos.level = 0;
+                w.structures[id.0 as usize].pos.level = 0;
+            }
+            w.refresh_sight();
+            assert_eq!(w.lit_carried().len(), 1);
+            w.perform(Action::Interact(
+                InteractionTarget::Structure(id),
+                Interaction::Work(Job::BreakCapstone),
+            ));
+            assert!(w.task().is_some(), "the work is on");
+            assert_eq!(!w.lit_carried().is_empty(), burns, "on level {level}");
+        }
     }
 
     /// Works, resting whenever spent, until the thing is open.

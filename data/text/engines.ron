@@ -33,6 +33,7 @@
     // Over the chasm.
     edge: ("Nothing there but air. The floor below is one storey down.",
            "Nothing there but air. It is {floors} storeys to the bottom."),
+    steps_out: "You step out. There is nothing on either side of the way but air.",
     plank_bends: "The planks bend under your load and something in them lets go. They will not hold you.",
     wavers: "Halfway through the step there is nothing where your foot wants to be. You go down on your hands and knees and stay there for a breath.",
     grips: "You go over the side and your hands do not. You hang by them, and then, by bits, you are up again (3 stamina).",

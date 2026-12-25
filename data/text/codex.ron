@@ -6357,7 +6357,7 @@
                         "A lean-to takes four pieces of firewood and 240 turns. It keeps out rain and wind and stands for twelve days.",
                         "After dark a looter can sleep till dawn beside a fire or under a lean-to. The [[the_road|night roads]] may send someone first.",
                         "A warm sleeper wakes with full stamina. Under a roof and by a fire the night also takes off a point of [[dread]] and counts as a good bed. A cold one wakes with half the stamina and still cold.",
-                        "A fire that burns out before dawn warms for only as long as it lasted.",
+                        "Whoever lies down by a fire puts on as much of the wood in the pack as the night wants. A fire that burns out before dawn warms for only as long as it lasted.",
                         "Where [[wolf|wolves]] live, nobody should sleep without one.",
                         "By a fire, or with a light in the hand, the eyes of animals up to 18 tiles off shine in the dark. Those of hunters are amber, all others are pale green.",
                     ],
@@ -6535,7 +6535,7 @@
                 (
                     heading: "As pack animals",
                     list: [
-                        "The bags are opened from the next tile, or from the saddle, and can be filled like any chest.",
+                        "The bags are opened from the next tile, or from the saddle, and can be filled like any chest. A beast that follows within five tiles comes up at a word, to be mounted or unloaded. A whistle calls every one that stands further off.",
                         "In camp the traders buy straight out of the bags, wherever in camp they stand. A menu over the beast sends everything to the looter's own chest.",
                         "When the pack is out of [[rations|bread]] or water, the day's share comes out of the bags.",
                         "What is in the bags counts as brought home, and a partner with a share in the loot is owed on it.",

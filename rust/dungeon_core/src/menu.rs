@@ -371,11 +371,12 @@ impl World {
         else {
             return Vec::new();
         };
-        if !self.is_visible(pos)
-            || self.covered(pos)
-            || (here != pos && !(here.is_adjacent(pos) && self.camp_edge(here, pos)))
-        {
+        if !self.is_visible(pos) || self.covered(pos) {
             return Vec::new();
+        }
+        if here != pos && !(here.is_adjacent(pos) && self.camp_edge(here, pos)) {
+            // A beast that follows comes up at a word.
+            return self.beast_lines(pos);
         }
         let mut lines: Vec<MenuLine> = cell
             .items

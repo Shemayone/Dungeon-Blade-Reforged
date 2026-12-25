@@ -17,6 +17,9 @@ extends Node
 ##   shot NAME             a screenshot, once the view has settled
 ##   wait N                let N frames pass (a long job runs by itself)
 ##   walk X Y [N]          up to N steps (default 400) toward a cell
+##   go X Y                walk to a known cell as a click on the ground does
+##   work                  let a walk or a long job run to its end
+##   uses                  what the Use key would offer, and where
 ##   bump X Y              walk up to a person or a thing and into it
 ##   mound STATE           print the mouth of the nearest mound in that state
 ##   tomound STATE [N]     walk to the mouth of the nearest such mound
@@ -27,9 +30,13 @@ extends Node
 ##   stairs                every stair to the maze, and every mound's state
 ##   rows                  the rows of the trader's list that is open
 ##   pick LABEL            choose the first row holding LABEL, and deal
+##   hook NAME [ARG]       a test hook of the game, such as `hook sunk_line`,
+##                         to get to a place that is a long way off
 ##   save                  Escape until the main menu is up, which saves
 ##   fuzz N [SEED]         N random keys and clicks, to shake out panics
 ##   quit                  stop here
+## With `--live` the driver goes on reading lines as they are added to the
+## script file, until `quit`: play a turn, look, and play the next.
 ## Every command prints the log lines that are new since the one before.
 ##
 ## To play in stages, keep the `--save` folder: copy it after `save`, and
@@ -68,11 +75,22 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--practice"):
 		game.use_practice_field()
 	await get_tree().process_frame
-	var text := FileAccess.get_file_as_string(script_path)
+	# `--live`: go on reading lines as they are added to the script, so that
+	# somebody can play a turn at a time and look at what came of it.
+	var live := OS.get_cmdline_user_args().has("--live")
 	var number := 0
-	for raw in text.split("\n"):
+	while true:
+		var lines := FileAccess.get_file_as_string(script_path).split("\n")
+		# While live, the last line may still be half written.
+		var whole := lines.size() - 1 if live else lines.size()
+		if number >= whole:
+			if not live:
+				break
+			for i in 6:
+				await get_tree().process_frame
+			continue
+		var line := lines[number].get_slice("#", 0).strip_edges()
 		number += 1
-		var line := raw.get_slice("#", 0).strip_edges()
 		if line == "":
 			continue
 		if line == "quit":
@@ -102,10 +120,24 @@ func _command(line: String) -> void:
 		"walk":
 			var most := int(words[3]) if words.size() > 3 else 400
 			await _walk(Vector2i(int(words[1]), int(words[2])), most)
+		"go":
+			game.qa_go(int(words[1]), int(words[2]))
+			await _work()
+			print("  went: ", game.state_line())
+		"hook":
+			var arg := " ".join(words.slice(2))
+			print("  ", game.call(words[1]) if game.has_method(words[1]) and game.get_method_argument_count(words[1]) == 0 else game.call(words[1], arg))
+		"work":
+			await _work()
+		"uses":
+			print(game.qa_uses())
 		"bump":
 			# Walk up to a cell that cannot be stood on, then walk into it.
 			var goal := Vector2i(int(words[1]), int(words[2]))
-			await _walk(goal, 400)
+			game.qa_go(goal.x, goal.y)
+			await _work()
+			if maxi(absi(goal.x - _place().x), absi(goal.y - _place().y)) > 1:
+				await _walk(goal, 400)
 			var here := _place()
 			var d := goal - here
 			if maxi(absi(d.x), absi(d.y)) == 1:
@@ -273,6 +305,17 @@ func _walk(goal: Vector2i, most: int) -> void:
 		before = now
 	await get_tree().process_frame
 	print("  walked ", steps, " steps: ", game.state_line())
+
+## Lets a walk or a long job run until it is done or something stops it.
+func _work() -> void:
+	var still := 0
+	var before := ""
+	while game.qa_busy() and still < 60:
+		# A conversation or a menu holds the walk up.
+		var now: String = game.state_line()
+		still = still + 1 if now == before else 0
+		before = now
+		await get_tree().process_frame
 
 func _place() -> Vector2i:
 	var at: String = game.state_line().get_slice(" at ", 1).get_slice(" ", 0)

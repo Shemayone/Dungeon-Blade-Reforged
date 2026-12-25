@@ -877,6 +877,24 @@ impl World {
         true
     }
 
+    /// The way to the one stair or mound mouth within a step, if there is
+    /// just one and it can be walked onto.
+    pub fn stair_beside(&self) -> Option<Dir8> {
+        let here = self.player().pos;
+        let mut ways = Dir8::ALL.into_iter().filter(|d| {
+            let (dx, dy) = d.delta();
+            let at = here.offset(dx, dy);
+            self.is_passable(at)
+                && self.is_remembered(at)
+                && self.levels[at.level]
+                    .tile(at.x, at.y)
+                    .level_change()
+                    .is_some()
+        });
+        let first = ways.next()?;
+        ways.next().is_none().then_some(first)
+    }
+
     /// The looter stands on a stair, having come by it or been set
     /// down on it, and takes it without stepping off first.
     fn player_takes_stair(&mut self, events: &mut Vec<Event>) -> u32 {
@@ -886,6 +904,10 @@ impl World {
             .level_change()
             .is_none()
         {
+            // A step away is near enough: they walk onto it, and down.
+            if let Some(dir) = self.stair_beside() {
+                return self.player_step_walking(dir, events);
+            }
             events.push(Event::Message(
                 "There is no stair or way down where you stand.".into(),
             ));
@@ -1904,6 +1926,26 @@ mod tests {
             .iter()
             .any(|e| matches!(e, Event::LevelChanged { down: false })));
         assert!(w.time() > 0);
+    }
+
+    #[test]
+    fn a_stair_one_step_off_is_walked_onto_and_taken_if_it_is_the_only_one() {
+        use crate::background::Background;
+        use crate::tile::Tile;
+        let rows = &["#####", "#.@.#", "#####"];
+        let mut w = World::from_rows(rows, Background::Knight, 3);
+        let here = w.player().pos;
+        w.levels[here.level].set_tile(here.x + 1, here.y, Tile::StairsUp);
+        w.refresh_sight();
+        assert_eq!(w.stair_beside(), Some(Dir8::E));
+        let mut two = World::from_rows(rows, Background::Knight, 3);
+        for dx in [-1, 1] {
+            two.levels[here.level].set_tile(here.x + dx, here.y, Tile::StairsUp);
+        }
+        two.refresh_sight();
+        assert_eq!(two.stair_beside(), None, "which of them is not said");
+        w.perform(Action::TakeStair);
+        assert_ne!(w.player().pos, here);
     }
 
     #[test]

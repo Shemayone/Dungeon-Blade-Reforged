@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.82** follows 0.8 and 0.81. The workspace version is 0.82.0 and the menu shows "Version 0.82" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 89.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1460 passing core library tests (9 ignored), the integration tests in `rust/dungeon_core/tests`, 54 front-end tests, 108 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 1464 passing core library tests (10 ignored), the integration tests in `rust/dungeon_core/tests`, 54 front-end tests, 108 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -537,7 +537,7 @@ Writing a scenario:
 - `_alone()` banishes wanderers before a long action. `_key` returns before the game handles the key: wait two or three frames before reading state.
 - A scenario that depends on what a seed generates breaks when the generator reshuffles. Prefer hooks that find the thing wherever it is, and choose a seed that has it (an ignored test that prints what each seed holds is the quick way to choose; `tomb::tests::find_tombs` is one).
 
-**The playtest driver** (`godot/tests/playtest.gd`) takes no shortcuts: it plays a text file of `key`, `keys`, `click`, `drag`, `walk X Y`, `bump`, `pick <label>`, `map N`, `dump N`, `shot`, `save`, `wait`, `fuzz N seed` lines and prints the log after each. Use it for QA passes and for reproducing a player's report.
+**The playtest driver** (`godot/tests/playtest.gd`) takes no shortcuts: it plays a text file of `key`, `keys`, `click`, `drag`, `walk X Y`, `bump`, `pick <label>`, `map N`, `dump N`, `shot`, `save`, `wait`, `go X Y` (a click walk), `work` (lets a long job end), `uses` (what Use offers), `hook NAME [ARG]`, `fuzz N seed` lines and prints the log after each. With `--live` it keeps reading lines that are added to the file until `quit`, so a session can be played a turn at a time. Use it for QA passes and for reproducing a player's report.
 
 ## 11. Art, sound and music
 

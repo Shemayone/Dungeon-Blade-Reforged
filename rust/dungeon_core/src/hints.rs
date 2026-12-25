@@ -27,10 +27,12 @@ pub enum First {
     Trap,
     Wound,
     Night,
+    Bridge,
+    Engine,
 }
 
 impl First {
-    pub const ALL: [First; 7] = [
+    pub const ALL: [First; 9] = [
         First::Dark,
         First::Sealed,
         First::Fight,
@@ -38,6 +40,8 @@ impl First {
         First::Trap,
         First::Wound,
         First::Night,
+        First::Bridge,
+        First::Engine,
     ];
 
     pub fn id(self) -> &'static str {
@@ -49,6 +53,8 @@ impl First {
             First::Trap => "trap",
             First::Wound => "wound",
             First::Night => "night",
+            First::Bridge => "bridge",
+            First::Engine => "engine",
         }
     }
 
@@ -396,7 +402,9 @@ impl World {
         if self
             .traps()
             .iter()
-            .any(|t| t.found && t.pos.level == here.level)
+            // Blades that swing in the open have a word of their own.
+            .filter(|t| t.found && t.is_armed() && !t.kind.is_open_work())
+            .any(|t| t.pos.distance(here) <= 6 && self.is_visible(t.pos))
         {
             now.push(First::Trap);
         }
@@ -405,6 +413,23 @@ impl World {
         }
         if out_of_camp && self.is_open_sky(here.level) && crate::light::daylight(self.turn()) == 0 {
             now.push(First::Night);
+        }
+        if under {
+            // Said while there is still floor on every side.
+            let ahead = Dir8::ALL.into_iter().any(|d| {
+                let (dx, dy) = d.delta();
+                self.is_span(here.offset(dx, dy))
+            });
+            if ahead && !self.is_span(here) {
+                now.push(First::Bridge);
+            }
+            if self
+                .struck_next()
+                .iter()
+                .any(|p| p.distance(here) <= 6 && self.is_visible(*p))
+            {
+                now.push(First::Engine);
+            }
         }
         now
     }

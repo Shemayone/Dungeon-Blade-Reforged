@@ -535,6 +535,20 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### How the game plays, 25 December 2026 (save version 89, no change)
+
+Petr asked for overall polish in the interface and in how the game plays. This is the second half: 0.82 was played from a new looter to the sunk tombs, with the driver taking one turn at a time, and what was rough was put right. Nothing new was added, no number in the balance changed, and the save is the same.
+
+- **Use (X) does what a person would reach for.** Outdoors it takes firewood, water, fish and what grows. With nothing else in reach it picks up what lies a step away, takes a lone stair a step off, or opens the saddlebags. It passes over what the looter has already emptied. Lifting the dead out of a grave, climbing and swimming are always listed and never done by one press.
+- **One step is near enough.** `,` takes what lies a step away, and `<` and `>` walk onto a stair a step off, unless it goes the other way. With two stairs in reach nobody guesses.
+- **A click walks anywhere that is remembered,** below ground too, and goes round known traps where there is a way round.
+- **The making list puts first what can be made now.**
+- **A torch is put out for long work in daylight.** A looter lost most of a torch to every capstone. Twenty turns of work or more under a bright sky puts it out, and the log says so. It stays lit below ground and at dusk. The simulated campaign had to be taught to light the torch it still holds and to pack two spare ones instead of four: torches that no longer burnt away filled its pack, and loot stayed in the graves. The median haul near camp is about 156 silver over 600 trips, against 173 before; the test asks for 150 to 400. Deaths went from 112 to 89.
+- **Whoever sleeps by a fire banks it.** A night wants up to six pieces of wood, laid on one at a time, and a sleeper with nine in the pack woke cold beside the ashes. The wood the night wants is laid on before lying down, the choice says beforehand whether the fire will last, and the night by the fire and under the roof next to it is offered once.
+- **A beast that follows is at hand.** Horses walk two steps behind and mounting asked for the next tile, so every ride began with a whistle. One that follows within five tiles comes up at a word (`AT_A_WORD`). A whistle calls all of them.
+- **Bridges and blades explain themselves.** Two more first times in `hints.ron`: one before the first step onto a bridge, one when something moving is about to strike. The log says what the Dodge check on a bridge is for. The word about traps waits until one is near and in sight.
+- **Measured and left alone.** The 17 weapons and the six new undead were set against the old ones (`the_worth_of_the_moves`, `the_table_of_the_barrow_dead`). None is out of line. Prices of lessons were held against five campaigns of thirty trips: about two lessons in three trips.
+
 ### Polish of the screens, 25 December 2026 (save version 89)
 
 Petr asked for overall polish of the interface and the play. This part is the interface: every screen of 0.82 was looked at through the scripted runs, and what was cut off, covered, cramped or out of date was redrawn. No rule and no save format changed.

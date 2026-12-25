@@ -7,7 +7,7 @@
 // looter stands beside it, and again whenever the board is read.
 //
 // `firsts` show the first time a thing happens, by id: dark, sealed,
-// fight, load, trap, wound, night. Plain words, no rules numbers the
+// fight, load, trap, wound, night, bridge, engine. Plain words, no rules numbers the
 // looter cannot see.
 //
 // {L} and the like name a key by the letter it has when nothing is
@@ -27,9 +27,9 @@
             ("{S}", "Sneak, or stop sneaking"),
             ("{J}", "Run, or stop running"),
             ("{V}", "Pace: careful, usual, hasty"),
-            ("< or >", "Take the stair you stand on. On the open moor, < goes back to the map."),
+            ("< or >", "Take the stair you stand on, or one a step off. On the open moor, < goes back to the map."),
             ("M", "The map. Click on it to walk there. In camp and at a signpost: the map of the country, where Enter walks the ground you stand on."),
-            ("{N}", "Get up on a horse or a mule, get down, or whistle for one"),
+            ("{N}", "Get up on a horse or a mule, get down, or whistle for those that stand far off"),
         ]),
         (title: "Fighting", rows: [
             ("{Tab}", "Choose a target"),
@@ -53,8 +53,8 @@
         ]),
     ], [
         (title: "Things and places", rows: [
-            ("{X}", "Use what is in reach"),
-            ("{Comma}", "Pick up what lies at your feet"),
+            ("{X}", "Use what is in reach: doors, stones, wood, water, stairs, saddlebags"),
+            ("{Comma}", "Pick up what lies at your feet or a step away"),
             ("1 and 2", "Use or draw what hangs at the belt"),
             ("{L}", "Light or put out"),
             ("{K}", "Chalk a mark"),
@@ -77,7 +77,7 @@
             ("F3", "Tidy the bag"),
         ]),
         (title: "Mouse", rows: [
-            ("Click", "Walk there, or use it"),
+            ("Click", "Walk there, under the ground as well, or use it"),
             ("Right click", "What can be done with it: things, people, water, the belt, yourself"),
             ("Drag", "Move a thing in the pack. Right click turns it, Shift and a click splits a pile."),
             ("Wheel", "Go through a pile at your feet"),
@@ -155,5 +155,7 @@
         (id: "trap", text: "A trap, found. It is marked on the ground and the map. Step round it, or use what is in reach ({X}) to try to take it apart."),
         (id: "wound", text: "Untreated wounds count against every check and some bleed. Bandage a light wound to halve the time left to heal. A serious wound needs treatment ({T}) before it can mend."),
         (id: "night", text: "Night is falling on the moor. The trail by night is dangerous and the dead are abroad. The signpost by the trail leads home."),
+        (id: "bridge", text: "A way over a drop, no wider than your foot. Creep over it ({S}) and you will not slip. At a walk the first step is a risk, at a run every step is, and nobody crosses planks with a heavy load."),
+        (id: "engine", text: "Something here still moves as its builders meant it to. What it strikes on your next step is marked in red. Watch it go, and cross behind it."),
     ],
 )

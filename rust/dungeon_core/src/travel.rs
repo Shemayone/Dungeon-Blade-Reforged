@@ -8,7 +8,7 @@
 //! and stay there; notes are made on the map and cost nothing.
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +17,11 @@ use crate::actor::ActorId;
 use crate::entity::{ItemKind, StructureKind, Stuck};
 use crate::geom::{Dir8, GridPos};
 use crate::world::{Event, World};
+
+/// How the line begins that a walk sets out with, and the line it ends
+/// with. A walk of a few steps ordered by a click has no need of either.
+pub const SET_OUT: &str = "You set out:";
+pub const ARRIVED: &str = "You are there.";
 
 /// A walk in hand: the cells still to step on, last first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,12 +158,22 @@ impl World {
             return None;
         }
         let at = |(x, y)| GridPos::new(here.level, x, y);
-        route_edges(
-            (here.x, here.y),
-            (x, y),
-            |x, y| self.known_way(at((x, y))),
-            |a, b| self.camp_edge(at(a), at(b)),
-        )
+        let traps: HashSet<(i32, i32)> = self
+            .traps()
+            .iter()
+            .filter(|t| t.pos.level == here.level && self.known_trap_ahead(t.pos).is_some())
+            .map(|t| (t.pos.x, t.pos.y))
+            .collect();
+        // Round a trap the looter knows of, if there is a way round.
+        let way = |past: bool| {
+            route_edges(
+                (here.x, here.y),
+                (x, y),
+                |x, y| self.known_way(at((x, y))) && (past || !traps.contains(&(x, y))),
+                |a, b| self.camp_edge(at(a), at(b)),
+            )
+        };
+        way(false).or_else(|| (!traps.is_empty()).then(|| way(true)).flatten())
     }
 
     /// Sets out for a remembered cell and takes the first step.
@@ -184,7 +199,7 @@ impl World {
             return cost::FREE;
         };
         events.push(Event::Message(format!(
-            "You set out: {} steps by the way you know.",
+            "{SET_OUT} {} steps by the way you know.",
             route.len()
         )));
         self.travel = Some(Travel {
@@ -238,7 +253,7 @@ impl World {
             travel.balked = 0;
             if travel.route.is_empty() {
                 self.travel = None;
-                events.push(Event::Message("You are there.".into()));
+                events.push(Event::Message(ARRIVED.into()));
             }
         } else if now != here || spent == cost::FREE || travel.balked >= 1 {
             // Somewhere else altogether, or a way that is shut.
@@ -289,7 +304,7 @@ impl World {
             return;
         };
         // The walk's own lines are no news; anything else said is.
-        let own = |text: &str| text.starts_with("You set out:");
+        let own = |text: &str| text.starts_with(SET_OUT);
         let why = events.iter().find_map(|e| match e {
             Event::Spotted(_) => Some("You have been seen."),
             Event::Attack(_) => Some("You are attacked."),
@@ -428,6 +443,30 @@ mod tests {
         for i in 0..(level.width * level.height) as usize {
             level.remember(i);
         }
+    }
+
+    #[test]
+    fn a_known_trap_is_walked_round_where_there_is_a_way_round() {
+        let pit = |found: bool, y: i32| {
+            let mut w = two_rooms();
+            walked(&mut w);
+            let n = w.add_trap(crate::trap::TrapKind::ALL[0], at(3, y), 1);
+            w.traps[n].found = found;
+            w
+        };
+        // In the open: round it once it is known, and nobody dodges what
+        // they do not know of.
+        let w = pit(true, 1);
+        let way = w.route_to(5, 1).unwrap();
+        assert!(!way.contains(&(3, 1)), "{way:?}");
+        assert!(w.route_to(3, 1).is_some(), "it can still be walked to");
+        assert!(pit(false, 1).route_to(5, 1).is_some());
+        // In the one gap there is, the way goes past it as before.
+        let mut w = pit(true, 1);
+        w.traps[0].pos = at(1, 4);
+        let other = w.add_trap(crate::trap::TrapKind::ALL[0], at(2, 4), 1);
+        w.traps[other].found = true;
+        assert!(w.route_to(9, 1).is_some());
     }
 
     /// Lights a torch and puts it in the looter's hand.

@@ -2129,6 +2129,8 @@ impl World {
                 act: Action::Make(id),
             });
         }
+        // What can be done now comes first.
+        rows.sort_by_key(|r| !r.live);
         rows
     }
 
@@ -2331,6 +2333,10 @@ mod tests {
         assert_eq!(w.item(a).display_name(), BEER.empty_mug);
         assert_eq!(w.mood(), 1);
         let rows = w.making_rows();
+        assert!(
+            rows.windows(2).all(|r| r[0].live >= r[1].live),
+            "what can be done comes first"
+        );
         let row = |id| rows.iter().find(|r| r.act == Action::UseItem(id)).unwrap();
         assert!(!row(a).live);
         assert!(row(b).live);
