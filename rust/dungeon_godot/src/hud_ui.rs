@@ -564,6 +564,13 @@ pub(crate) fn growth_colour(tile: dungeon_core::Tile) -> Option<[u8; 3]> {
                 Growth::Thorn => [52, 62, 42],
                 Growth::Dead => [74, 56, 40],
                 Growth::Hedge => [38, 58, 24],
+                Growth::Birch => [116, 124, 56],
+                Growth::Fir => [36, 64, 54],
+                Growth::Willow => [92, 108, 82],
+                Growth::Rowan => [104, 54, 36],
+                Growth::Young => [32, 58, 46],
+                Growth::Log | Growth::Stump => [82, 60, 42],
+                Growth::Boulder => [118, 112, 98],
             },
         ),
         Tile::Crag { .. } => Some([124, 118, 104]),
@@ -571,9 +578,26 @@ pub(crate) fn growth_colour(tile: dungeon_core::Tile) -> Option<[u8; 3]> {
     }
 }
 
+/// The colour that what is sown gives a plot, seen from afar, and the bare
+/// earth of a path of the animals.
+pub(crate) fn sown_colour(world: &World, pos: dungeon_core::GridPos) -> Option<[u8; 3]> {
+    use dungeon_core::ground::Crop;
+    match world.crop_on(pos) {
+        Some(Crop::Wheat) => Some([150, 122, 52]),
+        Some(Crop::Green) => Some([92, 112, 52]),
+        Some(Crop::Cabbage | Crop::Turnip) => Some([62, 88, 58]),
+        Some(Crop::Onion) => Some([124, 92, 48]),
+        Some(Crop::Stubble) => None,
+        None => world.on_game_trail(pos).then_some([116, 96, 62]),
+    }
+}
+
 /// Show the common slope under the individual barrows at low zoom.
 pub(crate) fn moor_colour(world: &World, pos: dungeon_core::GridPos) -> [u8; 3] {
     use dungeon_core::Cover;
+    if let Some(sown) = sown_colour(world, pos) {
+        return sown;
+    }
     match world.levels[pos.level].tile(pos.x, pos.y).cover() {
         Some(Cover::Heather) => return [74, 72, 62],
         Some(Cover::Bracken) => return [92, 66, 38],

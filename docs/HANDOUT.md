@@ -535,6 +535,20 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The open country looks like country, 25 December 2026 (no save change)
+
+Petr: "Wilderness and other than cairn hexagon tiles needs more polish, draw inspiration from unreal world, Finnish game (game from Finland)."
+
+- **Built:** mixed woods, brooks and pools, rock with faces, undergrowth, crops and deer paths; `flora.rs` (core and front end), `tools/art/undergrowth.py`, more rows in `growth.py`. From UnReal World comes only the idea that a wood should be worth looking at tile by tile; every picture and rule is our own.
+- **The moor is as Petr left it.** The green ground under everything is the old one. All that is new stands on top.
+- **A wood has a make-up.** Each kind of ground has its own mixture of trees, and they grow in stands: spruce with birch at the wet edge, oak with rowan and young trees, willow along water. Fallen trunks, stumps and boulders lie between. Birch, willow, oak, spruce and hedge hide what is behind them; the bare-stemmed fir, saplings, logs, stumps and boulders do not.
+- **Eighteen kinds of undergrowth,** from ferns to a shed antler. They are a function of the place and the seed and nothing about them is saved. They stop nobody.
+- **Brooks are waded, not bridged.** They are always shallow, so no part of a hexagon is cut off.
+- **Paths of the deer** wind through woods, marsh and hills, and a step on one costs what a step on the open moor does. In bad ground it pays to look for one.
+- **Fields are sown:** wheat, green corn, cabbage, onions, turnips and stubble, a strip each.
+- **What is out of sight ends softly** in the open country, not in squares.
+- **The map of the ground shows crops, paths and the new trees.**
+
 ### Six more of the dead, 24 December 2026 (no save change)
 
 Petr: "I would like too ad more cairn and undead themed enemies."

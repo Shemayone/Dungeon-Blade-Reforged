@@ -2304,6 +2304,11 @@ func _run_ground() -> void:
 			game.wild_line("path")
 			await get_tree().create_timer(0.3).timeout
 		await _shot("ground_" + place)
+		if place in ["pines", "oaks", "hills", "road"]:
+			for what in ["trail", "brook"]:
+				game.wild_line(what)
+				await get_tree().create_timer(0.3).timeout
+				await _shot("ground_%s_%s" % [place, what])
 		var since := Time.get_ticks_msec()
 		await _key(KEY_M)
 		print("the map of the %s in %d ms, %d frames a second" % [place, Time.get_ticks_msec() - since, Engine.get_frames_per_second()])

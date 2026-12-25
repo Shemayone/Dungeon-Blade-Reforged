@@ -64,15 +64,34 @@ pub enum Growth {
     Thorn,
     Dead,
     Hedge,
+    Birch,
+    /// An old pine, bare to the crown.
+    Fir,
+    Willow,
+    Rowan,
+    /// A young spruce, no taller than a man.
+    Young,
+    /// A trunk that has lain where it fell.
+    Log,
+    Boulder,
+    Stump,
 }
 
 impl Growth {
-    pub const ALL: [Growth; 5] = [
+    pub const ALL: [Growth; 13] = [
         Growth::Oak,
         Growth::Pine,
         Growth::Thorn,
         Growth::Dead,
         Growth::Hedge,
+        Growth::Birch,
+        Growth::Fir,
+        Growth::Willow,
+        Growth::Rowan,
+        Growth::Young,
+        Growth::Log,
+        Growth::Boulder,
+        Growth::Stump,
     ];
 
     /// The tile of one of these, its look picked by a number.
@@ -84,7 +103,10 @@ impl Growth {
 
     /// Whether nothing is seen past it.
     fn hides(self) -> bool {
-        matches!(self, Growth::Oak | Growth::Pine | Growth::Hedge)
+        matches!(
+            self,
+            Growth::Oak | Growth::Pine | Growth::Hedge | Growth::Birch | Growth::Willow
+        )
     }
 }
 

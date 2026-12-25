@@ -241,6 +241,32 @@ pub(crate) fn growth_frame(tile: Tile) -> Option<Rect2> {
     Some(Rect2::new(at * GROWTH, GROWTH))
 }
 
+/// A frame of `surface/crag.png`: the top of the rock most of a tile up,
+/// and under it the face, where it falls away to the south.
+const CRAG: Vector2 = Vector2::new(TILE, 56.);
+
+/// Which frame of its sheet a tile of rock is, by the sides it goes on to.
+fn crag_frame(level: &dungeon_core::Level, pos: Vector2i) -> Option<Rect2> {
+    let rock = |x, y| matches!(level.tile(x, y), Tile::Crag { .. });
+    if !rock(pos.x, pos.y) {
+        return None;
+    }
+    let mask = dungeon_core::Dir8::ALL[..4]
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| {
+            let (dx, dy) = d.delta();
+            let (x, y) = (pos.x + dx, pos.y + dy);
+            !level.in_bounds(x, y) || rock(x, y)
+        })
+        .fold(0, |m, (i, _)| m | 1 << i);
+    let look = pos.x.rem_euclid(4) + 4 * pos.y.rem_euclid(4);
+    Some(Rect2::new(
+        Vector2::new(look as f32, mask as f32) * CRAG,
+        CRAG,
+    ))
+}
+
 /// Where the frame of what stands on a tile begins, in pixels.
 pub(crate) fn growth_corner(pos: Vector2i) -> Vector2 {
     pos.to_vector2() * TILE + Vector2::new((TILE - GROWTH.x) / 2., TILE - GROWTH.y)
@@ -484,26 +510,26 @@ impl Art {
     }
 
     /// What stands taller than its tile in the open country, as much of it
-    /// as falls within an area, both in pixels.
+    /// as falls within an area, in pixels.
     pub(crate) fn growth(
         &self,
         c: &mut Gd<CanvasItem>,
-        tile: Tile,
+        level: &dungeon_core::Level,
         pos: Vector2i,
         within: Rect2,
         tint: Color,
     ) {
-        let (Some(frame), Some(sheet)) = (growth_frame(tile), self.sheet("surface/growth")) else {
-            return;
-        };
-        let whole = Rect2::new(growth_corner(pos), GROWTH);
-        let Some(part) = whole.intersect(within) else {
-            return;
-        };
-        let source = frame.position + part.position - whole.position;
-        c.draw_texture_rect_region_ex(&sheet, part, Rect2::new(source, part.size))
-            .modulate(tint)
-            .done();
+        let tile = level.tile(pos.x, pos.y);
+        if let Some(source) = crag_frame(level, pos) {
+            if self.sheet("surface/crag").is_some() {
+                let corner = pos.to_vector2() * TILE + Vector2::new(0., TILE - CRAG.y);
+                self.part_of(c, "surface/crag", source, corner, within, tint);
+                return;
+            }
+        }
+        if let Some(frame) = growth_frame(tile) {
+            self.part_of(c, "surface/growth", frame, growth_corner(pos), within, tint);
+        }
     }
 
     pub fn load() -> Self {

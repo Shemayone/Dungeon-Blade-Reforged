@@ -273,6 +273,9 @@ impl World {
         let road = m.on_road(h) && self.levels[SURFACE].tile(at.x, at.y) == crate::Tile::Path;
         let turns = if road {
             m.road_turns
+        } else if self.on_game_trail(at) {
+            // Where the deer go, it is no harder than the open moor.
+            m.ground(h).turns.min(ground::APART as u64)
         } else {
             m.ground(h).turns
         };
@@ -358,7 +361,9 @@ impl World {
     /// For the test scripts. On the map, "at Q,R" stands the looter on a
     /// hexagon and "cairn" on the nearest with a lone one; on the ground,
     /// "north" stands them on a last tile before the edge, "mound" at the
-    /// foot of a cairn and "path" on the nearest road or ford.
+    /// foot of a cairn, "path" on the nearest road or ford, "trail" on the
+    /// nearest path of the animals and "brook" beside the nearest water that
+    /// can be waded.
     pub fn qa_wild(&mut self, what: &str) {
         let m = map();
         let on_map = if let Some(place) = what.strip_prefix("at ") {
@@ -400,6 +405,22 @@ impl World {
                     .filter(|p| {
                         ground::inside(p.x, p.y)
                             && self.levels[SURFACE].tile(p.x, p.y) == crate::Tile::Path
+                    })
+                    .min_by_key(|p| p.distance(from))
+            }
+            "trail" | "brook" => {
+                let from = self.player().pos;
+                (0..ground::WIDTH * ground::HEIGHT)
+                    .map(|n| GridPos::new(SURFACE, n % ground::WIDTH, n / ground::WIDTH))
+                    .filter(|p| {
+                        let water = crate::Tile::Water { deep: false };
+                        ground::inside(p.x, p.y)
+                            && self.creature_can_enter(*p)
+                            && if what == "trail" {
+                                self.on_game_trail(*p)
+                            } else {
+                                self.levels[SURFACE].tile(p.x, p.y) == water
+                            }
                     })
                     .min_by_key(|p| p.distance(from))
             }

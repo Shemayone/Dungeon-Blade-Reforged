@@ -134,6 +134,28 @@ impl TerrainStrip {
                         px[to + 3] = (alpha * 255.) as u8;
                     }
                 }
+                let sown = land
+                    .then(|| crate::hud_ui::sown_colour(world, at))
+                    .flatten();
+                if let Some(tone) = sown {
+                    for i in 0..SIDE * SIDE {
+                        let (dx, dy) = (i % SIDE, i / SIDE);
+                        let to = ((y as usize * SIDE + dy) * w * SIDE + x as usize * SIDE + dx) * 4;
+                        // Rows, or a path with ragged sides.
+                        let part = if (dx + dy * 3 + x as usize) % 4 == 0 {
+                            0.45
+                        } else {
+                            0.8
+                        };
+                        let was = px[to + 3] as f32 / 255.;
+                        let alpha = part + was * (1. - part);
+                        for (k, t) in tone.into_iter().enumerate() {
+                            let old = px[to + k] as f32 * was * (1. - part);
+                            px[to + k] = ((t as f32 * part + old) / alpha) as u8;
+                        }
+                        px[to + 3] = (alpha * 255.) as u8;
+                    }
+                }
             }
         }
         if land {

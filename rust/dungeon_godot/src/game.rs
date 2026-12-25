@@ -726,6 +726,7 @@ impl INode2D for Game {
         let open_country = self.world.hexagon().is_some() && here.level == 0;
         let sky = self.world.ambient_light(here.level);
         let turn = self.world.turn();
+        let veil = open_country.then(|| self.veil_over((x0, y0, x1, y1), sky));
         for y in y0..y1 {
             for x in x0..x1 {
                 let Some(cell) = level.cell(x, y) else {
@@ -993,9 +994,9 @@ impl INode2D for Game {
                 // Keep the memory veil and unlit cells independent of the
                 // shader. Lit sprites already carry their own falloff.
                 let brightness = self.world.sight().brightness(pos);
-                let shade = if !visible && open_country {
-                    // Known like the back of a map, and only out of sight.
-                    Color::from_rgba(0.03, 0.03, 0.07, 0.42)
+                let shade = if let Some(veil) = &veil {
+                    paint::veil(&mut canvas, at, veil.corners(x, y));
+                    Color::TRANSPARENT_BLACK
                 } else if !visible {
                     Color::from_rgba(0.03, 0.03, 0.07, 0.7)
                 } else if self.lighting.is_some() && brightness > sky {
@@ -6049,11 +6050,11 @@ impl Game {
                 }
             }
         }
+        self.art.low_growth(canvas, &self.world, chunk);
         for y in chunk.position.y..chunk.end().y + 2 {
             for x in chunk.position.x - 2..=chunk.end().x {
                 let at = Vector2i::new(x, y);
-                self.art
-                    .growth(canvas, map.tile(x, y), at, within, Color::WHITE);
+                self.art.growth(canvas, map, at, within, Color::WHITE);
                 if village {
                     self.art.village_prop(canvas, x, y, within, Color::WHITE);
                 }
@@ -6072,6 +6073,32 @@ impl Game {
         }
     }
 
+    /// The dark over every tile in view of the open country and one more
+    /// all round. What is out of sight there is known like the back of a
+    /// map, and only dimmed.
+    fn veil_over(&self, (x0, y0, x1, y1): (i32, i32, i32, i32), sky: u8) -> paint::Veil {
+        let level = self.world.player().pos.level;
+        let mut dark = Vec::new();
+        for y in y0 - 1..=y1 {
+            for x in x0 - 1..=x1 {
+                let pos = GridPos::new(level, x, y);
+                let brightness = self.world.sight().brightness(pos);
+                dark.push(if !self.world.is_visible(pos) {
+                    0.42
+                } else if self.lighting.is_some() && brightness > sky {
+                    0.
+                } else {
+                    f32::from(6 - brightness.min(6)) * 0.09
+                });
+            }
+        }
+        paint::Veil {
+            corner: (x0 - 1, y0 - 1),
+            across: x1 - x0 + 2,
+            dark,
+        }
+    }
+
     /// A tree in view hides the ground behind it, which the dark of the
     /// unseen would otherwise cut its crown off with.
     fn draw_crowns(&self, canvas: &mut Gd<CanvasItem>, view: (i32, i32, i32, i32)) {
@@ -6079,8 +6106,9 @@ impl Game {
         let level = self.world.current_level();
         for y in y0..(y1 + 2).min(level.height) {
             for x in x0..x1 {
-                let tile = level.tile(x, y);
-                if crate::art::growth_frame(tile).is_none()
+                // The top of a rock is as wide as the rock, and lies in the
+                // dark behind it like any other ground.
+                if level.tile(x, y).growth().is_none()
                     || !self.world.is_visible(GridPos::new(0, x, y))
                 {
                     continue;
@@ -6094,7 +6122,7 @@ impl Game {
                     let cell = Vector2::new((x + dx) as f32, (y + dy) as f32) * TILE;
                     self.art.growth(
                         canvas,
-                        tile,
+                        level,
                         Vector2i::new(x, y),
                         Rect2::new(cell, Vector2::splat(TILE)),
                         Color::from_rgb(tone, tone, tone),
@@ -6116,7 +6144,7 @@ impl Game {
             for x in tile.x - 1..=tile.x + 1 {
                 self.art.growth(
                     canvas,
-                    level.tile(x, y),
+                    level,
                     Vector2i::new(x, y),
                     Rect2::new(at, Vector2::splat(TILE)),
                     Color::from_rgba(1., 1., 1., 0.6),

@@ -554,7 +554,10 @@ after a change to any of them.
 | `ground.png` | Eleven kinds of ground down the sheet, 512×512 each, from `moor.py`: heather, bracken, sedge, scree, high turf, peat, bog, shallow and deep water, ploughland and bare rock. Each is sixteen patches of 4×4 tiles, one for every set of sides the same ground goes on to (north, east, south, west are bits 0 to 3). Open sides are ragged and transparent. `Art::ground_layers` picks them for the field and the travel map. |
 | `circle.png` | 14 frames of 64×96 from `landmarks.py`: the twelve of the Counting Stones from the north round by the east, the one in the middle, the soft earth. The tile it stands on is at the middle of the foot |
 | `tower.png` | 9×17 frames of 64×96 from `landmarks.py`: the Toll Tower a tile to a frame as its plan in `data/landmarks.ron` has it, then its floor the same way, then four frames of the fire. Paint it again after changing the plan |
-| `growth.png` | 8×6 frames of 64×72 from `growth.py` (`ONLY=growth python3 tools/art/build.py --extra`), eight looks across: oak, pine, thorn, dead tree, hedge, crag. The tile it stands on is at the middle of its foot, and `Art::growth` lets it lean over the tiles behind. |
+| `growth.png` | 8×14 frames of 64×72 from `growth.py` (`ONLY=growth python3 tools/art/build.py --extra`), eight looks across, one row for each `Growth` in `tile.rs` and a last one with a single crag, for where `crag.png` is missing. The tile it stands on is at the middle of its foot, and `Art::growth` lets it lean over the tiles behind. |
+| `crag.png` | 32×56 frames from `growth.py`: across, which sides have rock beside them (north 1, east 2, south 4, west 8); down, the looks |
+| `undergrowth.png` | 4×18 frames of 32×32 from `undergrowth.py`, a row for each `Under` in `flora.rs` |
+| `trail.png` | Four 48×48 dabs of trodden earth from `undergrowth.py`, laid on each tile of a deer path and halfway to the next |
 | `herbs.png` | Five frames of 32×32 from `herbs.py` (`ONLY=herbs`), a plant each in the order of `Plant`: bog herbs, woundwort, vervain, monkshood, and a pine stump bleeding resin |
 | `old_road.png` | Three sets of 16 transparent 32×32 paving fragments from `moor.py`. Edge bits run north, east, south and west. The moor and travel map use the same stone courses. |
 | `barrow.png` | Two 320×288 banks with standing stones |

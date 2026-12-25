@@ -12,7 +12,7 @@
 use dungeon_core::country::map;
 use dungeon_core::region::Region;
 use dungeon_core::tile::{Cover, Growth, Tile, MOUND_ENTRANCE};
-use dungeon_core::{field, ground, validate, wild, World};
+use dungeon_core::{field, ground, validate, wild, GridPos, World};
 
 fn colour(world: &World, x: i32, y: i32) -> [u8; 3] {
     let level = &world.levels[0];
@@ -32,8 +32,15 @@ fn colour(world: &World, x: i32, y: i32) -> [u8; 3] {
             Some(Growth::Pine) => [22, 48, 36],
             Some(Growth::Oak) => [38, 62, 24],
             Some(Growth::Hedge) => [40, 70, 34],
+            Some(Growth::Birch) => [170, 190, 90],
+            Some(Growth::Fir) => [30, 74, 66],
+            Some(Growth::Willow) => [96, 150, 110],
+            Some(Growth::Rowan) => [190, 70, 50],
+            Some(Growth::Boulder) => [170, 170, 170],
+            Some(Growth::Young) => [30, 66, 40],
             _ => [70, 62, 40],
         },
+        _ if world.on_game_trail(GridPos::new(0, x, y)) => [176, 150, 104],
         _ => match tile.cover() {
             Some(Cover::Heather) => [128, 92, 118],
             Some(Cover::Bracken) => [140, 104, 56],

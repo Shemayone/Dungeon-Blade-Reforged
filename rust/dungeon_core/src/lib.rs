@@ -58,6 +58,7 @@ pub mod explore;
 pub mod faction;
 pub mod field;
 pub mod fight;
+pub mod flora;
 pub mod follow;
 pub mod fov;
 pub mod furniture;

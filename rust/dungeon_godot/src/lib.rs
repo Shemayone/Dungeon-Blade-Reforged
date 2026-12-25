@@ -17,6 +17,7 @@ mod creation_ui;
 mod crypt;
 mod dialogue_ui;
 mod feedback;
+mod flora;
 mod front;
 mod game;
 mod graves;
