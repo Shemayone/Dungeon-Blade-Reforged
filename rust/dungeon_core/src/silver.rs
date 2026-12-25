@@ -414,7 +414,7 @@ impl World {
             .replace("{due}", &silver(pay))
             .replace("{visits}", &self.hire.shunned.to_string());
         events.push(Event::Message(format!(
-            "{} — {response}",
+            "{}: {response}",
             self.hire.hands[h].name
         )));
         events.push(Event::Dialogue(kind.topic(h, Some(response))));

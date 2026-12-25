@@ -459,7 +459,8 @@ impl MenuUi {
                 if hot { GOLD } else { INK },
             );
         }
-        let area = rect(40., 654., 440., 48.);
+        // Clear of the last entry, which reaches this far with a save.
+        let area = rect(40., 692., 600., 28.);
         if !self.trouble.is_empty() {
             p.paragraph(area, &self.trouble, 14, GOLD);
         } else if let Some(h) = &self.saved {

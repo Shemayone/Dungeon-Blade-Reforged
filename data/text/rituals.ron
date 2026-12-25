@@ -27,7 +27,7 @@
         "missing": "You need unpledged grave goods worth {silver} silver.",
         "give": "{rite} · give 1 {attribute}",
         "terms": "{grade} · {school} · {turns} turns · {difficulty} {target}",
-        "price": "Price — {price}",
+        "price": "Price: {price}",
         "offer": "Burn {goods}",
         "sacrifice": "Lose 1 {attribute} for good",
         "time": "{turns} turns",

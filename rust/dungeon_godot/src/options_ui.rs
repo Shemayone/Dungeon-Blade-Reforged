@@ -14,6 +14,8 @@ use crate::settings::{self, Settings, BINDINGS, DISPLAYS, TEXT_SIZES, VOLUMES};
 const GENERAL: usize = 9;
 /// Key rows in each of the two key columns.
 const PER_COLUMN: usize = BINDINGS.len().div_ceil(2);
+/// What a key row takes, so that every row stays above the foot line.
+const KEY_ROW: f32 = 508. / PER_COLUMN as f32;
 const ROWS: usize = GENERAL + BINDINGS.len() + 1;
 const RESET: usize = ROWS - 1;
 
@@ -87,7 +89,7 @@ impl IControl for OptionsUi {
             if hot {
                 p.c.draw_rect(area, SELECTED);
             }
-            p.text(area.position.x + 10., area.position.y + 22., name, 15, INK);
+            p.text(area.position.x + 10., area.position.y + 19., name, 14, INK);
             let key = if hot && self.waiting {
                 "press a key".to_string()
             } else {
@@ -97,7 +99,7 @@ impl IControl for OptionsUi {
             p.center(
                 rect(area.position.x + 200., area.position.y, 110., area.size.y),
                 &key,
-                15,
+                14,
                 if hot && self.waiting {
                     GOLD
                 } else if moved {
@@ -191,7 +193,12 @@ impl OptionsUi {
         }
         let n = row - GENERAL;
         let (col, i) = (n / PER_COLUMN, n % PER_COLUMN);
-        rect(580. + col as f32 * 330., 134. + i as f32 * 28.5, 316., 28.)
+        rect(
+            580. + col as f32 * 330.,
+            128. + i as f32 * KEY_ROW,
+            316.,
+            KEY_ROW - 1.,
+        )
     }
 
     fn row_at(&self, at: Vector2) -> Option<usize> {

@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.82** follows 0.8 and 0.81. The workspace version is 0.82.0 and the menu shows "Version 0.82" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 89.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1460 passing core library tests (9 ignored), the integration tests in `rust/dungeon_core/tests`, 53 front-end tests, 108 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 1460 passing core library tests (9 ignored), the integration tests in `rust/dungeon_core/tests`, 54 front-end tests, 108 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -339,7 +339,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 
 | File | What |
 | --- | --- |
-| `game.rs` (7,500) | The `Game` node: owns the world, input (`on_key`, `play_key` translates bound keys), event playback, drawing the map, the log, `KEY_HELP`, and every `#[func]` test hook the smoke script calls (`state_line`, `*_line` per system, `stand_in_chamber`, `use_lone_field`, `deal_with` and many more) |
+| `game.rs` (7,500) | The `Game` node: owns the world, input (`on_key`, `play_key` translates bound keys), event playback, drawing the map, the log (nine rows, four beside a list, three under the pack, on a shade from `log_area`), and every `#[func]` test hook the smoke script calls (`state_line`, `*_line` per system, `stand_in_chamber`, `use_lone_field`, `deal_with` and many more) |
 | `art.rs` | Sprites: the original GameMaker strips and the generated sheets; `tile`, `structure`, `dress_wall`, `chamber_cell`, item and creature pictures. Test `every_kind_has_a_picture` |
 | `crypt.rs` | Selects matching surface gates and depth-one stonework by mound size, draws octagons, furniture and burial emblems, and masks secret passages for wall shading. Tests hidden recesses and doors on maps and under the pointer. |
 | `flora.rs` | Draws undergrowth, crops and deer paths, and what weather and beasts leave on rock, road, turf and litter (`worn`) |
@@ -353,12 +353,13 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `status_ui.rs` | The state icons beside the bars, the card under the pointer and the whole list on A. The first row stays over the pack. Tests cover the layout and compare the sheet with `Status::ALL`. |
 | `inventory_ui.rs` | Pack selection, item details, storage, belt, paged ground strip and drag previews. `game.rs::pack_key` handles keyboard and button commands. Instructions live in `data/text/hints.ron` under `pack`. |
 | `leads_ui.rs` | The Leads page of the journal. U opens it and Tab turns to what has been read. |
-| `camp_ui.rs` | Lists of deals, talk, rites, making and orders |
+| `camp_ui.rs` | Lists of deals, talk, rites, making and orders. The list stands under the bars; its wide pages and the counter hide the bars and the log (`Game::wide_window`). |
+| `pages.rs` | The character sheet, the list of keys on F1, and the pages for a looter's end and the story's. Each is laid out once in the largest letters up to the chosen size that fit. Words in `data/text/hints.ron` (`keys`, `sheet`, `death`); a key there is written `{X}` by its default and shown as bound. The `options` run reads `keys_line`. |
 | `approach.rs` | Interpolates Radnar and the guard along visible paths to the looter. `guide_pixel` exposes the rendered position to smoke tests. |
 | `dialogue_ui.rs` | Portrait and numbered replies at the foot of the screen. The row test checks mouse targets. Controls and journal confirmation live in `data/text/hints.ron`. |
-| `trade_ui.rs` | The counter screen |
+| `trade_ui.rs` | The counter screen. Its buttons press the same keys through `trade_press`. The cells of the pack are as large as its rows allow. |
 | `region_ui.rs` | The map of the country: the drawn land in a window of its own (`draw_land`), the net of hexagons, the panel, the walk one stretch at a time (`country_step` in `game.rs` asks the rules), zoom and drag. It stays open while `World::abroad` is some, and the page of an encounter lies over it. Tests check the hexagon under the pointer and the edges of the window. |
-| `map_ui.rs` | Level map. The close field map clips `TerrainStrip` rows to remembered cells and shares `art.rs::Barrow` with the field. |
+| `map_ui.rs` | Level map. Below ground it opens on what is known (`known_view`). The close field map clips `TerrainStrip` rows to remembered cells and shares `art.rs::Barrow` with the field. |
 | `codex_ui.rs` | The encyclopedia on F2: the folding index, the search, the article with its picture |
 | `zoom.rs` | The steps of the field's zoom. Figures have 64 dots to a tile and the ground 32, so only an even number of screen pixels to a dot of the ground shows them even: the steps are counted in screen pixels, and `set_zoom` in `game.rs` takes the one nearest to what was asked for at the window's size. It also keeps the map on whole pixels at rest. The `display` run checks four window sizes. Draw no figure at a scale of its own. |
 | `menu_ui.rs`, `creation_ui.rs`, `options_ui.rs`, `front.rs` | Title and menu, character creation, options, shared drawing for them |
@@ -584,7 +585,7 @@ Use `ONLY=remains` for the open graves with and without their dead, the pit grav
 2. An `Action`, an `Interaction` in `interactions_at`, or a `Deal` at a trader; `perform` returns `Event`s for what happened.
 3. Unit tests beside the code, using the helpers there (for example `dice(w, (a, b))` in the puzzle and thread tests forces the next 2d6; `World::from_rows` builds a small level from text).
 4. `save::VERSION` and a migration step if the saved world changed.
-5. The key in `settings.rs` bindings and `KEY_HELP`, the screen or menu row, the sprite (`tools/art` and `art.rs`), the sound (`tools/audio`, `sounds.json`, `audio.rs`).
+5. The key in `settings.rs` bindings and the list of keys in `data/text/hints.ron`, the screen or menu row, the sprite (`tools/art` and `art.rs`), the sound (`tools/audio`, `sounds.json`, `audio.rs`).
 6. A codex article for anything a player can meet, hold or cast. If the rule itself changed, the page that explains it too (`combat`, `magic`, `cairns` and the others in `data/text/codex.ron`): numbers in tables and boxes follow the data, numbers in sentences do not.
 7. A smoke scenario with assertions, and a hook in `game.rs` if it needs one.
 8. A paragraph in `README.md` if a player needs to know it.

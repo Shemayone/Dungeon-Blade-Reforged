@@ -3636,13 +3636,19 @@ func _run_camp() -> void:
 	if not counter.contains("sells 1") or counter.contains("selling 0"):
 		return _fail("the fence bids for the sword: " + counter)
 	await _shot("90_sword_on_the_counter")
-	await _key(KEY_ENTER)
+	# The buttons do what the keys do.
+	var strike: Vector2 = game.trade_point("Strike the deal")
+	await _click(strike.x, strike.y)
 	await get_tree().process_frame
 	await _shot("91_sword_sold")
 	if _silver("purse") < after_smith + 300:
 		return _fail("the fence paid for the sword")
 	# Up the centre of the red awning to the bar.
-	await _key(KEY_ESCAPE)
+	var leave: Vector2 = game.trade_point("Walk away")
+	await _click(leave.x, leave.y)
+	await get_tree().process_frame
+	if game.trade_line("").contains("open fence"):
+		return _fail("a click on Walk away shuts the counter")
 	await _on_road(KEY_LEFT, 5)
 	await _on_road(KEY_UP, 18)
 	await _shot("91a_common_room")
@@ -6611,6 +6617,19 @@ func _run_options() -> void:
 	if game.state_line() == before:
 		return _fail("S takes a step")
 	await _shot("o5_larger_text")
+	# The list of keys and the sheet, in large letters: both name what is
+	# bound now and stay on the screen.
+	await _key(KEY_F1)
+	line = game.keys_line()
+	if game.screen_line() != "help" or line.contains("{") or not line.contains("Up, S, Left, Right") or not line.contains("Down\nSneak"):
+		return _fail("F1 names the keys as they are bound: " + line)
+	await _shot("o5a_keys")
+	await _key(KEY_ESCAPE)
+	if game.screen_line() != "none":
+		return _fail("any key closes the list of keys")
+	await _key(KEY_C)
+	await _shot("o5b_sheet")
+	await _key(KEY_C)
 	game.legacy_line("die")
 	await _shot("o6_goes_down")
 	line = game.forgiving_line("wake")

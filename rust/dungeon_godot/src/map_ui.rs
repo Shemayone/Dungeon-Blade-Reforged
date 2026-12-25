@@ -510,6 +510,9 @@ impl TerrainStrip {
 pub(crate) struct MapData {
     pub width: i32,
     pub height: i32,
+    /// The first and last column and row the looter remembers, below
+    /// ground: `(x0, y0, x1, y1)`.
+    pub known: Option<(i32, i32, i32, i32)>,
     pub camp: bool,
     /// The name of the village, on its own ground.
     pub village: Option<String>,
@@ -946,6 +949,32 @@ impl IControl for MapUi {
     }
 }
 
+/// The scale that shows all of a level. A small one, like the camp, grows
+/// to whole pixels short of the next step.
+fn whole_scale(room: Vector2, width: i32, height: i32) -> f32 {
+    let fit = (room.x / width.max(1) as f32).min(room.y / height.max(1) as f32);
+    if fit > STEPS[0] {
+        fit.floor().min(STEPS[1] - 1.0)
+    } else {
+        fit.max(0.1)
+    }
+}
+
+/// The step at which the ground known so far fills the page, and the
+/// middle of it. Nothing where the whole level does as well.
+fn known_view(known: (i32, i32, i32, i32), room: Vector2) -> Option<(usize, Vector2)> {
+    let (x0, y0, x1, y1) = known;
+    // Room for the names round the edge.
+    let (w, h) = ((x1 - x0 + 9) as f32, (y1 - y0 + 9) as f32);
+    let step = (1..STEPS.len() - 1)
+        .rev()
+        .find(|s| w * STEPS[*s] <= room.x && h * STEPS[*s] <= room.y)?;
+    Some((
+        step,
+        Vector2::new((x0 + x1 + 1) as f32 / 2.0, (y0 + y1 + 1) as f32 / 2.0),
+    ))
+}
+
 impl MapUi {
     fn scale_for(&self, size: Vector2) -> f32 {
         if self.step > 0 {
@@ -953,10 +982,7 @@ impl MapUi {
         }
         // Fit the field between the two panels, leaving space for pins.
         let room = size - Vector2::new(16., TOP + BOTTOM + 16.);
-        STEPS[0]
-            .min(room.x / self.data.width.max(1) as f32)
-            .min(room.y / self.data.height.max(1) as f32)
-            .max(0.1)
+        whole_scale(room, self.data.width, self.data.height)
     }
 
     /// Where on the screen the map's corner lies.
@@ -1027,6 +1053,13 @@ impl MapUi {
                 && data.height as f32 * STEPS[self.step + 1] <= room.y
             {
                 self.step += 1;
+            }
+            // Below ground the rest is only dark: open on what is known.
+            if self.step == 0 {
+                if let Some((step, middle)) = data.known.and_then(|k| known_view(k, room)) {
+                    self.step = step;
+                    self.centre = middle;
+                }
             }
         }
         self.data = data;
@@ -1117,5 +1150,22 @@ impl MapUi {
             };
         }
         self.base_mut().queue_redraw();
+    }
+}
+
+#[cfg(test)]
+mod view_tests {
+    use super::*;
+
+    #[test]
+    fn a_map_opens_on_what_is_known() {
+        let room = Vector2::new(1264.0, 600.0);
+        // A field of the usual size is shown whole, the camp grows.
+        assert!((whole_scale(room, 360, 240) - 2.5).abs() < 0.01);
+        assert_eq!(whole_scale(room, 192, 120), 5.0);
+        // A few rooms fill the page; most of a level is shown whole.
+        let (step, middle) = known_view((10, 20, 40, 40), room).unwrap();
+        assert_eq!((step, middle), (2, Vector2::new(25.5, 30.5)));
+        assert_eq!(known_view((0, 0, 300, 200), room), None);
     }
 }
