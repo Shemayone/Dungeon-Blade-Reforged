@@ -324,26 +324,53 @@ pub(crate) fn growth_frame(tile: Tile) -> Option<Rect2> {
 /// and under it the face, where it falls away to the south.
 const CRAG: Vector2 = Vector2::new(TILE, 56.);
 
-/// Which frame of its sheet a tile of rock is, by the sides it goes on to.
-fn crag_frame(level: &dungeon_core::Level, pos: Vector2i) -> Option<Rect2> {
-    let rock = |x, y| matches!(level.tile(x, y), Tile::Crag { .. });
-    if !rock(pos.x, pos.y) {
-        return None;
+/// How far up one storey of rock stands on the one below it, in pixels.
+const STOREY: f32 = 20.;
+
+/// How many storeys the rock on a tile has, of three: the further from its
+/// edge the more, along a line that wanders. The third is where snow lies.
+pub(crate) fn storeys(level: &dungeon_core::Level, x: i32, y: i32) -> i32 {
+    /// Nothing is higher this far in than any nearer the edge.
+    const FAR: i32 = 9;
+    let rock = |x, y| !level.in_bounds(x, y) || matches!(level.tile(x, y), Tile::Crag { .. });
+    if !rock(x, y) {
+        return 0;
     }
-    let mask = dungeon_core::Dir8::ALL[..4]
+    let ring = |d: i32| {
+        (-d..=d).all(|k| rock(x + k, y - d) && rock(x + k, y + d))
+            && (1 - d..d).all(|k| rock(x - d, y + k) && rock(x + d, y + k))
+    };
+    let inside = (1..FAR).find(|d| !ring(*d)).unwrap_or(FAR) as f32;
+    let (u, v) = (x as f32, y as f32);
+    let sway = (u * 0.55 + (v * 0.4).sin() * 1.5).sin() + (v * 0.6 + u * 0.2).sin();
+    1 + i32::from(inside >= 3. + sway * 0.5) + i32::from(inside >= 6.5 + sway * 0.7)
+}
+
+/// Which frame of its sheet a storey of rock is on a tile, by the sides it
+/// goes on to.
+fn crag_frame(high: &[i32; 5], storey: i32, pos: Vector2i) -> Rect2 {
+    let mask = high[1..]
         .iter()
         .enumerate()
-        .filter(|(_, d)| {
-            let (dx, dy) = d.delta();
-            let (x, y) = (pos.x + dx, pos.y + dy);
-            !level.in_bounds(x, y) || rock(x, y)
-        })
+        .filter(|(_, h)| **h >= storey)
         .fold(0, |m, (i, _)| m | 1 << i);
-    let look = pos.x.rem_euclid(4) + 4 * pos.y.rem_euclid(4);
-    Some(Rect2::new(
-        Vector2::new(look as f32, mask as f32) * CRAG,
-        CRAG,
-    ))
+    let look = pos.x.rem_euclid(4) + 4 * pos.y.rem_euclid(4) + 16 * (storey - 1);
+    Rect2::new(Vector2::new(look as f32, mask as f32) * CRAG, CRAG)
+}
+
+/// What has taken root on a ledge out of reach, now and then.
+fn on_a_ledge(high: &[i32; 5], x: i32, y: i32) -> Option<Tile> {
+    let flat = high.iter().all(|h| *h == high[0]) && high[0] < 3;
+    let roll = (x.wrapping_mul(7349) ^ y.wrapping_mul(9151)).rem_euclid(977) as u32;
+    let kind = match roll % 61 {
+        0 | 1 => dungeon_core::Growth::Young,
+        2 => dungeon_core::Growth::Boulder,
+        3 => dungeon_core::Growth::Dead,
+        4 | 5 => dungeon_core::Growth::Thorn,
+        6 => dungeon_core::Growth::Pine,
+        _ => return None,
+    };
+    flat.then(|| kind.tile(roll / 61))
 }
 
 /// Where the frame of what stands on a tile begins, in pixels.
@@ -611,12 +638,21 @@ impl Art {
         tint: Color,
     ) {
         let tile = level.tile(pos.x, pos.y);
-        if let Some(source) = crag_frame(level, pos) {
-            if self.sheet("surface/crag").is_some() {
-                let corner = pos.to_vector2() * TILE + Vector2::new(0., TILE - CRAG.y);
+        if matches!(tile, Tile::Crag { .. }) && self.sheet("surface/crag").is_some() {
+            let (x, y) = (pos.x, pos.y);
+            let high = [(0, 0), (0, -1), (1, 0), (0, 1), (-1, 0)]
+                .map(|(dx, dy)| storeys(level, x + dx, y + dy));
+            for storey in 1..=high[0] {
+                let up = Vector2::new(0., (storey - 1) as f32 * STOREY);
+                let corner = pos.to_vector2() * TILE + Vector2::new(0., TILE - CRAG.y) - up;
+                let source = crag_frame(&high, storey, pos);
                 self.part_of(c, "surface/crag", source, corner, within, tint);
-                return;
             }
+            if let Some(frame) = on_a_ledge(&high, x, y).and_then(growth_frame) {
+                let corner = growth_corner(pos) - Vector2::new(0., high[0] as f32 * STOREY);
+                self.part_of(c, "surface/growth", frame, corner, within, tint);
+            }
+            return;
         }
         if let Some(frame) = growth_frame(tile) {
             self.part_of(c, "surface/growth", frame, growth_corner(pos), within, tint);
@@ -2084,6 +2120,33 @@ mod every_kind_has_a_picture {
 mod tests {
     use super::*;
     use dungeon_core::Cover;
+
+    /// Rock goes up in storeys, one at a time, and a lone crag has one.
+    #[test]
+    fn a_mass_of_rock_rises_toward_its_middle() {
+        let mut level = dungeon_core::Level::new(40, 40);
+        for (x, y) in (0..1600).map(|n| (n % 40, n / 40)) {
+            let rock = (8..32).contains(&x) && (8..32).contains(&y) || (x, y) == (3, 3);
+            level.set_tile(
+                x,
+                y,
+                if rock {
+                    Tile::Crag { variant: 0 }
+                } else {
+                    Tile::Grass { variant: 0 }
+                },
+            );
+        }
+        assert_eq!(storeys(&level, 5, 5), 0);
+        assert_eq!(storeys(&level, 3, 3), 1);
+        assert_eq!(storeys(&level, 20, 20), 3);
+        for (x, y) in (0..1521).map(|n| (n % 39, n / 39)) {
+            let here = storeys(&level, x, y);
+            for next in [storeys(&level, x + 1, y), storeys(&level, x, y + 1)] {
+                assert!((here - next).abs() <= 1, "at {x},{y}: {here} and {next}");
+            }
+        }
+    }
 
     #[test]
     fn one_kind_of_ground_gives_way_to_another_in_a_corner() {

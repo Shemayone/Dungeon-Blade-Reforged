@@ -36,6 +36,7 @@ use crate::spots::Spot;
 use crate::task::{Job, Task};
 use crate::tile::{Cover, Growth, Tile};
 use crate::tracks::Print;
+use crate::treetop::{climbable, Climbing, TreeWords};
 use crate::world::{Event, Interaction, InteractionTarget, World};
 use crate::wound::{Location, Severity};
 
@@ -134,6 +135,7 @@ struct Trapping {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Rules {
+    climbing: Climbing,
     wood: WoodRules,
     fire: FireRules,
     lean_to: ShelterRules,
@@ -252,13 +254,15 @@ pub struct Words {
     set_trap: Line,
     trap_set: String,
     empty_trap: String,
+    climb: Line,
+    treetop: TreeWords,
     trap_emptied: String,
     trap_up: String,
     trap_name: String,
     trap_look: String,
     full_name: String,
     full_look: String,
-    doing: [String; 10],
+    doing: [String; 11],
     willow_name: String,
     wood_name: String,
     log_name: String,
@@ -278,6 +282,14 @@ static WORDS: LazyLock<Words> = LazyLock::new(|| {
 /// How snares do, for `tracks.rs`.
 pub(crate) fn snare_rules() -> &'static Snaring {
     &RULES.snare
+}
+
+pub(crate) fn climbing() -> &'static Climbing {
+    &RULES.climbing
+}
+
+pub(crate) fn tree_words() -> &'static TreeWords {
+    &WORDS.treetop
 }
 
 pub fn words() -> &'static Words {
@@ -346,6 +358,8 @@ pub enum Work {
     Weave,
     SetTrap,
     Empty,
+    /// Up a tree, for a look round.
+    Climb,
 }
 
 impl Work {
@@ -368,6 +382,7 @@ impl Work {
             Self::Weave => &t.weave.0,
             Self::SetTrap => &t.set_trap.0,
             Self::Empty => &t.empty_trap,
+            Self::Climb => &t.climb.0,
         }
     }
 
@@ -383,6 +398,7 @@ impl Work {
             Self::SetSnare | Self::Reset => 7,
             Self::Weave => 8,
             Self::SetTrap | Self::Empty => 9,
+            Self::Climb => 10,
             _ => 6,
         };
         &WORDS.doing[n]
@@ -400,6 +416,7 @@ impl Work {
             Self::Feed | Self::PutOut | Self::Sleep | Self::TakeDown | Self::Drink => 5,
             Self::SetSnare | Self::Reset => r.snare.turns,
             Self::Weave => r.trap.weave,
+            Self::Climb => r.climbing.turns,
             Self::SetTrap | Self::Empty => r.trap.turns,
         }
     }
@@ -606,6 +623,9 @@ impl World {
         }
         if tile.growth() == Some(Growth::Willow) && !self.picked_bare(at) {
             out.push((ground, Interaction::Outdoors(Work::Weave)));
+        }
+        if climbable(tile) {
+            out.push((ground, Interaction::Outdoors(Work::Climb)));
         }
         if self.carried_count(ItemKind::WithyTrap) > 0 && self.trap_goes_in(at) {
             out.push((ground, Interaction::Outdoors(Work::SetTrap)));
@@ -829,6 +849,7 @@ impl World {
                 (self.carried_count(ItemKind::Snare) == 0).then(|| t.no_snare.clone())
             }
             Work::Chop if self.player().stamina < r.wood.chop_stamina => Some(t.spent.clone()),
+            Work::Climb if self.cannot_climb().is_some() => self.cannot_climb(),
             Work::Fish if self.fish_left() == 0 => Some(t.fished_out.clone()),
             _ => {
                 let can = self
@@ -933,6 +954,7 @@ impl World {
                 (st.state, st.base_turns) = (OpenState::Open, today);
                 say(events, &WORDS.trap_set);
             }
+            Work::Climb => self.climb_tree(at, events),
             Work::Empty => {
                 if let Some((s, _)) = self.raised_at(at) {
                     self.empty_trap(s, events);
@@ -1681,6 +1703,9 @@ impl World {
                         w.levels[SURFACE].tile(p.x, p.y).growth() == Some(Growth::Willow)
                             && w.open_place(p).is_some()
                     }
+                    "tree" => {
+                        climbable(w.levels[SURFACE].tile(p.x, p.y)) && w.open_place(p).is_some()
+                    }
                     "shallows" => w.open_place(p).is_some() && w.trap_goes_in(p),
                     "logs" => w.on_the_logs(p),
                     "water" => {
@@ -1764,6 +1789,7 @@ impl World {
                 })
             }
             (Work::Weave, _) => turns(&t.weave.1),
+            (Work::Climb, _) => turns(&t.climb.1),
             (Work::SetTrap, InteractionTarget::Ground(at)) => t
                 .set_trap
                 .1

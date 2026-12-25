@@ -149,6 +149,7 @@ pub mod trade;
 pub mod trainer;
 pub mod trap;
 pub mod travel;
+mod treetop;
 pub mod tutorial;
 pub mod validate;
 pub mod varashi;

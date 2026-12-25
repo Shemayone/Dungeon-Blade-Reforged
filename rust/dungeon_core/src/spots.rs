@@ -387,6 +387,33 @@ impl World {
         self.bush.patch.spots = Some(spots);
     }
 
+    /// The small places within so many tiles of a treetop, each by name.
+    /// Those that were not known yet are now.
+    pub(crate) fn spots_from_above(&mut self, at: GridPos, sees: u32) -> Vec<(String, GridPos)> {
+        let mut found = Vec::new();
+        let Some(mut spots) = self.bush.patch.spots.take() else {
+            return found;
+        };
+        for (id, seen) in &mut spots {
+            let pos = self.structure(*id).pos;
+            let Some(spot) = self.spot_of(*id) else {
+                continue;
+            };
+            if at.distance(pos) > sees {
+                continue;
+            }
+            found.push((crate::band::with_article(spot.name()), pos));
+            if !*seen {
+                *seen = true;
+                if let Some(h) = self.hexagon() {
+                    self.bush.living.places.entry(h).or_default().push(spot);
+                }
+            }
+        }
+        self.bush.patch.spots = Some(spots);
+        found
+    }
+
     /// Notes a wolf pack or a bear on the map of the country.
     pub(crate) fn note_beast(&mut self, kind: ActorKind) {
         let Some(h) = self.hexagon() else {

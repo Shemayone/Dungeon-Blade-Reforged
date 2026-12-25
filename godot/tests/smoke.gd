@@ -2776,6 +2776,24 @@ func _run_bushcraft() -> void:
 	print("wood: ", line)
 	if line.contains("wood 1 "):
 		return _fail("there is more wood in the pack: " + line)
+	# Up a pine for a look round, as often as the branches ask for.
+	game.bushcraft_line("tree")
+	await _shot("bushcraft_a_tree")
+	var told := ""
+	for n in 6:
+		if not game.do_in_reach("Climb it"):
+			return _fail("a pine can be climbed")
+		await _work_done("climbing")
+		told = game.log_markup()
+		if told.contains("You make out"):
+			break
+	print("from the top: ", told.right(400))
+	if not told.contains("You make out"):
+		return _fail("the ground is seen from the top of a pine")
+	await _shot("bushcraft_from_the_top")
+	await _key(KEY_M)
+	await _shot("bushcraft_from_the_top_map")
+	await _key(KEY_M)
 	game.bushcraft_line("wood 8")
 	await _key(KEY_B)
 	await _shot("bushcraft_making")

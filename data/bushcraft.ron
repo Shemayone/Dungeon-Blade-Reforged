@@ -42,6 +42,9 @@
         // Each other snare within so many tiles takes off so much.
         apart: 10, crowded: 12,
     ),
+    // Up an oak or a pine for a look round: turns, stamina, and the tiles
+    // from the trunk that can be made out from the top.
+    climbing: (turns: 60, stamina: 4, sees: 48),
     // Traps of willow, for fish.
     trap: (
         // To cut the rods and weave one, and to set or empty it.

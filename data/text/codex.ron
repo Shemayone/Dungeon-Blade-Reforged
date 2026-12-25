@@ -5973,6 +5973,14 @@
             ],
             sections: [
                 (
+                    heading: "From a treetop",
+                    list: [
+                        "By day an oak or a pine can be climbed, in 60 turns and for 4 stamina. It wants [[dodge|Dodge]] at Easy. A bad fall is a light wound to the legs.",
+                        "From the top the log tells which way the small places, a roof, water and the larger animals within 48 tiles lie, and the map of the ground marks the places.",
+                        "Nobody climbs in the dark, in fog or with a heavy pack.",
+                    ],
+                ),
+                (
                     heading: "In the woods",
                     list: [
                         "Bee tree, in the oaks: [[honeycomb]]. A burning light or a fire close by keeps the bees off. Without one it wants [[lore|Lore]] at Standard, or the stings cost 5 stamina. It fills again in thirty days.",

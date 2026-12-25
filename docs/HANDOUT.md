@@ -535,6 +535,20 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The rock has height, 25 December 2026
+
+- **Built:** three sets in `surface/crag.png` from `tools/art/growth.py`, `art::storeys`, plants on the ledges. Looks only: rock is rock, and nobody walks on it.
+- **A mountain was one flat slab,** however wide. Rock now goes up in storeys toward its middle, three at the most, each with a face to the south, and along an edge that wanders so that they do not lie like steps of a stair. Snow lies on the third, as it does on the map of the country.
+- **Its corners are taken off.** A crag two tiles wide was a box.
+- **Here and there something grows on a ledge** or a boulder lies there, out of anybody's reach.
+
+### Up a tree, 25 December 2026 (save 87)
+
+- **Built:** `treetop.rs`, `Work::Climb`, `climbing` in `data/bushcraft.ron`, `treetop` in `data/text/bushcraft.ron`, a section in the article "Small places". Nothing new is saved.
+- **In a wood nobody sees past the next trunk,** and the small places of a hexagon were found by walking up and down it. A looter can now climb an oak or a pine: 60 turns, 4 stamina, Dodge at Easy, by day, without fog and without a heavy pack.
+- **From the top one line tells which way things lie** within 48 tiles: the small places, a roof, the nearest water and the larger animals. The places are marked on the map of the ground. It gives directions and no distances, so there is still a way to be found.
+- **It does not show other hexagons.** That stays with the Toll Tower and the high ground.
+
 ### Osk's hut of hot stones, 25 December 2026 (save 87)
 
 - **Built:** `HomeDeal::Steam` in `homes.rs`, `steam` in `data/homes.ron`, the hut in the trapper's yard from `tools/art/homes.py`.

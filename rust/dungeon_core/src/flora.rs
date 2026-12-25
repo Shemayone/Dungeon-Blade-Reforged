@@ -240,9 +240,9 @@ fn under(seed: u64, (x, y): Place, tile: Tile, near: &Round) -> Option<Under> {
         // What the plough turned up and what came in from the hedge.
         return match lot {
             _ if crop_at(seed, (x, y)).is_some() => None,
-            ..0.007 => Some(Under::MossStone),
-            ..0.018 => Some(Under::Thistle),
-            ..0.03 => Some(Under::Tussock),
+            ..0.014 => Some(Under::MossStone),
+            ..0.03 => Some(Under::Thistle),
+            ..0.05 => Some(Under::Tussock),
             _ => None,
         };
     }
