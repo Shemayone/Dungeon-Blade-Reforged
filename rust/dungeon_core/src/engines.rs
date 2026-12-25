@@ -644,6 +644,13 @@ pub(crate) fn place(w: &mut World, seed: u64) {
             {
                 continue;
             }
+            // What a mound shows for its hazards on the outside holds here.
+            if level == CRYPTS
+                && w.burial_profile_at(run[0])
+                    .is_some_and(|p| p.hazards == crate::burials::Hazards::Clear)
+            {
+                continue;
+            }
             // Nobody sets a blade before the first door.
             if level == CRYPTS
                 && w.mounds.get(zone as usize - 1).is_none_or(|m| {

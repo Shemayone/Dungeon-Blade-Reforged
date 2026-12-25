@@ -1287,7 +1287,10 @@ mod tests {
             assert!(!line.contains('['));
             told += 1;
         }
-        assert_eq!((told, w.landmarks_known().len()), (18, 2));
+        assert_eq!(
+            (told, w.landmarks_known().len()),
+            (crate::wayside::Tomb::ALL.len() + 12 + 2, 2)
+        );
         let kept: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
         assert_eq!(kept.landmarks, w.landmarks);
         // The tower is seen from two hexagons off.

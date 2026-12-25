@@ -827,6 +827,7 @@ mod tests {
             let mut plain =
                 crate::field::before_secrets(seed, &FieldParams::default(), &mut |_| {});
             crate::secrets::place(&mut plain, seed);
+            crate::unmarked::place(&mut plain, seed, &FieldParams::default());
             let at = |w: &World| -> Vec<GridPos> {
                 w.actors()
                     .skip(1)

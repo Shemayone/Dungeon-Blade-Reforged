@@ -3159,7 +3159,7 @@ func _run_sunk() -> void:
 			line = game.sunk_line("")
 			print("the plate: " + line)
 			await _shot("sunk_stone")
-			for i in 3:
+			for i in 6:
 				if not game.sunk_line("").contains("rolling 1"):
 					break
 				await _key(way)
@@ -3169,7 +3169,7 @@ func _run_sunk() -> void:
 		await _key(KEY_KP_5)
 		await get_tree().create_timer(0.3).timeout
 		await _shot("sunk_%d_bottom" % n)
-		game.delve_line("out")
+		game.wild_line("mound")
 		game.wild_line("rest")
 		await _up_to_the_map()
 	await _finish()

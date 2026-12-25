@@ -724,7 +724,8 @@ impl World {
             }
             if self.lit_carried().is_empty() {
                 let hand = ItemLocation::Equipped(EquipSlot::OffHand);
-                if let Some(lamp) = self.spawn_item(ItemKind::OilLamp, hand) {
+                let held = self.player().equipment[EquipSlot::OffHand.index()];
+                if let Some(lamp) = held.or_else(|| self.spawn_item(ItemKind::OilLamp, hand)) {
                     self.items[lamp.0 as usize].lit = true;
                 }
             }
@@ -762,17 +763,16 @@ impl World {
                     Some(p.offset(near, 0)).filter(|p| self.is_passable(*p))
                 })
             }
-            "bottom" => self
-                .structures()
-                .filter(|(_, s)| s.kind == StructureKind::Sarcophagus)
-                .map(|(_, s)| s.pos)
-                .filter(|p| p.level + 2 == self.levels.len())
-                .find_map(|p| {
-                    [(0, 1), (1, 0), (-1, 0), (0, -1)]
-                        .into_iter()
-                        .map(|(a, b)| p.offset(a, b))
-                        .find(|p| self.creature_can_enter(*p))
-                }),
+            // Under the ways, at the edge of the light from above.
+            "bottom" => {
+                let l = &self.levels[level - 1];
+                let spans: Vec<GridPos> = (0..l.width * l.height)
+                    .map(|i| GridPos::new(level, i % l.width, i / l.width))
+                    .filter(|p| matches!(l.tile(p.x, p.y), Tile::Span { .. }))
+                    .filter(|p| self.is_passable(*p))
+                    .collect();
+                spans.get(spans.len() / 4).copied()
+            }
             "unmarked" => unmarked.map(|p| p.offset(1, 0)),
             "notice" => {
                 if let Some(u) = self.engines.unmarked.first_mut() {

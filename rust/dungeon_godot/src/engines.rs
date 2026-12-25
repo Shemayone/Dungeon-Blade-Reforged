@@ -23,7 +23,7 @@ const LIP: u32 = 18;
 
 /// How much of the light is gone, so many floors down.
 fn gloom(floors: usize) -> f32 {
-    [0.0, 0.5, 0.66, 0.78, 0.86][floors.min(4)]
+    [0.0, 0.62, 0.76, 0.86, 0.92][floors.min(4)]
 }
 
 /// Draws a chasm, or a way over one: whatever is at the bottom of it, the

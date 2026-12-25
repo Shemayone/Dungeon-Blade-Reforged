@@ -7498,6 +7498,8 @@ impl Game {
             ground
         } else if p.level == 0 {
             "Surface".to_string()
+        } else if p.level > 1 && self.world.sunk_here().is_some() {
+            self.sunk_name(p.level)
         } else if let Some(name) = self.world.burial_label(p) {
             format!("{name}, depth {}", p.level)
         } else {

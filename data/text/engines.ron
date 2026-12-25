@@ -10,7 +10,7 @@
     fire_missed: "You feel it draw breath, and you are off the holes before it lets go.",
     fire_creature: "Blue fire comes up out of the floor round the {name}.",
     // The rolling stone.
-    stone_loosed: "The flag sinks under your heel. Along the passage something that has been held back for a very long time is let go. It is round, it fills the passage from wall to wall, and it is coming.",
+    stone_loosed: "The flag sinks under your heel. Along the passage something that has been held back for a very long time is let go. It is round, it is as wide as the way you are on, and it is coming.",
     stone_hits: "The stone does not slow down for you.",
     stone_missed: "You press yourself flat into the angle of the wall and the floor. It goes over with a finger to spare.",
     stone_creature: "The stone goes over the {name}.",

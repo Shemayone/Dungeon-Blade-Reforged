@@ -104,6 +104,9 @@ pub(crate) fn place(w: &mut World, seed: u64, params: &FieldParams) {
         .fold((i32::MAX, i32::MAX, 0, 0), |(a, b, c, d), (m, _)| {
             (a.min(m.x), b.min(m.y), c.max(m.x), d.max(m.y))
         });
+    let deeper = content()
+        .ring(&params.ring)
+        .map_or(0, |r| r.crypt_tier_bonus);
     let want = w.rng.range(DATA.count.0, DATA.count.1);
     let mut laid: Vec<GridPos> = Vec::new();
     for _ in 0..400 {
@@ -120,7 +123,7 @@ pub(crate) fn place(w: &mut World, seed: u64, params: &FieldParams) {
             && w.zone_at(at) == 0
             && laid.iter().all(|o| o.distance(at) > 30)
             && w.camp.trailhead.is_none_or(|t| t.distance(at) > 15);
-        if clear && cut(w, &mut taken, at) {
+        if clear && cut(w, &mut taken, at, deeper) {
             laid.push(at);
         }
     }
@@ -147,12 +150,12 @@ fn seat(level: &Level, taken: &[u16], stamp: &Stamp, at: GridPos) -> Option<(Gri
     })
 }
 
-fn cut(w: &mut World, taken: &mut [u16], at: GridPos) -> bool {
+fn cut(w: &mut World, taken: &mut [u16], at: GridPos, deeper: u8) -> bool {
     let site = Site {
         level: CRYPTS,
         zone: 0,
     };
-    let tier = w.rng.range(1, 2) as u8;
+    let tier = w.rng.range(1, 2) as u8 + deeper;
     let stamps = &content().crypts.stamps;
     let fits = |s: &&Stamp, role: Role| {
         s.role == role

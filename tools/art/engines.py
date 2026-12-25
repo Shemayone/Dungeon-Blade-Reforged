@@ -232,14 +232,31 @@ def cracked():
 def turf(dug):
     im, d = cell()
     if not dug:
+        # Sods cut and laid back, a little sunk: the seams wander, and only
+        # here and there does the grass stand greener.
+        rnd = random.Random(5)
         glow, gd = cell()
-        gd.rectangle([3 * S, 4 * S, 29 * S, 28 * S], fill=(74, 128, 46, 120))
-        im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(S * .6)))
+        gd.polygon(px((4, 7), (13, 4), (27, 6), (29, 17), (26, 27), (12, 29), (3, 24)), fill=(18, 26, 12, 96))
+        for _ in range(16):
+            x, y, r = rnd.uniform(6, 26), rnd.uniform(7, 26), rnd.uniform(1.4, 3.2)
+            gd.ellipse([(x - r) * S, (y - r * .7) * S, (x + r) * S, (y + r * .7) * S], fill=(88, 120, 52, 70))
+        im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(S * .7)))
         d = ImageDraw.Draw(im)
-        for x in (3, 11.6, 20.2, 29):
-            d.line(px((x, 4), (x, 28)), fill=(38, 58, 26, 190), width=S // 2)
-        for y in (4, 16, 28):
-            d.line(px((3, y), (29, y)), fill=(38, 58, 26, 190), width=S // 2)
+        seams = [
+            ((4, 8), (13, 5), (27, 7)), ((27, 7), (28.5, 17), (26, 27)), ((4, 8), (3.4, 17), (5, 25)),
+            ((5, 25), (13, 28), (26, 27)), ((13, 5), (12, 13), (14, 18), (13, 28)), ((3.6, 16), (9, 17), (14, 16)),
+            ((14, 18), (21, 16), (28, 18)), ((21, 6), (20, 12), (21, 16)),
+        ]
+        for seam in seams:
+            for (ax, ay), (bx, by) in zip(seam, seam[1:]):
+                n = 7
+                for k in range(n):
+                    if rnd.random() < .2:
+                        continue
+                    a, b = k / n, (k + 1) / n
+                    j = rnd.uniform(-.5, .5)
+                    d.line(px((ax + (bx - ax) * a, ay + (by - ay) * a + j), (ax + (bx - ax) * b, ay + (by - ay) * b + j)),
+                           fill=(30, 30, 18, 215), width=int(1.1 * S))
         return im
     d.rectangle([2 * S, 1 * S, 30 * S, 31 * S], fill=(64, 46, 30, 255))
     d.rectangle([5 * S, 3 * S, 27 * S, 30 * S], fill=INK + (255,))
