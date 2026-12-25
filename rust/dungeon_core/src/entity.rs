@@ -827,6 +827,27 @@ pub enum ItemKind {
     Fleece,
     /// Cabbages, onions and turnips out of somebody's field.
     FieldGreens,
+    // More weapons, and what two of them shoot (`shooting.rs`). The fuel
+    // of a crossbow is 1 while there is a bolt in it.
+    HornBow,
+    LongBow,
+    Sling,
+    HandCrossbow,
+    Crossbow,
+    HeavyCrossbow,
+    ShortSword,
+    LongSword,
+    Falchion,
+    Estoc,
+    GreatSword,
+    Pike,
+    Halberd,
+    Javelin,
+    WarHammer,
+    Flail,
+    Quarterstaff,
+    Bolts,
+    SlingStones,
 }
 
 impl ItemKind {
@@ -1011,6 +1032,25 @@ impl ItemKind {
         ItemKind::FurBlanket,
         ItemKind::Fleece,
         ItemKind::FieldGreens,
+        ItemKind::HornBow,
+        ItemKind::LongBow,
+        ItemKind::Sling,
+        ItemKind::HandCrossbow,
+        ItemKind::Crossbow,
+        ItemKind::HeavyCrossbow,
+        ItemKind::ShortSword,
+        ItemKind::LongSword,
+        ItemKind::Falchion,
+        ItemKind::Estoc,
+        ItemKind::GreatSword,
+        ItemKind::Pike,
+        ItemKind::Halberd,
+        ItemKind::Javelin,
+        ItemKind::WarHammer,
+        ItemKind::Flail,
+        ItemKind::Quarterstaff,
+        ItemKind::Bolts,
+        ItemKind::SlingStones,
     ];
 
     /// The kind's row in the item file.
@@ -1494,6 +1534,7 @@ impl Item {
                 }
             }
             ItemKind::WoodenMug | ItemKind::BeerSkin => return self.beer_name(),
+            _ if self.is_loaded() => return format!("loaded {}", kind.name()),
             ItemKind::Waterskin => {
                 return match self.fuel {
                     0 => "waterskin, empty".to_string(),
@@ -1569,7 +1610,9 @@ impl Item {
     pub fn weight(&self) -> u32 {
         match self.kind {
             ItemKind::Coins => self.count.div_ceil(10),
-            ItemKind::Arrows | ItemKind::Spikes => self.kind.weight(),
+            ItemKind::Arrows | ItemKind::Bolts | ItemKind::SlingStones | ItemKind::Spikes => {
+                self.kind.weight()
+            }
             kind => kind.weight() * self.count.max(1),
         }
     }
@@ -1606,7 +1649,9 @@ impl Item {
             }
         };
         let all = match kind {
-            ItemKind::Arrows | ItemKind::Spikes => each * self.count / kind.bundle().max(1),
+            ItemKind::Arrows | ItemKind::Bolts | ItemKind::SlingStones | ItemKind::Spikes => {
+                each * self.count / kind.bundle().max(1)
+            }
             _ => each * self.count.max(1),
         };
         // A testament that has been read has told what it had to tell.

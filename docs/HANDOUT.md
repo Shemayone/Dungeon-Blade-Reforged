@@ -535,6 +535,20 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### More weapons, 25 December 2026 (save 87)
+
+Petr: "add more of them, like bows, crossbows, swords and pikes". Horses and mules, the other half of that message, are a part of their own.
+
+- **Built:** seventeen weapons, bolts and sling stones; `shooting.rs`, `data/text/shooting.ron`; twelve moves; pictures in `tools/art/items_arms.py` and held in both styles; three sounds; an article for each; three more cases in the scripted run `combat`. The numbers are in `data/items.ron`.
+- **Every new weapon does something no other does,** or it would be a sword with another name. Horn bow: quick. Long bow: far, and asks for Strength 3. Sling: blunt, one hand, free stones outdoors. Crossbows: hard in any hands, and loaded first. Short sword: quick and still parries. Long sword: 2 more with the other hand empty. Falchion: hews with one hand. Estoc: past armour. Great sword: Strength 4. Pike: three tiles, bad up close. Halberd: an axe with reach. Javelin: thrown, and the next comes to hand. War hammer: past armour, blunt. Flail: round shields. Quarterstaff: the best parry for the least silver.
+- **A crossbow takes no Strength.** It is what a scholar or a thief can stand behind. What pays for it is the loading: one to three turns, in the open, a stamina each time. A loaded one stays loaded, so the first shot is a thing to plan for.
+- **The shoot key loads.** There is no key of its own to learn, and the line above the hands says "not loaded".
+- **The pike is the design document's long spear,** 4 cells and not 5, because no pack is 5 cells tall.
+- **A looter's own hands do not stand in the way of a long weapon.** Anybody else does, as before.
+- **No bows in graves.** Wood and sinew do not last there. The new swords, hammers, flails and javelins turn up among the common finds and take the places of others, so there is no more loot than before.
+- **Repaired on the way:** the six dead of `barrow_dead.rs` could take the places of the dead a hand of the lich keeps round it, so a seneschal could stand with one shambler. Those within 6 tiles of a hand are now left alone.
+- **No save change.** New kinds are at the end of `ItemKind`, and a bolt in a crossbow is its `fuel`.
+
 ### The sky tells of tomorrow, 25 December 2026 (save 87)
 
 - **The weather of a day matters** (rain drowns sound and fills low places, fog shuts in sight, wind eats torches), and nobody could plan for it. Whoever climbs a tree in the afternoon or at dusk now reads the next day's weather off the sky (`signs_of_tomorrow` in `treetop.rs`, `tomorrow` in `data/text/bushcraft.ron`).

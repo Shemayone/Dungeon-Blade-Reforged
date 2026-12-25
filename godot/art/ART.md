@@ -180,6 +180,12 @@ brackets):
 - Grave goods: urn (2x2), bowl (2x2), goblet (1x2), drinking_horn (1x2),
   torc, brooch, arm_ring, amber, grave_figurine, burial_mask (2x2),
   organ_jar (1x2), sealed_testament (clay tablet), black_jar (1x2, a hand of the lich's jar lifted whole; tools/art/items_extra.py), seal_stone (1x1, the keepers' round stone cut with a closed eye; tools/art/items_extra.py), folded_letter (1x1, her letter under red wax; tools/art/items_extra.py)
+- The second lot of weapons (tools/art/items_arms.py): horn_bow (1x2),
+  hand_crossbow (2x2), crossbow (2x3), heavy_crossbow (3x3), short_sword
+  (1x2), long_sword (1x4), falchion (1x3), estoc (1x4), pike (1x4),
+  halberd (2x4), javelin (1x3), war_hammer (1x3), flail (1x3),
+  quarterstaff (1x4), bolts, sling_stones. The long bow, the great sword
+  and the sling are in tools/art/items_extra.py.
 - The second lot of grave goods (tools/art/items_grave.py):
   pair_of_earrings, single_earring, hairpin, circlet, belt_buckle,
   cloak_chain, seal_ring, wide_cuff, anklet_with_bells, collar_plate (2x2),
@@ -658,7 +664,7 @@ draws the sheets that go over it, frame for frame (6 idle frames, the
 | `armour_leather_*`, `armour_mail_*` | a leather or mail coat is worn |
 | `helm_cap_*`, `helm_coif_*` | a leather cap or mail coif is worn |
 | `helm_lamp_*`, `helm_hood_*`, `helm_crown_*` (only cut to each looter, `heroic/player`) | the lampbearer's helm, the mourner's hood or the crown of the low door is worn |
-| `held_<kind>_*` (sword, greatsword, dagger, spear, pole, axe, greataxe, mace, maul, pick, shovel, crowbar, bow, torch, lamp, blade, hungry, speaking) | in the main hand |
+| `held_<kind>_*` (sword, greatsword, dagger, spear, pole, axe, greataxe, mace, maul, pick, shovel, crowbar, bow, torch, lamp, blade, hungry, speaking, shortsword, longsword, falchion, estoc, pike, halberd, javelin, warhammer, flail, staff, hornbow, longbow, handbow, crossbow, heavybow, sling) | in the main hand |
 | `off_shield_*`, `off_torch_*`, `off_lamp_*` | in the off hand |
 
 `Art::player_dressed` lays them in that order; `game.dress_line()` names

@@ -128,6 +128,71 @@ SPADE = """
 .12321.
 ..121..
 """
+HORN_BOW = """
+ok
+.nmk
+..nnk
+...nmk
+....nmk
+.....nm
+.....kD
+......nm
+......nm
+......lR
+......lR
+......lR
+......nm
+......nm
+.....kD
+.....nm
+....nmk
+...nmk
+..nnk
+.nmk
+ok
+"""
+# Level in the fist, nose to the right, the bow across it.
+CROSSBOWS = {
+    "handbow": """
+........23
+........E34
+.......E..3
+lWWLLEEEEE34
+.wWwwwwwww3
+.w.....E..3
+........E34
+........23
+""",
+    "crossbow": """
+...............23
+..............E.34
+.............E...34
+............E.....34
+..........EE......34
+lWLLWLLLLEELLLLLLLL34222
+wWWwWWWWWEEWWWWWWWW34..2
+.ww.....1.EE......34222
+............E.....34
+.............E...34
+..............E.34
+...............23
+""",
+    "heavybow": """
+..................234
+................EE.234
+..............EE....234
+............EE.......234
+..........EE.........234
+lWLLWL222LEELLLLLLLLL2342222
+lWWWWW343WEEWWWWWWWWW234...2
+wwwwww222wEEwwwwwwwww2342222
+......1.1..EE........234
+...LLL......EE.......234
+..............EE....234
+................EE.234
+..................234
+""",
+}
 FLAME = """
 ..X..
 .XYX.
@@ -190,6 +255,46 @@ def held(kind):
                 put(44, y + 14, "122\n2..\n" + "21\n" * 22 + "12")
             elif kind == "bow":
                 put(37, y + 14, BOW)
+            elif kind == "shortsword":
+                put(42, y + 14, blade(9, True) + "GoOGOOOG\n" + "..wWw\n" * 4 + "..OGo")
+            elif kind == "longsword":
+                put(42, y + 2, blade(21, True) + "12221221\n" + "..wWw\n" * 8 + "..232")
+            elif kind == "falchion":
+                put(41, y + 8, "...44\n..2344\n..23344\n" + "..12344\n" * 6 + "...1234\n" * 6
+                    + "...123\n" * 3 + ".1222221\n" + "...wWw\n" * 5 + "...232")
+            elif kind == "estoc":
+                put(43, y + 2, ".4\n" * 6 + "24\n" * 18 + "12")
+                put(41, y + 26, "1222221\n" + "..KkK\n" * 7 + "..232")
+            elif kind == "pike":
+                put(43, y + 13, haft(38))
+                put(43, y + 2, ".4\n.4\n243\n243\n232\n" + "121\n" * 6)
+            elif kind == "javelin":
+                put(43, y + 18, haft(25))
+                put(43, y + 6, ".4\n343\n343\n232\n" + ".2\n" * 8)
+            elif kind == "staff":
+                put(43, y + 5, "132\n" * 3 + haft(38) + "132\n" * 3)
+            elif kind == "halberd":
+                put(43, y + 13, haft(36))
+                put(38, y + 2, "......4\n......4\n.....243\n.....243\n.....232.34\n2....12123344\n"
+                    "332..1212333444\n.133212123333444\n...112121233344\n.....1212.2334\n.....121...23\n.....121\n")
+            elif kind == "warhammer":
+                put(43, y + 18, haft(18))
+                put(39, y + 12, ".....3\n.....3\n2...242\n33222422kk\n.123242344\n..12242344\n....1212kk\n")
+            elif kind == "flail":
+                put(43, y + 18, haft(18))
+                put(43, y + 15, "121\n232\n.1.1\n....3\n.....1\n.....3")
+                put(46, y + 20, MACE)
+            elif kind == "hornbow":
+                put(37, y + 19, HORN_BOW)
+            elif kind == "longbow":
+                put(37, y + 14, BOW)
+                put(38, y + 8, "nl.\n.nl\n.wnl\n..wn\n..wn\n..wn")
+                put(38, y + 46, "..wn\n..wn\n..wn\n.wnl\n.nl\nnl")
+            elif kind in ("crossbow", "heavybow", "handbow"):
+                put(*{"handbow": (40, y + 27), "crossbow": (34, y + 25), "heavybow": (32, y + 24)}[kind],
+                    CROSSBOWS[kind])
+            elif kind == "sling":
+                put(43, y + 34, "m.n\n" * 9 + "n5n\n667\nmnm")
             elif kind == "torch":
                 put(43, y + 20, haft(12))
                 flame(put, 42, y + 15, flicker)
@@ -205,7 +310,34 @@ def held(kind):
                 tip = "44333" if kind == "spear" else "2"
                 put(38, y + 21, "..................43\n"
                     "LLLLLLLLLLLLLLLLLL" + tip + "\nwwwwwwwwwwwwwwwwww" + "2" * len(tip) + "\n")
-            elif kind == "bow":
+            elif kind in ("shortsword", "longsword", "falchion", "estoc"):
+                reach = {"shortsword": 3, "longsword": 7, "falchion": 4, "estoc": 7}[kind]
+                if kind == "estoc":
+                    put(43, y + 20, "......1\n......2\nKkKkKk2" + "3" * (reach + 4) + "4\n......2\n......1")
+                elif kind == "falchion":
+                    put(43, y + 18, "......1\n......2...." + "3" * reach + "\nOwwwww2222222" + "2" * reach
+                        + "3\n......2333333" + "3" * reach + "4\n......2.4444" + "4" * reach + "\n......1.....44444")
+                else:
+                    put(43, y + 18, "......G\n......O\n......O44" + "3" * reach + "\n"
+                        "OwwwwwG2" + "2" * (reach + 2) + "3\n......O" + "3" * (reach + 2) + "\n......O\n......o")
+            elif kind in ("pike", "javelin", "staff"):
+                tip = {"pike": "222244", "javelin": "22244", "staff": "332"}[kind]
+                back = {"pike": 20, "javelin": 12, "staff": 18}[kind]
+                put(56 - back, y + 22, "L" * back + tip + "\n" + "w" * back + "1" * (len(tip) - 1))
+            elif kind == "hornbow":
+                put(41, y + 11, HORN_BOW)
+                put(30, y + 21, "FI..........................3\n"
+                    ".IILLLLLLLLLLLLLLLLLLLLLLL44332\nFI..........................3")
+            elif kind in ("crossbow", "heavybow", "handbow"):
+                put(*{"handbow": (43, y + 17), "crossbow": (38, y + 16), "heavybow": (34, y + 15)}[kind],
+                    CROSSBOWS[kind])
+            elif kind == "sling":
+                put(45, y + 9, "............66\n...........6776\n..........nm66m\n........nn..m\n......nn...m\n"
+                    "....nn....m\n...n....mm\n..n...mm\n.n..mm\nn.mm\nnm")
+            elif kind in ("bow", "longbow"):
+                if kind == "longbow":
+                    put(42, y, "nl.\n.nl\n.wnl\n..wn\n..wn\n..wn")
+                    put(42, y + 38, "..wn\n..wn\n..wn\n.wnl\n.nl\nnl")
                 put(41, y + 6, BOW)
                 put(30, y + 21, "FI..........................3\n"
                     ".IILLLLLLLLLLLLLLLLLLLLLLL44332\nFI..........................3")
@@ -240,6 +372,15 @@ def held(kind):
                 elif kind == "pick":
                     put(53, y + 13, "1\n22\n.32\n.132\n..132\n..132\n..132\n..1332\n..1332\n"
                         "..1322\n..132\n..132\n.132\n.132\n.32\n32\n2")
+                elif kind == "halberd":
+                    put(48, y + 14, ".....2\n....23\n....3\n...13\n...12\n...12\n..1222\n2211122222344\n..122221\n"
+                        "..2333\n.233333\n23333333\n.44444444\n..44444")
+                elif kind == "warhammer":
+                    put(54, y + 15, "..2\n..32\n..32\n..23\n.1221\n.2222344\n.2442344\n.1221\n.k22k\n.3333\n.4444")
+                elif kind == "flail":
+                    put(56, y + 20, "3")
+                    put(57, y + 17, "1\n3\n1")
+                    put(55, y + 12, MACE)
                 elif kind == "axe":
                     put(55, y + 17, ".1234\n123444\n12344\n.123")
                 elif kind == "mace":
@@ -255,7 +396,9 @@ def held(kind):
 
 
 HELD = ("sword", "greatsword", "dagger", "spear", "pole", "axe", "greataxe", "mace",
-        "maul", "pick", "shovel", "crowbar", "bow", "torch", "lamp")
+        "maul", "pick", "shovel", "crowbar", "bow", "torch", "lamp", "shortsword", "longsword", "falchion",
+        "estoc", "pike", "halberd", "javelin", "warhammer", "flail", "staff", "hornbow", "longbow",
+        "handbow", "crossbow", "heavybow", "sling")
 
 
 # ---- the near hand ------------------------------------------------------

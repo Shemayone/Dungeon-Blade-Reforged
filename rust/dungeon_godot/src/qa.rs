@@ -4,7 +4,8 @@
 //! The combat and magic probes set up practice fields before play begins.
 
 use dungeon_core::{
-    ActorId, ActorKind, Background, Event, GridPos, OpenState, State, StructureKind, World,
+    ActorId, ActorKind, Background, Event, GridPos, ItemKind, OpenState, State, StructureKind,
+    World,
 };
 use godot::prelude::*;
 
@@ -37,6 +38,11 @@ pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
             &[(BoneWalker, 1, -1), (BoneWalker, 1, 0), (BoneWalker, 1, 1)],
         ),
         "thrown" => (Thief, &[(Shambler, 4, 0)]),
+        // Weapons nobody sets out with: shot, loaded and shot; whirled; and
+        // through two from three tiles off.
+        "crossbow" => (Ranger, &[(StoneWarden, 5, 0)]),
+        "sling" => (Ranger, &[(StoneWarden, 5, 0)]),
+        "pike" => (Warrior, &[(BoneWalker, 2, 0), (BoneWalker, 3, 0)]),
         // A gang stands between the looter and these.
         "strife" => (Warrior, &[(Ghoul, 5, -1), (Ghoul, 5, 1)]),
         // The dead with ways of their own.
@@ -74,7 +80,7 @@ pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
         let foe = world.actor_mut(id);
         foe.revealed = case != "heaps";
         foe.facing_right = dx < 0;
-        if matches!(case, "bow" | "heaps") {
+        if matches!(case, "bow" | "crossbow" | "sling" | "heaps") {
             foe.mind.state = State::Dormant;
         } else if case == "strife" {
             foe.mind.state = State::Idle;
@@ -83,6 +89,15 @@ pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
             foe.mind.seen_at = now;
             foe.mind.last_known = Some(here);
         }
+    }
+    let in_hand = match case {
+        "crossbow" => Some(ItemKind::Crossbow),
+        "sling" => Some(ItemKind::Sling),
+        "pike" => Some(ItemKind::Pike),
+        _ => None,
+    };
+    if let Some(kind) = in_hand {
+        world.qa_arm(kind)?;
     }
     if case == "strife" {
         world.spawn_gang(here.offset(2, 0), 3)?;

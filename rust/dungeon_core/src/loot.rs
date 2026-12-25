@@ -602,6 +602,13 @@ fn pieces(
                 ItemKind::TwoHandedSword,
                 ItemKind::TwoHandedAxe,
                 ItemKind::Knife,
+                ItemKind::ShortSword,
+                ItemKind::Falchion,
+                ItemKind::LongSword,
+                ItemKind::GreatSword,
+                ItemKind::WarHammer,
+                ItemKind::Flail,
+                ItemKind::Javelin,
             ],
         )
         .map(|f| vec![f]),
@@ -689,7 +696,14 @@ pub fn notable(rng: &mut Rng, burial: Burial) -> Find {
                 },
                 condition: Condition::Pristine,
             }),
-            ..Find::plain(rng.choose(&[ItemKind::Sword, ItemKind::Axe, ItemKind::Spear]))
+            ..Find::plain(rng.choose(&[
+                ItemKind::Sword,
+                ItemKind::Axe,
+                ItemKind::Spear,
+                ItemKind::LongSword,
+                ItemKind::Falchion,
+                ItemKind::WarHammer,
+            ]))
         },
     };
     find.notable = true;

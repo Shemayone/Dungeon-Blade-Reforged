@@ -628,6 +628,42 @@ def bow_shot(rng, v):
     return x
 
 
+@sound("crossbow_shot", "sfx", "SFX", "Crossbow let off", variants=2, volume_db=-3)
+def crossbow_shot(rng, v):
+    x = np.zeros(secs(0.6))
+    # The nut lets go, the steel slaps home and the stock takes the knock.
+    place(x, click(rng, rng.uniform(1500, 2100), 0.03, 5) * 0.5, 0)
+    s = pluck(rng.uniform(150, 180), 0.25, rng, 0.35, 0.97) * exp_decay(secs(0.25), 0.05)
+    place(x, s * 0.7 + thump(rng, 170, 0.25, 0.25, 0.7) * 0.8, secs(0.012))
+    place(x, whoosh(rng, 0.2, 1800, 6000, 3, 0.25) * 0.4, secs(0.03))
+    return x
+
+
+@sound("crossbow_wind", "sfx", "SFX", "Crossbow drawn: creak, ratchet and the catch", variants=2, volume_db=-8)
+def crossbow_wind(rng, v):
+    x = np.zeros(secs(1.1))
+    creak = bandpass(white(secs(0.8), rng), 250, 900) * smooth_random(secs(0.8), 14, rng, 0.0, 1.0)
+    place(x, creak * 0.25, secs(0.05))
+    at = 0.05
+    for k in range(7):
+        place(x, click(rng, rng.uniform(1300, 1700) + 40 * k, 0.03, 5) * rng.uniform(0.35, 0.5), secs(at))
+        at += rng.uniform(0.09, 0.12)
+    place(x, thump(rng, 260, 0.12, 0.3, 0.7) * 0.5 + click(rng, 2200, 0.12, 5) * 0.6, secs(at + 0.04))
+    return x
+
+
+@sound("sling_shot", "sfx", "SFX", "Sling whirled and a stone let go", variants=2, volume_db=-5)
+def sling_shot(rng, v):
+    x = np.zeros(secs(0.9))
+    at = 0.0
+    for k in range(3):
+        place(x, whoosh(rng, 0.2, 250, 1100 + 400 * k, 2.5, 0.5) * (0.35 + 0.15 * k), secs(at))
+        at += 0.17 - 0.03 * k
+    place(x, pluck(rng.uniform(210, 250), 0.1, rng, 0.4, 0.95) * exp_decay(secs(0.1), 0.02) * 0.6, secs(at))
+    place(x, whoosh(rng, 0.25, 1200, 4500, 3, 0.25) * 0.5, secs(at))
+    return x
+
+
 @sound("arrow_hit", "sfx", "SFX", "Arrow or dart strikes wood, earth or bone", variants=2, volume_db=-5)
 def arrow_hit(rng, v):
     x = thump(rng, 200, 0.3, 0.3, 0.6) * 0.8

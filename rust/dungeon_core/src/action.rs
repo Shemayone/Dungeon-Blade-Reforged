@@ -259,7 +259,7 @@ impl World {
         }
         if action != Action::Push {
             self.pending = None;
-            let reach = self.wielded().1.reach;
+            let reach = self.wielded().1.tiles() > 1;
             let player = self.player_mut();
             player.guarding = false;
             player.fumbled = false;

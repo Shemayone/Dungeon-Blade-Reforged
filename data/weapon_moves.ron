@@ -18,10 +18,24 @@
         (of: [Spear, OldStandfast], by: [Melee], moves: [DriveBack, RunThrough]),
         (of: [Axe, Handaxe], by: [Melee], moves: [Hook, Split]),
         (of: [Mace], by: [Melee], moves: [RingingBlow, BoneBreaker]),
-        (of: [TwoHandedSword], by: [Melee, Might], moves: [FullCircle, HalfSword]),
+        (of: [TwoHandedSword, GreatSword], by: [Melee, Might], moves: [FullCircle, HalfSword]),
         (of: [TwoHandedAxe], by: [Melee, Might], moves: [WideCut, Fell]),
         (of: [TwoHandedMace], by: [Melee, Might], moves: [GroundShaker, SendFlying]),
         (of: [Bow], by: [Marksmanship], moves: [FullDraw, TwoArrows]),
+        (of: [HornBow], by: [Marksmanship], moves: [SnapShot, TwoArrows]),
+        (of: [LongBow], by: [Marksmanship], moves: [FullDraw, Skewer]),
+        (of: [Sling], by: [Marksmanship], moves: [HeadStone, LongWhirl]),
+        (of: [HandCrossbow, Crossbow, HeavyCrossbow], by: [Marksmanship], moves: [BracedShot, PointBlank]),
+        (of: [ShortSword], by: [Melee, Stealth], moves: [SlipPast, PartingCut]),
+        (of: [LongSword], by: [Melee], moves: [PartingCut, HalfSword]),
+        (of: [Falchion], by: [Melee], moves: [PartingCut, Lop]),
+        (of: [Estoc], by: [Melee], moves: [Lunge, FindTheJoint]),
+        (of: [Pike], by: [Melee, Might], moves: [DriveBack, RunThrough]),
+        (of: [Halberd], by: [Melee, Might], moves: [Hook, WideCut]),
+        (of: [Javelin], by: [Melee, Marksmanship], moves: [Cast, DriveBack]),
+        (of: [WarHammer], by: [Melee], moves: [BoneBreaker, SpikeSide]),
+        (of: [Flail], by: [Melee], moves: [RingingBlow, ChainWrap]),
+        (of: [Quarterstaff], by: [Melee], moves: [DriveBack, LegSweep]),
         // Digging tools answer to whoever works with them.
         (of: [Pickaxe], by: [Melee, Toil], moves: [BoneBreaker]),
         (of: [Shovel], by: [Melee, Toil], moves: [DriveBack]),
@@ -34,7 +48,7 @@
     // needs:  Reach (whatever the weapon reaches), Gap (two tiles off with
     //         room to step in), Side (room on its far side), Room (a tile
     //         to step back to), Flight (two tiles off or more, in a clear
-    //         line), Shot (as for any shot), Opening (wide open, unaware,
+    //         line), Shot (as for any shot), Muzzle (a shot within two tiles), Opening (wide open, unaware,
     //         or with its hands full).
     // takes:  One, Line (and what stands behind it), Arc (and what stands
     //         to each side of it), Around (everything beside the looter),
@@ -71,5 +85,17 @@
         (id: SendFlying, stamina: 4, time: 150, needs: Reach, push: 2),
         (id: FullDraw, stamina: 3, time: 200, attack: 1, damage: 3, pierce: 2, needs: Shot),
         (id: TwoArrows, stamina: 3, time: 100, attack: -2, needs: Shot, takes: Pair),
+        (id: SnapShot, stamina: 2, time: 50, attack: -2, needs: Shot),
+        (id: Skewer, stamina: 3, time: 150, pierce: 1, needs: Shot, takes: Line),
+        (id: BracedShot, stamina: 2, time: 150, attack: 3, needs: Shot),
+        (id: PointBlank, stamina: 3, time: 50, damage: 3, needs: Muzzle, push: 1),
+        (id: HeadStone, stamina: 2, time: 100, attack: -1, needs: Shot, at: Head, stagger: 50, breaks: true),
+        (id: LongWhirl, stamina: 3, time: 200, damage: 3, needs: Shot),
+        (id: Lop, stamina: 3, time: 100, needs: Reach, at: Arms, maims: true),
+        (id: FindTheJoint, stamina: 3, time: 100, attack: -1, pierce: 4, needs: Reach, edge: Pointed, at: Body),
+        (id: Cast, stamina: 1, time: 100, damage: 2, pierce: 1, needs: Flight),
+        (id: SpikeSide, stamina: 3, time: 100, pierce: 4, needs: Reach, edge: Pointed),
+        (id: ChainWrap, stamina: 2, time: 100, attack: -1, damage: -3, needs: Reach, opens: true),
+        (id: LegSweep, stamina: 3, time: 100, damage: -1, needs: Reach, at: Legs, stagger: 100),
     ],
 )

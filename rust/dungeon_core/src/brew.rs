@@ -88,10 +88,12 @@ pub enum RecipeId {
     FurBlanket,
     PeltBlanket,
     FleeceBlanket,
+    CrossbowStock,
+    Bolts,
 }
 
 impl RecipeId {
-    pub const ALL: [RecipeId; 26] = [
+    pub const ALL: [RecipeId; 28] = [
         Self::HealingDraught,
         Self::Antidote,
         Self::BrightOil,
@@ -118,6 +120,8 @@ impl RecipeId {
         Self::FurBlanket,
         Self::PeltBlanket,
         Self::FleeceBlanket,
+        Self::CrossbowStock,
+        Self::Bolts,
     ];
 
     pub fn def(self) -> &'static RecipeDef {
@@ -948,6 +952,9 @@ impl World {
     pub(crate) fn use_label(&self, id: ItemId) -> Option<(String, String, bool)> {
         let d = recipes();
         let health = &self.player().health;
+        if let Some(line) = self.load_label(id) {
+            return Some(line);
+        }
         Some(match self.item(id).kind {
             ItemKind::Rations => self.ration_label(),
             ItemKind::RawMeat | ItemKind::RoastMeat | ItemKind::RawFish | ItemKind::RoastFish => {
@@ -1217,6 +1224,9 @@ impl World {
         } else {
             cost::MOVE_ITEM_IN_A_FIGHT
         };
+        if self.wielded().0 == Some(id) && self.must_load() {
+            return self.load_weapon(events);
+        }
         if let Some(spent) = self.use_artifact(id, events) {
             return spent;
         }

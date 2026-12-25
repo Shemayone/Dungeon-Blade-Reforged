@@ -25,11 +25,20 @@ const CASES := [
 	  "hint": "3 cuts across all three. 4 goes for the legs.", "keys": [KEY_3, KEY_4] },
 	{ "id": "thrown", "title": "Thief against a shambler four tiles off",
 	  "hint": "4 throws the dagger. Walk over it and press , to have it back.", "keys": [KEY_4] },
+	{ "id": "crossbow", "title": "Ranger with a crossbow against stone warden",
+	  "hint": "F shoots. F again loads it, and again shoots.", "keys": [KEY_F, KEY_F, KEY_F] },
+	{ "id": "sling", "title": "Ranger with a sling against stone warden",
+	  "hint": "F slings a stone. 3 goes for the head.", "keys": [KEY_F, KEY_3] },
+	{ "id": "pike", "title": "Warrior with a pike against two walkers",
+	  "hint": "4 runs both through from where you stand.", "keys": [KEY_4, KEY_F] },
 ]
 
 func _init() -> void:
 	kind = "combat"
 	cases = CASES
+
+func _is_shot(label: String) -> bool:
+	return label.begins_with("bow") or label.begins_with("crossbow") or label.begins_with("sling")
 
 # Sample the frame Godot actually drew. Do not guess the frame rate or
 # spend another turn waiting for the animation.
@@ -48,7 +57,7 @@ func _exchange(label: String) -> void:
 			return
 		var parts := frame.split(" ")
 		var n := int(parts[0])
-		if parts[1] == "flight" and not flight and label.begins_with("bow"):
+		if parts[1] == "flight" and not flight and _is_shot(label):
 			flight = true
 			_save_frame(label + "_flight")
 		if parts[1] == "contact" and n != contacts:
@@ -69,9 +78,9 @@ func _capture_all() -> void:
 			return
 		var fight: Dictionary = CASES[n]
 		await _key(KEY_TAB)
-		if game.in_view("") != { "flanks": 3, "strife": 5, "spear": 2, "axe": 3 }.get(fight.id, 1):
+		if game.in_view("") != { "flanks": 3, "strife": 5, "spear": 2, "pike": 2, "axe": 3 }.get(fight.id, 1):
 			return _fail("Wrong opponents for " + fight.id)
-		if fight.id in ["spear", "axe", "thrown"] and not ": ready" in game.moves_line():
+		if fight.id in ["spear", "axe", "thrown", "crossbow", "sling", "pike"] and not ": ready" in game.moves_line():
 			return _fail("No move is ready in " + fight.id + ": " + game.moves_line())
 		var initial: String = game.qa_combat_state()
 		await _snap(fight.id + "_00_target")
@@ -107,6 +116,11 @@ func _capture_all() -> void:
 			await _key(code)
 			var label := "%s_%02d_%s" % [fight.id, step + 1, OS.get_keycode_string(code)]
 			await _snap(label + "_input")
+			if fight.id == "crossbow" and step == 1:
+				# Loading takes time and rolls nothing.
+				if game.qa_combat_state() == before or not ": ready" in game.moves_line():
+					return _fail("The crossbow was not loaded: " + game.moves_line())
+				continue
 			if game.qa_combat_state() == before or game.qa_combat_rolls() == 0:
 				return _fail("Expected a roll for " + label)
 			if step == 0:
@@ -114,7 +128,8 @@ func _capture_all() -> void:
 				# How many the first move has to have rolled against, and its line.
 				var words: Array = {
 					"spear": ["You drive your point through the", 2],
-					"axe": ["Your axe goes on into the", 3],
+					"pike": ["You drive your point through the", 2],
+					"axe": ["Your swing goes on into the", 3],
 					"thrown": ["You throw at the", 1],
 				}.get(fight.id, ["", 0])
 				if words[1] > 0 and opening.count(words[0]) < words[1]:
