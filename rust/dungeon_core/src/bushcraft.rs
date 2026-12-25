@@ -371,6 +371,9 @@ pub struct Patch {
     /// The small places that stand here (`spots.rs`), and whether each has
     /// been told of. None until they have been set out.
     pub(crate) spots: Option<Vec<(StructureId, bool)>>,
+    /// The household that was built here (`homes.rs`), who lives in it, and
+    /// whether the looter has seen it.
+    pub(crate) home: Option<(crate::homes::Home, StructureId, bool)>,
 }
 
 /// What goes with the looter wherever they are.
@@ -386,6 +389,8 @@ pub struct Living {
     /// hexagon, for the map of the country.
     pub(crate) places: BTreeMap<Hex, Vec<Spot>>,
     pub(crate) beasts: BTreeMap<Hex, Vec<ActorKind>>,
+    /// How they stand with the households out there (`homes.rs`).
+    pub(crate) homes: BTreeMap<crate::homes::Home, crate::homes::Acquaintance>,
 }
 
 /// Appended to the world: what living out has left behind.
@@ -1504,6 +1509,10 @@ impl World {
                 let t = crate::light::turn_of_day(self.turn());
                 self.skip((to + DAY - t) % DAY, &mut events);
             }
+            "morning" => {
+                let t = crate::light::turn_of_day(self.turn());
+                self.skip(DAY + 300 - t, &mut events);
+            }
             "cold" => self.qa_cold(1),
             _ => {
                 let here = self.player().pos;
@@ -1660,7 +1669,7 @@ impl World {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::country::map;
     use crate::region::MemoryShelf;
@@ -1699,7 +1708,7 @@ mod tests {
     }
 
     /// The clock put on, and nothing else.
-    fn later(w: &mut World, turns: u64) {
+    pub(crate) fn later(w: &mut World, turns: u64) {
         let by = turns * crate::schedule::TURN;
         w.time += by;
         for a in &mut w.actors {

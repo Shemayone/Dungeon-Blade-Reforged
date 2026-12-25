@@ -110,6 +110,8 @@ pub struct Game {
     lighting: Option<crate::lighting::Lighting>,
     shadows: Option<Gd<crate::shadows::Shadows>>,
     mist: Option<crate::mist::Mist>,
+    sky: Option<crate::sky::Sky>,
+    airs: crate::airs::Airs,
     foreground: Option<Gd<Node2D>>,
     /// New looters wake in the field, not in camp: for the test scripts
     /// that go straight to a barrow.
@@ -276,6 +278,8 @@ impl INode2D for Game {
             lighting: None,
             shadows: None,
             mist: None,
+            sky: None,
+            airs: Default::default(),
             foreground: None,
             in_menu: true,
             save_dir: std::path::PathBuf::new(),
@@ -344,6 +348,10 @@ impl INode2D for Game {
         self.base_mut().add_child(&shadows);
         self.shadows = Some(shadows);
 
+        if let Some(sky) = crate::sky::Sky::new(&self.art) {
+            self.base_mut().add_child(&sky.layer);
+            self.sky = Some(sky);
+        }
         // Mist covers every figure. Only interface marks and combat feedback sit above it.
         if let Some(mist) = crate::mist::Mist::new(&self.art) {
             self.base_mut().add_child(&mist.layer);
@@ -721,7 +729,9 @@ impl INode2D for Game {
                 .village_houses(&mut canvas, &self.world, beat, (x0, y0, x1, y1));
         }
         use dungeon_core::road::Weather;
-        let rain = !camp && self.world.weather_here() == Some(Weather::Rain);
+        let rain = !camp
+            && self.world.weather_here() == Some(Weather::Rain)
+            && !self.sky.as_ref().is_some_and(|s| s.rains());
         let here = self.world.player().pos;
         let open_country = self.world.hexagon().is_some() && here.level == 0;
         let sky = self.world.ambient_light(here.level);
@@ -786,6 +796,7 @@ impl INode2D for Game {
                                 StructureKind::CampFolk(_)
                                     | StructureKind::Dweller(_)
                                     | StructureKind::Sought(_)
+                                    | StructureKind::Home(_)
                             ))
                         || (st.kind == StructureKind::Remains && self.feedback.falling_at(pos))
                     {
@@ -856,6 +867,12 @@ impl INode2D for Game {
                     }
                     if let StructureKind::Spot(spot) = st.kind {
                         if !self.art.spot(&mut canvas, spot, hovered, at) {
+                            paint::structure(&mut canvas, st, at);
+                        }
+                        continue;
+                    }
+                    if let StructureKind::Home(part) = st.kind {
+                        if !self.home_piece(&mut canvas, part, pos, hovered, beat) {
                             paint::structure(&mut canvas, st, at);
                         }
                         continue;
@@ -1057,6 +1074,14 @@ impl INode2D for Game {
         if open_country {
             self.draw_crowns(&mut canvas, (x0, y0, x1, y1));
             self.landmark_crowns(&mut canvas);
+            self.home_house(&mut canvas, beat);
+            self.airs.draw(
+                &mut canvas,
+                &self.art,
+                &self.world,
+                self.anim_time,
+                (x0, y0, x1, y1),
+            );
         }
         if camp || self.world.player().pos.level == 0 {
             self.art
@@ -2713,6 +2738,27 @@ impl Game {
             }
         }
         GString::from(self.world.landmark_line().as_str())
+    }
+
+    /// The households out in the country, for the test scripts: a name puts
+    /// the looter on its hexagon of the map, "door" before the door of the
+    /// one in hand, and "night", "morning" and "goods" are what they say.
+    #[func]
+    fn home_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            self.world.qa_home(&what.to_string());
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+            self.refresh_country();
+            if let Some(map) = &mut self.region_map {
+                map.bind_mut().choose_here();
+            }
+        }
+        GString::from(self.world.homes_line().as_str())
     }
 
     /// The kept houses, for the test scripts, which can put the looter by
@@ -4473,6 +4519,25 @@ impl Game {
         }
     }
 
+    /// The colour, the clouds and the rain over the open country, for the
+    /// test scripts.
+    #[func]
+    fn sky_line(&self) -> GString {
+        let sky = self.sky.as_ref().and_then(|s| s.line());
+        GString::from(sky.unwrap_or("none".to_string()).as_str())
+    }
+
+    /// What is in the air over the open country and what is heard there,
+    /// for the test scripts. "birds" sends some over at once.
+    #[func]
+    fn airs_line(&mut self, what: GString) -> GString {
+        if what == "birds" {
+            self.airs.hurry();
+        }
+        let bed = self.audio.bed().unwrap_or("none");
+        GString::from(format!("{} bed {bed}", self.airs.line(self.anim_time)).as_str())
+    }
+
     /// Stands the looter beside a small place of the open country, for the
     /// test scripts (`World::qa_spot`), and tells of all of them.
     #[func]
@@ -6135,15 +6200,15 @@ impl Game {
     /// map, and only dimmed.
     fn veil_over(&self, (x0, y0, x1, y1): (i32, i32, i32, i32), sky: u8) -> paint::Veil {
         let level = self.world.player().pos.level;
+        // Never lighter than what is in view under the same sky.
+        let unseen = 0.42 + f32::from(6 - sky.min(6)) * 0.045;
         let mut dark = Vec::new();
         for y in y0 - 1..=y1 {
             for x in x0 - 1..=x1 {
                 let pos = GridPos::new(level, x, y);
                 let brightness = self.world.sight().brightness(pos);
                 dark.push(if !self.world.is_visible(pos) {
-                    0.42
-                } else if self.lighting.is_some() && brightness > sky {
-                    0.
+                    unseen
                 } else {
                     f32::from(6 - brightness.min(6)) * 0.09
                 });
@@ -6345,6 +6410,12 @@ impl Game {
                 mist.update(&self.world, center);
             }
             mist.fit(camera);
+        }
+        if let (Some(sky), Some(camera)) = (&mut self.sky, &self.camera) {
+            if stale {
+                sky.update(&self.world);
+            }
+            sky.fit(camera);
         }
         if stale {
             let active = self.lighting.is_some();
@@ -7294,6 +7365,7 @@ impl Game {
         self.audio.set_fear(fear);
         let theme = self.world.district_at(p).map(|d| d.theme().id.clone());
         self.audio.set_district(theme.as_deref());
+        self.audio.set_land(self.world.land_sound(p));
         if !self.in_menu {
             self.audio.set_place(place, night);
         }
@@ -8383,6 +8455,7 @@ impl Game {
                 | Action::AskFighter(_)
                 | Action::Say(_)
                 | Action::Learn(..)
+                | Action::Home(_)
                 | Action::Interact(_, Interaction::SleepHome)
         ) && !events.iter().any(|e| matches!(e, Event::Dialogue(_)))
         {
@@ -8401,6 +8474,7 @@ impl Game {
                 | Action::AskFighter(_)
                 | Action::Say(_)
                 | Action::Learn(..)
+                | Action::Home(_)
                 | Action::Interact(_, Interaction::SleepHome)
         ) || self.world.turn()
             >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
@@ -9504,6 +9578,10 @@ impl Game {
         if let Some(house) = self.world.delve_here() {
             return Some(house.words().name.clone());
         }
+        let homes = self.world.homes_known();
+        if let Some((_, home, _)) = homes.into_iter().find(|t| t.0 == h) {
+            return Some(crate::inventory_ui::capitalised(home.words().place.clone()));
+        }
         let ground = dungeon_core::country::map().ground(h);
         let (name, _) = dungeon_core::country::words().ground.get(&ground.key)?;
         Some(name.clone())
@@ -9591,6 +9669,7 @@ impl Game {
             tombs: self.world.tombs_known(),
             landmarks: self.world.landmarks_known(),
             houses: self.world.delves_known(),
+            homes: self.world.homes_known(),
             herbs: (abroad && self.world.herbs_here()).then(|| {
                 let w = dungeon_core::wayside::words();
                 let time = dungeon_core::road::duration(dungeon_core::wayside::forage_turns());

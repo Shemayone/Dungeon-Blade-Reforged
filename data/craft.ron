@@ -11,7 +11,10 @@
 //             ordered fine, masterly or peerless. The roll that buys it has
 //             to pay for it: what it cannot pay for is made a step plainer.
 // fortunes:   what each tomb was given to be filled with. share in a
-//             thousand tombs, percent of the usual worth of a roll, and
+//             thousand tombs, percent of the usual worth of a roll,
+//             shallow the same in the barrows of the first tier, where the
+//             poor were not yet so poor nor the rich so rich, cairn the same
+//             under a cairn, and
 //             lift, how many steps better than usual its goods were ordered.
 // windfall:   the chance in a thousand that one roll in any grave at all,
 //             a pauper's too, is worth `times` as much. Nobody knows why it
@@ -31,11 +34,11 @@
         (Royal, (450, 350, 80)),
     ],
     fortunes: [
-        (id: Poor, share: 200, percent: 45, lift: 0),
-        (id: Ordinary, share: 600, percent: 95, lift: 0),
-        (id: Rich, share: 150, percent: 150, lift: 0),
-        (id: Hoard, share: 42, percent: 300, lift: 1),
-        (id: Ransom, share: 8, percent: 1000, lift: 2),
+        (id: Poor, share: 200, percent: 45, shallow: 85, cairn: 96, lift: 0),
+        (id: Ordinary, share: 600, percent: 95, shallow: 104, cairn: 118, lift: 0),
+        (id: Rich, share: 150, percent: 150, shallow: 124, cairn: 160, lift: 0),
+        (id: Hoard, share: 42, percent: 300, shallow: 255, cairn: 300, lift: 1),
+        (id: Ransom, share: 8, percent: 1000, shallow: 1000, cairn: 1000, lift: 2),
     ],
     windfall: (per_mille: 4, times: 20),
     coin_most: 115,

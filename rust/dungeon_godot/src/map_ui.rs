@@ -473,6 +473,16 @@ impl TerrainStrip {
                 tint: Color::WHITE,
             }),
         );
+        strips.extend(crate::homes::on_the_map(world, art).into_iter().map(
+            |(texture, tiles, source)| Self {
+                least: 0.,
+                far: None,
+                texture,
+                tiles,
+                source,
+                tint: Color::WHITE,
+            },
+        ));
         if world.village_ground() {
             strips.extend(
                 crate::village::on_the_map(art).map(|(texture, tiles, source)| Self {

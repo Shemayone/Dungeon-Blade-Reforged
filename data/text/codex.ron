@@ -5965,7 +5965,43 @@
                     text: ["The bothy, the hide, the rock shelter, the haystack and the boat keep rain and wind off as a lean-to does, and a looter can sleep there after dark ([[living_out|Living off the land]]). None of them is warm without a fire."],
                 ),
             ],
-            see_also: ["the_country", "living_out", "hunting"],
+            see_also: ["the_country", "living_out", "hunting", "households"],
+        ),
+        (
+            id: "households",
+            kind: Page,
+            title: "People out in the country",
+            group: "The camp and the road",
+            lead: [
+                "Six people live by themselves out in the open country, each on a hexagon of their own that stays the same for the whole game. Their smoke is seen from the next hexagon, and from then on the map shows the house. Anybody who has met one of them can ask after the others.",
+                "By day they are about the yard. After dark they are behind a shut door with a lamp in the window, and answer a knock.",
+            ],
+            sections: [
+                (
+                    heading: "Who they are",
+                    list: [
+                        "Idony Fallow has a farm, and sells bread, smoked meat and a [[waterskin]].",
+                        "Osk traps in the pinewood, and sells smoked meat, a [[snare]] and arrows.",
+                        "Merrin Sluice fishes in the marsh, and sells fish and a [[fishing_rod|rod]].",
+                        "Three more keep goats in the heights, bees at the edge of a wood, and a peat bank on the moor.",
+                    ],
+                ),
+                (
+                    heading: "What they are good for",
+                    list: [
+                        "They buy skins and feathers for 70 in 100 of the price, which saves the walk to the outfitter.",
+                        "An odd job, once a day at each: 480 turns and 6 stamina, and a hot meal at the end of it.",
+                        "A night on the floor, warm and dry, for 1.5 silver. It takes 2 points off [[dread]], and the looter sleeps till morning.",
+                        "News, once a day: another house, an old place or a cairn that is not on the map yet.",
+                    ],
+                ),
+                (
+                    heading: "A good turn",
+                    text: ["Each of them is short of one thing. Ask what they need, and bring it. They give something for it, once, and from then on the bed is free."],
+                ),
+            ],
+            notes: ["Nobody opens a door while something is hunting the looter."],
+            see_also: ["the_country", "small_places", "living_out", "hunting"],
         ),
         (
             id: "going_down",

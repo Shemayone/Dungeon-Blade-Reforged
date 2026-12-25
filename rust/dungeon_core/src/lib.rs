@@ -74,6 +74,7 @@ pub mod hand;
 pub mod haunt;
 pub mod hints;
 pub mod hire;
+pub mod homes;
 pub mod jobs;
 pub mod keepers;
 pub mod landmarks;

@@ -3,6 +3,10 @@ render_mode unshaded;
 
 #include "res://local_light.gdshaderinc"
 
+// 1 in the open country, where a veil over the tiles is the dark of the
+// night. There a light only adds, and is nothing at its edge.
+uniform float veiled = 0.0;
+
 varying vec2 world_pixel;
 varying vec4 tint;
 
@@ -60,7 +64,12 @@ void fragment() {
                 vec3 extra = illuminate(other, pixel, normal, ink, gloss);
                 direct = max(direct, extra) + 0.22 * min(direct, extra);
             }
-            vec3 lit = ink * vec3(0.46, 0.52, 0.68) + direct;
+            vec3 night = vec3(0.46, 0.52, 0.68);
+            if (veiled > 0.0) {
+                float power = light_power(first.z, distance(first.xy, pixel), 0.0, 0.0);
+                night = mix(vec3(1.0), night, clamp(power * 1.4, 0.0, 1.0));
+            }
+            vec3 lit = ink * night + direct;
             // Roll bright colours off gently so faces and blades retain
             // their painted detail even when directly under a torch.
             vec3 hot = max(lit - 0.62, vec3(0.0));

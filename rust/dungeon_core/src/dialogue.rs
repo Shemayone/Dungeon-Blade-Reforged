@@ -162,6 +162,8 @@ pub enum Topic {
     Road,
     /// What a trainer teaches, and how the last lesson went.
     Lessons(crate::trainer::Teacher, Option<crate::Rating>),
+    /// One of the households out in the country.
+    Home(crate::homes::HomePage),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -220,6 +222,8 @@ pub enum Portrait {
     Villager(crate::talk::Who),
     /// The master of melee, back from the dead.
     Master,
+    /// Whoever keeps one of the households out in the country.
+    Home(crate::homes::Home),
 }
 
 pub struct Dialogue {
@@ -288,6 +292,7 @@ impl World {
             Topic::Lover => return self.lover_page(),
             Topic::Blade => return self.blade_page(),
             Topic::Road => return self.road_page(),
+            Topic::Home(page) => return self.home_page(page),
             Topic::Lessons(who, taught) => return self.lessons_page(*who, *taught),
             Topic::Below(
                 who @ (crate::talk::Who::Chamberlain
@@ -331,6 +336,7 @@ impl World {
             | Topic::Lover
             | Topic::Blade
             | Topic::Road
+            | Topic::Home(_)
             | Topic::Lessons(..)
             | Topic::Below(_)
             | Topic::Lesson(_)

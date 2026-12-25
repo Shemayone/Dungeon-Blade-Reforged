@@ -71,6 +71,19 @@ struct Round {
     mire: i32,
 }
 
+/// How many tiles off the land is listened to.
+const HEARD: i32 = 5;
+
+/// What can be heard of the land itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LandSound {
+    Water,
+    Wood,
+    Marsh,
+    Heights,
+    Farm,
+}
+
 impl World {
     /// The seed of the land and the place of a tile on the sheet of the
     /// country, if it is open country with nothing built on it.
@@ -80,6 +93,35 @@ impl World {
             return None;
         }
         Some((self.region.as_ref()?.seed, place_of(h, at.x, at.y)))
+    }
+
+    /// What the open country round a tile sounds like, or nothing on plain
+    /// moor and wherever people have built.
+    pub fn land_sound(&self, at: GridPos) -> Option<LandSound> {
+        let (_, place) = self.open_place(at)?;
+        let level = &self.levels[SURFACE];
+        let (mut water, mut trees) = (0, 0);
+        for y in at.y - HEARD..=at.y + HEARD {
+            for x in at.x - HEARD..=at.x + HEARD {
+                match level.tile(x, y) {
+                    Tile::Water { .. } => water += 1,
+                    tile if tile.growth().is_some_and(|g| g.is_tree()) => trees += 1,
+                    _ => {}
+                }
+            }
+        }
+        // The brook is heard over everything, and the wood over the land.
+        if water >= 6 {
+            return Some(LandSound::Water);
+        }
+        match ground::key_at(place) {
+            Some("marsh") => Some(LandSound::Marsh),
+            Some("mountains") => Some(LandSound::Heights),
+            _ if trees >= 8 => Some(LandSound::Wood),
+            Some("hills") => Some(LandSound::Heights),
+            Some("farmland") => Some(LandSound::Farm),
+            _ => None,
+        }
     }
 
     /// Whether a path of the wild animals runs over a tile.
@@ -287,6 +329,28 @@ mod tests {
     fn all(w: &World) -> impl Iterator<Item = GridPos> {
         let (width, height) = (w.levels[SURFACE].width, w.levels[SURFACE].height);
         (0..width * height).map(move |n| GridPos::new(SURFACE, n % width, n / width))
+    }
+
+    #[test]
+    fn every_kind_of_ground_can_be_heard() {
+        for (key, own) in [
+            ("oaks", LandSound::Wood),
+            ("pines", LandSound::Wood),
+            ("marsh", LandSound::Marsh),
+            ("mountains", LandSound::Heights),
+            ("farmland", LandSound::Farm),
+        ] {
+            let w = on(key);
+            let heard: Vec<LandSound> = all(&w)
+                .filter(|p| (p.x + p.y * 7) % 101 == 0)
+                .filter_map(|p| w.land_sound(p))
+                .collect();
+            let mine = heard.iter().filter(|s| **s == own).count();
+            assert!(mine * 2 > heard.len(), "{key}: {mine} of {}", heard.len());
+        }
+        let mut w = crate::field::roll_field_for_test(7);
+        w.player_mut().pos.level = 1;
+        assert_eq!(w.land_sound(w.player().pos), None);
     }
 
     #[test]

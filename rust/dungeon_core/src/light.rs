@@ -300,6 +300,9 @@ impl World {
                 cast(pos, radius, kind);
             }
         }
+        if let Some(pos) = self.home_light().filter(|p| p.distance(here) < 40) {
+            cast(pos, 2, LightKind::Lamp);
+        }
         if let Some((pos, radius)) = self.guest_light().filter(|l| l.0.level == here.level) {
             cast(pos, radius, LightKind::Flame);
         }

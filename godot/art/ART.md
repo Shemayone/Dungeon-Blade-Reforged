@@ -572,6 +572,12 @@ after a change to any of them.
 | `tracks.png` | 5×8 frames of 32×32 from `tracks.py`: the split hoof of a deer or a boar, an elk, a fox, a wolf, a bear across, and the eight ways they point down, from north by east |
 | `snare.png` | Four 32×32 frames from `tracks.py`: a snare set, one sprung, and both under the pointer |
 | `spots.png` | 18×2 frames of 64×96 from `spots.py`, a small place each in the order of `Spot::ALL`, and the same under the pointer |
+| `birds.png` | 4×5 frames of 48×48 from `birds.py`: four beats of the wing across; raven, kite, heron, goose and the small ones down, flying right. The shadow is the same frame in black |
+| `homes.png` | 6×2 frames of 176×176 from `homes.py` (`ONLY=homes python3 tools/art/build.py --extra`), a house each in the order of `Home`, by day and with a light in the window. It stands on the foot of the frame, 8 pixels in from the left |
+| `home_things.png` | 17 frames of 64×72 from `homes.py`, what stands about the yards, in the order of the letters in `data/homes.ron`. The tile is at the middle of the foot |
+| `goat.png` | Four frames of 64×64 from `homes.py`: two standing, two with its head down |
+| `../homes/*.png` | Four frames of 64×64 from `homes_people.py` for each who lives there: two at rest, two at work. Their faces are `portraits/home_*.png` and their marks on the map `country/homes.png` |
+| `clouds.png` | 256×256, grey, from `clouds.py`: how thick the cloud is. It repeats, and every share of grey covers the same share of the sheet, so a threshold is a share of the sky |
 | `herbs.png` | Five frames of 32×32 from `herbs.py` (`ONLY=herbs`), a plant each in the order of `Plant`: bog herbs, woundwort, vervain, monkshood, and a pine stump bleeding resin |
 | `old_road.png` | Three sets of 16 transparent 32×32 paving fragments from `moor.py`. Edge bits run north, east, south and west. The moor and travel map use the same stone courses. |
 | `barrow.png` | Two 320×288 banks with standing stones |

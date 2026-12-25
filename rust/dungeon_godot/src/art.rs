@@ -1301,6 +1301,7 @@ impl Art {
                     | StructureKind::PitGrave
                     | StructureKind::Raised(_)
                     | StructureKind::Spot(_)
+                    | StructureKind::Home(_)
                     | StructureKind::Building(_)
                     | StructureKind::BuildingPart
                     | StructureKind::Prop(_)

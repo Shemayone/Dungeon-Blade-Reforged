@@ -196,7 +196,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "prowlers", "spots", "bushcraft", "wayside", "landmarks", "delves", "village", "jobs", "odrun", "save", "continue", "story", "threads", "after", "hints"]:
+	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "village", "jobs", "odrun", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
 	if scenario == "shares" or scenario == "silver" or scenario == "kept":
 		await _run_shares(scenario == "silver")
@@ -242,6 +242,15 @@ func _ready() -> void:
 	if scenario == "ground":
 		await _run_ground()
 		return
+	if scenario == "homes":
+		await _run_homes()
+		return
+	if scenario == "sky":
+		await _run_sky()
+		return
+	if scenario == "airs":
+		await _run_airs()
+		return
 	if scenario == "spots":
 		await _run_spots()
 		return
@@ -272,7 +281,7 @@ func _ready() -> void:
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "prowlers", "spots", "bushcraft", "wayside", "landmarks", "delves", "village", "jobs", "odrun", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "village", "jobs", "odrun", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -2506,6 +2515,161 @@ func _run_prowlers() -> void:
 	print("by the fire: ", game.wildlife_line(""), " / ", game.state_line())
 	await _shot("prowlers_wolves")
 	await _finish()
+
+
+# What flies and falls over the open country by day and by night, and the
+# sounds of the ground.
+func _run_airs() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.region_line("quiet")
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await get_tree().create_timer(0.15).timeout
+	await _stand_still()
+	var beds := {"marsh": "amb_marsh_day", "rock": "amb_heights", "farm": "amb_farm", "hills": "amb_", "oaks": "amb_wood_day"}
+	var seen := ""
+	for ground in beds:
+		game.wild_line("at " + GROUNDS[ground])
+		await _key(KEY_ENTER)
+		await get_tree().create_timer(0.3).timeout
+		_alone()
+		game.airs_line("birds")
+		await get_tree().create_timer(2.6).timeout
+		var line: String = game.airs_line("")
+		print(ground, ": ", line)
+		seen += line + "\n"
+		if line.contains("birds 0"):
+			return _fail("birds cross the sky: " + line)
+		if not line.contains(beds[ground]) and not line.contains("amb_water"):
+			return _fail("the ground has its own sound: " + line)
+		await _shot("airs_" + ground)
+		if ground != "oaks":
+			await _up_to_the_map()
+	game.bushcraft_line("night")
+	await _key(KEY_KP_5)
+	await get_tree().create_timer(1.0).timeout
+	var dark: String = game.airs_line("")
+	print("by night: ", dark)
+	if not dark.contains("birds 0") or not dark.contains("butterflies 0"):
+		return _fail("they sleep at night: " + dark)
+	seen += dark
+	await _shot("airs_night")
+	if not RegEx.create_from_string("leaves [1-9]").search(seen):
+		return _fail("leaves come down in the oakwood: " + seen)
+	if not RegEx.create_from_string("fireflies [1-9]").search(seen):
+		return _fail("fireflies light up by night: " + seen)
+	await _finish()
+
+
+# The sky over the open country: early morning, noon, wind, rain and dusk,
+# each of which has to change the picture of the same ground.
+func _run_sky() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.region_line("quiet")
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await get_tree().create_timer(0.15).timeout
+	await _stand_still()
+	for home in ["fisher", "farm"]:
+		game.home_line(home)
+		await _key(KEY_ENTER)
+		await get_tree().create_timer(0.3).timeout
+		_alone()
+		var seen := {}
+		for sky in [["morning", "clear"], ["noon", "clear"], ["noon", "wind"], ["noon", "rain"], ["dusk", "clear"]]:
+			game.road_line(sky[1])
+			game.home_line(sky[0])
+			game.home_line("door")
+			await _key(KEY_KP_5)
+			await get_tree().create_timer(0.5).timeout
+			var line: String = game.sky_line()
+			print(home, " ", sky, ": ", line)
+			if seen.has(line) or line == "none":
+				return _fail("the sky changes with the hour and the weather: " + line)
+			seen[line] = true
+			await _shot("sky_%s_%s_%s" % [home, sky[0], sky[1]])
+		game.road_line("clear")
+		if home == "fisher":
+			await _up_to_the_map()
+	await _finish()
+
+
+# The households of the open country: each is walked to, seen by day and at
+# dusk, and talked to; at one the looter trades, works, brings what is
+# wanted and stays the night.
+func _run_homes() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.region_line("quiet")
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await get_tree().create_timer(0.15).timeout
+	await _stand_still()
+	for home in ["farm", "trapper", "fisher", "shieling", "bees", "peat"]:
+		game.home_line(home)
+		await get_tree().create_timer(0.2).timeout
+		if home == "farm":
+			await _shot("homes_map")
+		await _key(KEY_ENTER)
+		await get_tree().create_timer(0.3).timeout
+		_alone()
+		game.home_line("morning")
+		game.home_line("door")
+		await get_tree().create_timer(0.4).timeout
+		await _shot("homes_" + home)
+		if not game.do_in_reach("Talk"):
+			return _fail("somebody is at home: " + home)
+		await get_tree().create_timer(0.3).timeout
+		if game.screen_line() != "dialogue":
+			return _fail("they answer: " + game.screen_line())
+		await _shot("homes_talk_" + home)
+		if home == "farm":
+			await _home_deals()
+		if game.screen_line() == "dialogue":
+			await _key(KEY_ESCAPE)
+		game.home_line("dusk")
+		await get_tree().create_timer(0.4).timeout
+		await _shot("homes_dusk_" + home)
+		if home != "peat":
+			await _up_to_the_map()
+	print(game.home_line(""))
+	await _key(KEY_M)
+	await get_tree().create_timer(0.3).timeout
+	await _shot("homes_ground_map")
+	await _finish()
+
+
+# Trade, a day's work, what they need, and a bed for the night.
+func _home_deals() -> void:
+	print("farm: ", game.dialogue_line())
+	game.home_line("goods")
+	await _say("anything you need")
+	await _say("What have you got")
+	await _shot("homes_trade")
+	await _say("I'll take")
+	await _say("Skins and feathers")
+	await _say("That's all")
+	await _say("What's out there")
+	await _shot("homes_news")
+	await _say("I've brought you")
+	await _say("wants doing")
+	await _shot("homes_worked")
+	if not game.do_in_reach("Talk"):
+		return _fail("they can be spoken to after the work")
+	await get_tree().create_timer(0.3).timeout
+	await _say("sleep here tonight")
+	await _shot("homes_slept")
+	print(game.home_line(""))
+	if not game.home_line("").contains("Farm known true been true visits 1 friend true"):
+		return _fail("they are friends now: " + game.home_line(""))
 
 
 # The small places of the open country, each on its own ground, one gone

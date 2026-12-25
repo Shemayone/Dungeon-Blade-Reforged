@@ -1457,6 +1457,235 @@ def amb_surface_night(rng, v):
     return finish_loop(normalize(buf, -6))
 
 
+# ---- the open country, a bed for each kind of ground -----------------------
+#
+# Birds are whistles: a sine that slides from one pitch to the next, with a
+# breath of its octave, each kind by its own habits.
+
+def whistle(rng, notes, breath=0.01):
+    """notes: (seconds, from Hz, to Hz, loudness, gap after)."""
+    x = np.zeros(secs(sum(d + gap for d, _, _, _, gap in notes) + 0.1))
+    at = 0.0
+    for d, lo, hi, loud, gap in notes:
+        n = max(secs(d), 32)
+        fr = lo + (hi - lo) * np.linspace(0, 1, n) ** 0.8
+        tone = sine(fr) + 0.08 * sine(fr * 2) + breath * white(n, rng)
+        place(x, tone * np.sin(np.linspace(0, np.pi, n)) ** 0.6 * loud, secs(at))
+        at += d + gap
+    return x
+
+
+def finch(rng):
+    """A run of falling notes with a flourish on the end."""
+    f, notes = rng.uniform(4200, 5000), []
+    for k in range(rng.integers(8, 14)):
+        g = f * (1 - 0.045 * k)
+        notes.append((0.07, g * 1.12, g * 0.88, 0.5 + 0.04 * k, 0.035))
+    notes += [(0.06, 2600, 4200, 0.9, 0.02), (0.16, 4300, 2500, 1.0, 0.0)]
+    return whistle(rng, notes)
+
+
+def tit(rng):
+    """Two notes, over and over, like a dry pump."""
+    f = rng.uniform(3300, 4300)
+    return whistle(rng, [(0.1, f * 1.3, f * 1.28, 0.9, 0.03), (0.12, f, f * 0.98, 0.8, 0.08)] * int(rng.integers(3, 6)))
+
+
+def thrush(rng):
+    """Phrases of a few clear notes, each said twice, with time between."""
+    notes = []
+    for _ in range(rng.integers(2, 4)):
+        phrase = [(rng.uniform(0.08, 0.22), rng.uniform(1900, 3300), rng.uniform(1900, 3300), rng.uniform(0.6, 1), 0.03)
+                  for _ in range(rng.integers(2, 5))]
+        again = [(*n[:4], n[4]) for n in phrase]
+        again[-1] = (*again[-1][:4], rng.uniform(0.35, 0.7))
+        notes += phrase + again
+    return whistle(rng, notes)
+
+
+def cuckoo(rng):
+    f = rng.uniform(640, 700)
+    one = [(0.16, f * 1.01, f, 1.0, 0.09), (0.28, f * 0.8, f * 0.79, 0.9, 0.85)]
+    return lowpass(whistle(rng, one * int(rng.integers(3, 7)), 0.02), 2200)
+
+
+def woodpecker(rng):
+    x = np.zeros(secs(1.0))
+    f, t = rng.uniform(700, 1100), 0.0
+    beats = int(rng.integers(11, 17))
+    for k in range(beats):
+        n = secs(0.07)
+        tap = (sine(f, n) + 0.6 * sine(f * 2.3, n) + 0.5 * white(n, rng)) * exp_decay(n, 0.02)
+        place(x, tap * (0.6 + 0.4 * np.sin(np.pi * k / beats)), secs(t))
+        t += 0.055 - 0.0012 * k
+    return lowpass(x, 3500)
+
+
+def lark(rng):
+    """It goes on and on, high up, and never says the same thing."""
+    notes = []
+    for _ in range(int(rng.integers(50, 90))):
+        f = rng.uniform(2800, 5600)
+        notes.append((rng.uniform(0.025, 0.08), f, f * rng.uniform(0.75, 1.3), rng.uniform(0.3, 1), rng.uniform(0.008, 0.03)))
+    x = whistle(rng, notes)
+    return x * smooth_random(len(x), 1.5, rng, 0.4, 1.0)
+
+
+def curlew(rng):
+    """Slow rising calls that run together into a bubble."""
+    notes = [(0.42, 950, 1500, 0.7, 0.3), (0.42, 980, 1650, 0.8, 0.2)]
+    notes += [(0.085, 1500 + 18 * k, 1950 + 18 * k, 0.9 - 0.03 * k, 0.03) for k in range(int(rng.integers(8, 16)))]
+    return whistle(rng, notes)
+
+
+def warbler(rng):
+    """In the reeds: scratch, scratch, squeak, all day."""
+    x = np.zeros(secs(4.5))
+    t = 0.0
+    while t < 4.0:
+        f = rng.uniform(2200, 4600)
+        for _ in range(int(rng.integers(2, 4))):
+            n = secs(rng.uniform(0.04, 0.09))
+            src = sine(f * (1 + 0.12 * sine(rng.uniform(80, 140), n)))
+            place(x, src * np.hanning(n) * rng.uniform(0.5, 1), secs(t))
+            t += rng.uniform(0.08, 0.13)
+    return x * adsr(len(x), 0.3, 0.1, 1, 0.8)
+
+
+def frog(rng):
+    x = np.zeros(secs(2.6))
+    f, t = rng.uniform(420, 620), 0.0
+    for _ in range(int(rng.integers(2, 6))):
+        n = secs(rng.uniform(0.18, 0.3))
+        rasp = (np.sin(2 * np.pi * rng.uniform(38, 52) * np.arange(n) / SR) > -0.2).astype(float)
+        place(x, formant(saw(f * (1 + 0.1 * np.linspace(0, 1, n)), harmonics=14), [(900, 1), (1700, .6)], 4)
+              * lowpass(rasp, 900) * adsr(n, .02, .04, .8, .08), secs(t))
+        t += rng.uniform(0.3, 0.5)
+    return lowpass(x, 3000)
+
+
+def bittern(rng):
+    """Somebody blowing over the neck of a very big jar."""
+    x = np.zeros(secs(6.0))
+    for k in range(int(rng.integers(3, 5))):
+        n = secs(0.55)
+        fr = 150 + 14 * np.sin(np.linspace(0, np.pi, n))
+        place(x, (sine(fr) + 0.25 * lowpass(white(n, rng), 300)) * adsr(n, .08, .1, .8, .25), secs(k * 1.4))
+    return lowpass(x, 500)
+
+
+def raven(rng):
+    x = np.zeros(secs(1.4))
+    for k in range(int(rng.integers(2, 4))):
+        n = secs(0.2)
+        fr = rng.uniform(260, 320) * (1 - 0.12 * np.linspace(0, 1, n))
+        src = saw(fr, harmonics=25) + white(n, rng) * 0.3
+        place(x, formant(src, [(800, 1), (1400, .8), (2500, .3)], 4) * adsr(n, .015, .04, .7, .08), secs(k * 0.36))
+    return lowpass(x, 3500)
+
+
+def fly_past(rng):
+    d = rng.uniform(1.6, 3.2)
+    n = secs(d)
+    t = np.linspace(-1, 1, n)
+    fr = rng.uniform(150, 230) * (1 - 0.06 * np.tanh(t * 4)) * (1 + 0.01 * smooth_random(n, 12, rng, -1, 1))
+    return lowpass(saw(fr, harmonics=12), 2200) * np.exp(-6 * t ** 2)
+
+
+def sheep(rng):
+    n = secs(rng.uniform(0.6, 0.9))
+    fr = rng.uniform(300, 420) * (1 + 0.05 * sine(rng.uniform(8, 11), n)) * (1 - 0.1 * np.linspace(0, 1, n))
+    return lowpass(formant(saw(fr, harmonics=20), [(700, 1), (1200, .7), (2600, .3)], 4) * adsr(n, .05, .05, .8, .2), 2600)
+
+
+def bell_wether(rng):
+    x = np.zeros(secs(2.2))
+    f = rng.uniform(900, 1300)
+    for _ in range(int(rng.integers(3, 7))):
+        n = secs(0.5)
+        place(x, modal(n, [(f, 1, .3), (f * 1.51, .5, .2), (f * 2.33, .3, .12)], rng, .004) * rng.uniform(.4, 1),
+              secs(rng.uniform(0, 1.5)))
+    return x
+
+
+def leaves(rng, n, level):
+    """Wind in the crowns: it comes over from one side."""
+    gust = smooth_random(n, 0.12, rng, 0.1, 1.0)
+    out = np.stack([bandpass(pink(n, rng), 700, 5200) * np.roll(gust, secs(0.5 * c)) ** 1.6 for c in range(2)], 1)
+    return out * level
+
+
+def running_water(rng, n, level):
+    out = np.zeros((n, 2))
+    for c in range(2):
+        out[:, c] = bandpass(pink(n, rng), 350, 2200) * smooth_random(n, 0.8, rng, 0.6, 1.0)
+        out[:, c] += 0.35 * bandpass(white(n, rng), 1800, 5200) * smooth_random(n, 3, rng, 0.1, 1.0) ** 2 * 0.2
+    # The bubbles are what makes it a brook and not a tap.
+    for _ in range(int(n / SR * 9)):
+        d = secs(rng.uniform(0.02, 0.06))
+        f = rng.uniform(420, 1300)
+        blip = sine(f * (1 + 0.5 * np.linspace(0, 1, d))) * np.hanning(d) * rng.uniform(0.1, 0.6)
+        place(out, pan(blip, rng.uniform(-0.8, 0.8)), int(rng.integers(0, n)))
+    return out * level
+
+
+def out_there(rng, songs, wind_level=0.12, before=None, room=1.2):
+    """A bed of open country. songs: (how many, maker, loudest)."""
+    buf = amb_buffer()
+    n = len(buf)
+    if before:
+        buf += before(n)
+    buf += wind(rng, n, 160, 800, 0.1, 1.0, wind_level)
+    far = np.zeros((n, 2))
+    for count, make, loud in songs:
+        scatter(far, rng, count, lambda: make(rng), 0.9, (loud * 0.35, loud), 1, AMB_LEN - 7)
+    # Whatever sings is some way off, between trunks or under a slope.
+    ir = reverb_ir(room, rng, 3500)
+    wet = convolve(far.mean(1), ir)[:n]
+    wet *= np.max(np.abs(far)) / (np.max(np.abs(wet)) + 1e-9)
+    buf += far * 0.7 + wet * 0.4
+    return finish_loop(normalize(buf, -6))
+
+
+@sound("amb_wood_day", "ambient", "Ambience", "Among trees by day: wind in the crowns, finches, a thrush, a woodpecker, a cuckoo once in a while", loop=True, positional=False, volume_db=-8)
+def amb_wood_day(rng, v):
+    return out_there(rng, [(7, finch, .10), (6, tit, .08), (5, thrush, .16), (3, woodpecker, .18), (2, cuckoo, .07), (2, fly_past, .04)],
+                     0.08, lambda n: leaves(rng, n, 0.20), 1.6)
+
+
+@sound("amb_wood_night", "ambient", "Ambience", "Among trees after dark: leaves, two owls, wood that settles", loop=True, positional=False, volume_db=-8)
+def amb_wood_night(rng, v):
+    return out_there(rng, [(6, owl, .24), (5, lambda r: lowpass(stone_knock(r, r.uniform(300, 600), .1), 1500), .06), (1, far_howl, .05)],
+                     0.12, lambda n: leaves(rng, n, 0.16), 2.4)
+
+
+@sound("amb_marsh_day", "ambient", "Ambience", "On the marsh by day: reeds, a warbler that never stops, frogs, flies, a bittern", loop=True, positional=False, volume_db=-8)
+def amb_marsh_day(rng, v):
+    return out_there(rng, [(7, warbler, .07), (8, frog, .16), (3, bittern, .22), (5, fly_past, .05), (2, curlew, .08)],
+                     0.12, lambda n: leaves(rng, n, 0.08))
+
+
+@sound("amb_marsh_night", "ambient", "Ambience", "On the marsh after dark: frogs by the hundred, a bittern, something in the water", loop=True, positional=False, volume_db=-8)
+def amb_marsh_night(rng, v):
+    return out_there(rng, [(60, frog, .13), (4, bittern, .22), (5, lambda r: lowpass(step_water(r, 0), 1400), .06), (6, lambda r: cricket(r, r.uniform(4, 9)), .012)],
+                     0.12, None, 2.0)
+
+
+@sound("amb_water", "ambient", "Ambience", "Beside a brook or a river: water over stones", loop=True, positional=False, volume_db=-9)
+def amb_water(rng, v):
+    return out_there(rng, [(3, tit, .03), (2, curlew, .03)], 0.05, lambda n: running_water(rng, n, 0.3), 0.8)
+
+
+@sound("amb_heights", "ambient", "Ambience", "Among hills and rock: a wind with nothing in its way, ravens", loop=True, positional=False, volume_db=-7)
+def amb_heights(rng, v):
+    return out_there(rng, [(6, raven, .34), (2, settle, .06)], 0.34, None, 3.2)
+
+
+@sound("amb_farm", "ambient", "Ambience", "Farmland by day: larks, sheep and their bells, flies over the furrows", loop=True, positional=False, volume_db=-8)
+def amb_farm(rng, v):
+    return out_there(rng, [(9, lark, .06), (5, sheep, .05), (6, bell_wether, .035), (4, fly_past, .04), (2, crow, .10)], 0.12)
+
+
 def underground(rng, rt, damp, tone, drips, settles, rumbles, scrapes, extra=None):
     buf = amb_buffer()
     n = len(buf)

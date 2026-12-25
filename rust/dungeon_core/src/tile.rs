@@ -101,6 +101,19 @@ impl Growth {
         }
     }
 
+    /// Whether the wind is heard in it.
+    pub(crate) fn is_tree(self) -> bool {
+        matches!(
+            self,
+            Growth::Oak
+                | Growth::Pine
+                | Growth::Birch
+                | Growth::Fir
+                | Growth::Willow
+                | Growth::Rowan
+        )
+    }
+
     /// Whether nothing is seen past it.
     fn hides(self) -> bool {
         matches!(

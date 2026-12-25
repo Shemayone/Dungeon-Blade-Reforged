@@ -140,6 +140,8 @@ pub enum StructureKind {
     Raised(crate::bushcraft::Raised),
     /// A small place of the open country (`spots.rs`).
     Spot(crate::spots::Spot),
+    /// A piece of a household out in the country (`homes.rs`).
+    Home(crate::homes::HomePart),
 }
 
 /// Small things that dress a chamber.
@@ -240,6 +242,7 @@ impl StructureKind {
             Self::Fallen(who) => who.name(),
             Self::Carcass(what) => what.name(),
             Self::Landmark(piece) => piece.name(),
+            Self::Home(piece) => piece.name(),
             Self::Sought(what) => what.name(),
             Self::PitGrave => &crate::remains::words().pit_name,
             Self::Raised(what) => what.name(),
@@ -313,6 +316,7 @@ impl StructureKind {
             Self::Fallen(who) => who.examine(),
             Self::Carcass(what) => what.examine(),
             Self::Landmark(piece) => piece.examine(),
+            Self::Home(piece) => piece.examine(),
             Self::Sought(what) => what.examine(),
             Self::PitGrave => &crate::remains::words().pit_look,
             Self::Raised(what) => what.examine(),
@@ -481,7 +485,7 @@ impl Structure {
             | StructureKind::BuildingPart
             | StructureKind::Prop(_)
             | StructureKind::Signpost => true,
-            StructureKind::Landmark(_) => !self.gone,
+            StructureKind::Landmark(_) | StructureKind::Home(_) => !self.gone,
             StructureKind::Spot(spot) => spot.is_solid() && !self.gone,
             // Nobody walks through a fire.
             StructureKind::Raised(crate::bushcraft::Raised::Fire) => {
@@ -494,6 +498,9 @@ impl Structure {
     /// Whether it hides what is behind it. A grate and a hole do not.
     pub fn blocks_sight(&self) -> bool {
         if let StructureKind::Landmark(piece) = self.kind {
+            return piece.hides() && !self.gone;
+        }
+        if let StructureKind::Home(piece) = self.kind {
             return piece.hides() && !self.gone;
         }
         self.blocks_movement()

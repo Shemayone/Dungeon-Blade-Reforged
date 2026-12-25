@@ -247,8 +247,9 @@ impl World {
                 let grave = self.grave_to_weigh()?;
                 let st = self.structure(grave);
                 let (at, name) = (st.pos, st.kind.name());
-                let worth = st.burial.map_or(0, |b| self.reckoned_at(b, at));
-                let worth = worth * self.fortune_at(at).percent() / 100;
+                let worth = st.burial.map_or(0, |b| {
+                    self.reckoned_at(b, at) * self.worth_of_rolls(at, b.tier) / 100
+                });
                 let line = match worth {
                     0..=2 => &w.weighed_none,
                     _ => &w.weighed,

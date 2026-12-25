@@ -12,6 +12,7 @@ use crate::entity::{EquipSlot, ItemId, ItemLocation, OpenState};
 use crate::entity::{StructureId, StructureKind, Stuck};
 use crate::fight::{Blow, Pending};
 use crate::geom::{Dir8, GridPos};
+use crate::homes::HomePart;
 use crate::noise::{loud, Sound};
 use crate::perk::Perk;
 use crate::rules::Skill;
@@ -149,6 +150,8 @@ pub enum Action {
     Forage,
     /// Pay a trainer for one step of a rating.
     Learn(crate::trainer::Teacher, crate::Rating),
+    /// Settle something with one of the households out in the country.
+    Home(crate::homes::HomeDeal),
 }
 
 /// Costs in hundredths of a turn.
@@ -499,6 +502,7 @@ impl World {
             Action::StudySpell(item, s) => self.study_spell(item, s, events),
             Action::TrainSchool(_) => 0,
             Action::Learn(who, rating) => self.learn(who, rating, events),
+            Action::Home(deal) => self.home_deal(deal, events),
             Action::Liquid(a) => self.resolve_liquid(a, events),
             Action::Blade(a) => self.blade_act(a, events),
             Action::Undead(cmd) => self.resolve_undead(cmd, events),
@@ -640,7 +644,8 @@ impl World {
                     StructureKind::CampFolk(_)
                     | StructureKind::OldHand(_)
                     | StructureKind::Dweller(_)
-                    | StructureKind::Sought(_) => {
+                    | StructureKind::Sought(_)
+                    | StructureKind::Home(HomePart::Host(_) | HomePart::Door(_)) => {
                         return self.player_interact(
                             InteractionTarget::Structure(door),
                             Interaction::Talk,
@@ -652,6 +657,7 @@ impl World {
                     | StructureKind::Prop(_)
                     | StructureKind::Landmark(_)
                     | StructureKind::Spot(_)
+                    | StructureKind::Home(_)
                     | StructureKind::Signpost => {
                         events.push(Event::Blocked);
                         return cost::FREE;
@@ -947,6 +953,9 @@ impl World {
                         self.talk_below(s, events)
                     }
                     StructureKind::Sought(_) => self.talk_to_boy(events),
+                    StructureKind::Home(_) if self.home_talks(s).is_some() => {
+                        self.talk_at_home(events)
+                    }
                     StructureKind::DeepSeal if self.slab_talks(s) => {
                         events.push(Event::Dialogue(crate::dialogue::Topic::Below(
                             crate::talk::Who::Wyrm,

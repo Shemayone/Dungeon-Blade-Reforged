@@ -40,7 +40,7 @@ The prologue, title and character creation share `mus_title.mid`. Camp uses `mus
 These follow the design document: "distant doors, dragging steps and whispers are positional, and the log names every sound with a direction".
 
 - Play positional sounds through an `AudioStreamPlayer2D` at the cell that made the noise. The noise system from milestone 5 already decides who hears a sound and how loud. The same loudness can set the player's volume, and a closed door between the source and the looter can lower the cutoff of a low-pass effect on the bus.
-- Pick the ambient bed by place: `amb_surface_day` or `amb_surface_night` by the day clock, `amb_crypt` at level -1, `amb_maze` at -2, `amb_deep` at -3, `amb_camp` in camp. Crossfade over about two seconds when the place changes.
+- Pick the ambient bed by place: `amb_surface_day` or `amb_surface_night` by the day clock (in the open country the bed of the ground: `land_bed` in `audio.rs`), `amb_crypt` at level -1, `amb_maze` at -2, `amb_deep` at -3, `amb_camp` in camp. Crossfade over about two seconds when the place changes.
 - Fade `amb_dread` and `loop_heartbeat` in as dread rises against Nerve: silent below a third, full at panic.
 - Play `dice_roll` with every check in the log, then `check_success`, `check_fail`, `check_critical` or `check_fumble` for the outcome.
 - A whisperer plays `whisper_*` at its own position, which is usually at the edge of the light, so the player hears it before reading the log line.
@@ -60,7 +60,7 @@ These follow the design document: "distant doors, dragging steps and whispers ar
 | Sorcery and dread | `rite_cast`, `rite_fail`, `blood_price`, `black_fire`, `ward`, `corpse_light`, `unseal`, `dread_sting`, `loop_heartbeat` |
 | Traps | `trap_click`, `pit_open`, `blade_trap`, `dart_trap`, `gas_hiss`, `curse_toll` |
 | Interface | `ui_click`, `ui_open`, `ui_close`, `page_turn`, `dice_roll`, `check_success`, `check_fail`, `check_critical`, `check_fumble`, `trade_coins`, `notable_find` |
-| Ambience | `amb_surface_day`, `amb_surface_night`, `amb_crypt`, `amb_maze`, `amb_deep`, `amb_camp`, `amb_dread` |
+| Ambience | `amb_surface_day`, `amb_surface_night`, `amb_wood_day`, `amb_wood_night`, `amb_marsh_day`, `amb_marsh_night`, `amb_water`, `amb_heights`, `amb_farm`, `amb_crypt`, `amb_maze`, `amb_deep`, `amb_camp`, `amb_dread` |
 
 ## Adding a sound
 

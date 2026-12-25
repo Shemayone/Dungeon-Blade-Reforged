@@ -630,6 +630,7 @@ impl World {
         self.look_for_cairns(h, events);
         self.look_for_tombs(h, events);
         self.look_for_landmarks(h, events);
+        self.look_for_homes(h, events);
         self.look_for_delves(h, events);
         if let Some(n) = self.field_on(h) {
             if self.learn_field(n).is_some() {

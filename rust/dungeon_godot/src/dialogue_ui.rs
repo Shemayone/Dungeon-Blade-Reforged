@@ -66,6 +66,7 @@ fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
         Portrait::Wyrm => "portraits/wyrm".into(),
         Portrait::Slab => "portraits/black_slab".into(),
         Portrait::Road(trouble) => format!("portraits/{}", trouble.picture()),
+        Portrait::Home(home) => format!("portraits/home_{}", crate::homes::sheet_of(home)),
         Portrait::King => "portraits/taranor".into(),
         Portrait::Maelis => "portraits/maelis".into(),
         Portrait::Ghost(era, _) => format!("portraits/{}", era.sheet()),

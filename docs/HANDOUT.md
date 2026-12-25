@@ -535,12 +535,41 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
-### Shallow graves hold a little more, 25 December 2026
+### The sky over the country, 25 December 2026 (no save change)
+
+- **Built:** `sky.rs` and `sky.gdshader` in the front end, `surface/clouds.png` from `tools/art/clouds.py`, the scripted run `sky`.
+- **The land shows what hour and what weather it is.** Shadows of clouds go over it on a clear day and hurry on a windy one, gusts turn the grass, the light is gold early and late and blue at night, and wet ground has haze on it until the sun is up. Rain falls all the time and not by the turn, and makes rings on water.
+- **It is a layer of colour and nothing else.** The rules for weather are the old ones, and how far a looter sees has not changed. The fog keeps its own layer.
+
+### The hexagon map has more on it, 25 December 2026 (no save change)
+
+- **The kinds of ground on the map were a colour with tufts on it.** The moor has heather, bracken, tarns, peat cuttings, wind-bent thorns and single stones now, the hills gorse and scree, the marsh reed beds and bog cotton, the meadows hedges, birches, haycocks, orchards and sheep, and the woods have light and dark stands. All of it is in `grown_over` in `tools/art/country.py`.
+- **Nothing drawn there is a place.** It says what kind of ground it is, no more. What can be walked to has its mark as before.
+- **The ground that is walked did not move:** `country_ground.png` and `country_ways.ron` come out the same to the byte, because the new things have dice of their own.
+
+### Six households out in the country, 25 December 2026 (save 86)
+
+- **Built:** `homes.rs`, `data/homes.ron`, `data/text/homes.ron`, houses, yards, goats and people from `tools/art/homes.py` and `homes_people.py`, the article "People out in the country", the scripted run `homes`.
+- **A farm, a trapper, a fisher, a summer hut with goats, a bee yard and a peat cutter.** Each lives alone on a hexagon of the right ground, one to three hours from the camp. The country had passers-by and ruins but nobody at home in it.
+- **They are found by their smoke** from the next hexagon, or by asking one of the others. Once seen they are on the map for good.
+- **They make a long walk possible, and no richer.** A bed, a meal for a day's work, a few plain things for sale at no less than the camp pays, and 70 in 100 for skins, under the outfitter's price.
+- **Each needs one thing, once.** Bringing it makes a friend: the bed is free, the greeting changes, and there is a small gift. It is not marked anywhere as a job, because it is a favour.
+- **What they asked for is not sold to them by mistake.** Selling all the skins keeps back the ones they want brought.
+- **They cannot be robbed or fought.** A house is a safe place to walk to, and there is enough to be afraid of.
+- **The dark out of sight is never lighter than the dark in view.** At dusk the known ground round a lamp stood out in bright squares; `veil_over` now goes by the sky.
+
+### The country is heard, and things move in it, 25 December 2026 (no save change)
+
+- **Every kind of ground has sounds of its own:** woods, marsh, water, heights and farmland, with another voice for the woods and the marsh after dark. The brook is heard over everything else. `World::land_sound` listens five tiles round the looter; plain moor and the burial fields keep the old wind and crows.
+- **Birds cross the view now and then, a kind for each ground,** with their shadows on the grass. Butterflies sit on flowers, midges stand over the bog, dragonflies hold the bank, fireflies light the woods at night and leaves come down from oaks and birches. In rain and fog only the leaves are left.
+- **None of it is in the rules.** It is drawn in `airs.rs` from the clock and the place, wakes nobody and is saved nowhere.
+
+### Cairns and first barrows hold a little more, 25 December 2026
 
 - **Measured on 430 trips instead of the 150 the test looks at, a trip to the near fields brought home 146 silver,** under the 150 the table asks for. The test had passed by luck, and any change that shifts the seeds could fail it.
-- **Graves of the first tier under mounds have their own row, `shallow_gifts` in `data/burials.ron`:** no bare meagre grave there, and more often a second gift. Deeper graves, the maze and the price of every single thing stay as they were.
-- **The measuring looter sold everything to the fence, the collector or the goldsmith.** It now takes the best bid in camp, so arms go to the smith and jars to the witch, as any player would sell them.
-- Raising the tier's worth or the luck of the tombs was tried first. Both lifted the best finds over their limits before they lifted an ordinary trip.
+- **Most of what a looter opens on the first days is cairns,** so they have rows of their own: `cairn_gifts` in `data/burials.ron` (no bare meagre grave, more often a second gift) and `cairn` in the `fortunes` of `data/craft.ron`.
+- **A poor barrow of the first tier is less poor and a rich one less rich,** by the `shallow` column of the same table. Raising all of them lifted the best over their limit long before it lifted an ordinary trip. The deeper tiers, the maze and the price of every single thing stay as they were.
+- **The measuring looter had two habits no player has.** It gave up a mound for good if anything was coming for it when it lifted the pickaxe; now it turns round and fights. And it sold arms to the fence; now it takes the best bid in camp.
 
 ### The country map knows what you found, 25 December 2026 (save 86)
 

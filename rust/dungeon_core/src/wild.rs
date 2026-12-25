@@ -155,7 +155,8 @@ fn make(seed: u64, h: Hex, watch: &mut dyn FnMut(&'static str)) -> World {
         if h == map().village() {
             crate::village::raise(&mut world);
         }
-        let mouth = crate::landmarks::raise(&mut world, seed, h);
+        let mouth = crate::landmarks::raise(&mut world, seed, h)
+            .or_else(|| crate::homes::raise(&mut world, seed, h));
         let middle = ground::open_ways(&mut world, h, mouth.as_slice());
         world.build_camp_without_post(middle);
         world.player_mut().pos = middle;
@@ -313,6 +314,7 @@ impl World {
         if level == SURFACE && !self.at_camp() && self.country.at.is_none() {
             self.sow();
             self.landmark_turn(events);
+            self.home_turn(events);
         }
         if !self.on_open_land(self.player().pos) || self.country.met.is_some() || self.in_village()
         {
@@ -485,7 +487,9 @@ fn change_ground(
         }
         (Some(mut kept), Some(h)) => {
             // Walked before anything stood there.
-            if let Some(mouth) = crate::landmarks::raise(&mut kept, seed, h) {
+            let mouth = crate::landmarks::raise(&mut kept, seed, h)
+                .or_else(|| crate::homes::raise(&mut kept, seed, h));
+            if let Some(mouth) = mouth {
                 ground::open_ways(&mut kept, h, &[mouth]);
             }
             kept
@@ -569,6 +573,7 @@ pub fn enter(
     world.look_for_delves(h, &mut events);
     world.come_to_delve(&mut events);
     world.look_for_landmarks(h, &mut events);
+    world.look_for_homes(h, &mut events);
     world.come_to_landmark(&mut events);
     Ok(events)
 }
@@ -699,6 +704,7 @@ pub fn cross(
     world.look_for_delves(to, &mut events);
     world.come_to_delve(&mut events);
     world.look_for_landmarks(to, &mut events);
+    world.look_for_homes(to, &mut events);
     world.come_to_landmark(&mut events);
     Ok(events)
 }

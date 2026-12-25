@@ -1676,6 +1676,7 @@ impl World {
                     )
                     || matches!(st.kind, StructureKind::Dweller(d) if d.talks() && !st.gone)
                     || (matches!(st.kind, StructureKind::Sought(_)) && self.boy_near())
+                    || self.home_talks(s).is_some()
                     || self.slab_talks(s))
             {
                 out.push((target, Interaction::Talk));

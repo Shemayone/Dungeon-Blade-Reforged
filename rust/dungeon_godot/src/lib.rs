@@ -5,6 +5,7 @@
 
 use godot::prelude::*;
 
+mod airs;
 mod approach;
 mod art;
 mod audio;
@@ -22,6 +23,7 @@ mod front;
 mod game;
 mod graves;
 mod grimoire;
+mod homes;
 mod hud_ui;
 mod inventory_ui;
 mod landmarks;
@@ -40,6 +42,7 @@ mod region_ui;
 mod settings;
 mod settlement;
 mod shadows;
+mod sky;
 mod status_ui;
 mod stonework;
 mod trade_ui;
