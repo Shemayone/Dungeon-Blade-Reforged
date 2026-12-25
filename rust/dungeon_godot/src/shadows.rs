@@ -106,7 +106,13 @@ impl INode2D for Shadows {
                 let look = world.background().map(background_slug);
                 let name = look.as_deref().unwrap_or("wanderer");
                 let frame = (game.anim_time * 6.) as u32;
-                if !game.art.player_dressed(
+                if game.mount().is_some() {
+                    let bare = format!("{name}_bare");
+                    let (c, right) = (&mut canvas, figure.right);
+                    let look = [bare.as_str()];
+                    game.art
+                        .player_seated(c, at, right, frame, &look, figure.pose);
+                } else if !game.art.player_dressed(
                     &mut canvas,
                     at,
                     figure.right,

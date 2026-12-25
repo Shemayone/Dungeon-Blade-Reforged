@@ -69,6 +69,36 @@
    "use": "Step on the split logs over the marsh"
   },
   {
+   "id": "hooves_walk",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -9,
+   "files": [
+    "res://audio/sfx/hooves_walk_1.wav",
+    "res://audio/sfx/hooves_walk_2.wav",
+    "res://audio/sfx/hooves_walk_3.wav",
+    "res://audio/sfx/hooves_walk_4.wav"
+   ],
+   "use": "A step of a horse or a mule with the looter up"
+  },
+  {
+   "id": "hooves_run",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -7,
+   "files": [
+    "res://audio/sfx/hooves_run_1.wav",
+    "res://audio/sfx/hooves_run_2.wav",
+    "res://audio/sfx/hooves_run_3.wav",
+    "res://audio/sfx/hooves_run_4.wav"
+   ],
+   "use": "A stride of a horse at the gallop"
+  },
+  {
    "id": "mail_jingle",
    "kind": "sfx",
    "bus": "SFX",

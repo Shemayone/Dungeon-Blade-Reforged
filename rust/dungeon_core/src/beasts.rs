@@ -965,6 +965,14 @@ impl World {
         }
     }
 
+    /// Whether the looter sits on something with a gallop left in it.
+    pub fn can_gallop(&self) -> bool {
+        self.riding().is_some_and(|i| {
+            let b = &self.stable.beasts[i];
+            b.wind > 0 && !b.hungry
+        })
+    }
+
     fn catch_breath(&mut self) {
         let now = self.turn();
         for b in &mut self.stable.beasts {

@@ -51,6 +51,8 @@ const SPRITES: &[(&str, f32)] = &[
 /// How many tiles across the Wyrm is drawn, an odd number. It stands on
 /// one, as everything does.
 pub const WYRM_TILES: i32 = 3;
+/// How far down a figure its hips are.
+const HIPS: f32 = 40. / 64.;
 
 /// The frames of a creature strip, in order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -793,6 +795,73 @@ impl Art {
             .modulate(tint)
             .done();
         true
+    }
+
+    /// A frame of a creature too large for its tile: it stands on the same
+    /// ground as a man would and reaches over the edges.
+    pub(crate) fn blit_large(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        path: &str,
+        frame: u32,
+        at: Vector2,
+        mirrored: bool,
+    ) -> bool {
+        let Some(texture) = self.sheet(path) else {
+            return false;
+        };
+        let side = texture.get_height() as f32;
+        // Two pixels of a picture to one of a tile, as with all figures.
+        let size = side / 2.;
+        let src = Rect2::new(Vector2::new(frame as f32 * side, 0.), Vector2::splat(side));
+        let corner = at + Vector2::new((TILE - size) / 2., TILE - size);
+        let wide = if mirrored { -size } else { size };
+        c.draw_texture_rect_region(&texture, Rect2::new(corner, Vector2::new(wide, size)), src);
+        true
+    }
+
+    /// The looter down to the hips, for one who sits.
+    pub(crate) fn player_seated(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        at: Vector2,
+        facing_right: bool,
+        frame: u32,
+        sheets: &[&str],
+        pose: Pose,
+    ) {
+        let Some(figure) = sheets.first() else {
+            return;
+        };
+        let look = figure.strip_suffix("_bare").unwrap_or(figure);
+        for (n, layer) in sheets.iter().enumerate() {
+            let own = format!("{look}_{layer}");
+            let name = if n > 0 && self.new_sheet(&format!("player/{own}_d")).is_some() {
+                own.as_str()
+            } else {
+                layer
+            };
+            let (path, mirrored, frame) = if pose == Pose::Strike {
+                (format!("player/{name}_act"), !facing_right, 0)
+            } else {
+                let (path, mirrored) = self.sided(&format!("player/{name}"), facing_right);
+                (path, mirrored, frame % 6)
+            };
+            let Some(texture) = self.sheet(&path) else {
+                continue;
+            };
+            let side = texture.get_height() as f32;
+            let src = Rect2::new(
+                Vector2::new(frame as f32 * side, 0.),
+                Vector2::new(side, side * HIPS),
+            );
+            let wide = if mirrored { -TILE } else { TILE };
+            c.draw_texture_rect_region(
+                &texture,
+                Rect2::new(at, Vector2::new(wide, TILE * HIPS)),
+                src,
+            );
+        }
     }
 
     /// A looter who died and got up: their own figure, with the colour

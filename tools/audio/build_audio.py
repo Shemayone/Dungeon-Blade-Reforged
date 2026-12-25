@@ -236,6 +236,32 @@ def step_logs(rng, v):
     return x
 
 
+def hoof(rng, heavy):
+    """One shod foot set down on turf: the weight, and a dull knock."""
+    n = secs(0.16)
+    x = thump(rng, rng.uniform(58, 72), 0.16, 0.3, 0.12)[:n] * 0.9 * heavy
+    f = rng.uniform(210, 290)
+    m = secs(0.05)
+    place(x, sine(np.full(m, f)) * exp_decay(m, 0.012) * 0.45, 0)
+    return x + lowpass(white(n, rng), 1500) * adsr(n, 0.003, 0.03, 0.25, 0.09) * 0.6
+
+
+@sound("hooves_walk", "sfx", "SFX", "A step of a horse or a mule with the looter up", variants=4, volume_db=-9)
+def hooves_walk(rng, v):
+    x = np.zeros(secs(0.4))
+    place(x, hoof(rng, 1.0), 0)
+    place(x, hoof(rng, 0.8) * rng.uniform(0.6, 0.8), secs(rng.uniform(0.14, 0.18)))
+    return x
+
+
+@sound("hooves_run", "sfx", "SFX", "A stride of a horse at the gallop", variants=4, volume_db=-7)
+def hooves_run(rng, v):
+    x = np.zeros(secs(0.42))
+    for at, loud in ((0, 0.7), (0.075, 0.8), (0.15, 1.0)):
+        place(x, hoof(rng, 1.2) * loud, secs(max(0.0, at + rng.uniform(-0.008, 0.008))))
+    return x
+
+
 @sound("mail_jingle", "sfx", "SFX", "Layered on each step while wearing chainmail", variants=3, volume_db=-14)
 def mail_jingle(rng, v):
     n = secs(0.3)
