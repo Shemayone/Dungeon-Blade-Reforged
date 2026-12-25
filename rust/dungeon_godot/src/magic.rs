@@ -525,23 +525,44 @@ fn stain(c: &mut Gd<CanvasItem>, at: Vector2, kind: Liquid, seed: i32, large: bo
         ),
         Liquid::Blood => (
             Color::from_rgba8(49, 4, 8, 214),
-            Color::from_rgba8(140, 24, 31, 238),
+            Color::from_rgba8(132, 24, 30, 212),
             Color::from_rgba8(234, 84, 66, 235),
         ),
     };
     let p = at + Vector2::new((seed % 5 - 2) as f32, (seed % 3 - 1) as f32);
     let size = if large { 1. } else { 0.65 };
-    // Offset lobes and a few small satellite drops give adjacent pools
-    // separate silhouettes even in a dark corridor.
-    for (dx, dy, w, h) in [
-        (-10., -3., 21., 7.),
-        (-7., -6., 12., 10.),
-        (-4., 2., 11., 4.),
-        (5., -4., 7., 6.),
-    ] {
-        let at = p + Vector2::new(dx, dy) * size;
-        block(c, at - Vector2::ONE, w * size + 2., h * size + 2., dark);
-        block(c, at, w * size, h * size, body);
+    // Two pools run into one another, row by row of the art's own pixels,
+    // with a ragged rim. A few drops lie apart, so that stains side by side
+    // stay two stains even in a dark corridor.
+    let lean = if seed % 2 == 0 { 1. } else { -1. };
+    let pools = [
+        (Vector2::new(-2. * lean, 0.), 13., 7.),
+        (Vector2::new(7. * lean, 3.), 8., 4.5),
+    ];
+    let row = |n: i32| {
+        let y = n as f32 * 2.;
+        let ends = pools.iter().filter_map(|(middle, rx, ry)| {
+            let up = (y - middle.y) / ry;
+            let half = rx * (1. - up * up).max(0.).sqrt();
+            (up.abs() < 1.).then_some((middle.x - half, middle.x + half))
+        });
+        let (left, right) = ends.fold((99f32, -99f32), |a, b| (a.0.min(b.0), a.1.max(b.1)));
+        let rag = |k: i32| ((seed * 7 + n * 11 + k * 5).rem_euclid(3) - 1) as f32 * 2.;
+        (left < right).then(|| {
+            let (left, right) = ((left + rag(1)) * size, (right + rag(2)) * size);
+            let snap = |v: f32| (v / 2.).round() * 2.;
+            (
+                p + Vector2::new(snap(left), y * size),
+                snap(right) - snap(left),
+            )
+        })
+    };
+    let rows: Vec<(Vector2, f32)> = (-4..=4).filter_map(row).filter(|r| r.1 > 0.).collect();
+    for (at, wide) in &rows {
+        block(c, *at - Vector2::new(2., 1.), wide + 4., 4., dark);
+    }
+    for (at, wide) in &rows {
+        block(c, *at, *wide, 2., body);
     }
     block(c, p - Vector2::new(6., 3.) * size, 4., 1., glint);
     block(c, p + Vector2::new(4., 2.) * size, 2., 1., glint);
@@ -557,7 +578,15 @@ fn stain(c: &mut Gd<CanvasItem>, at: Vector2, kind: Liquid, seed: i32, large: bo
 pub fn spell_tile(c: &mut Gd<CanvasItem>, w: &World, p: GridPos, at: Vector2, time: f32) {
     let middle = at + Vector2::splat(TILE * 0.5);
     let seed = p.x * 23 + p.y * 17;
-    if let Some(spill) = w.spills().iter().find(|spill| spill.at == p) {
+    // Blood on the grass behind a tree does not lie on its crown.
+    let crown = p.level == 0
+        && w.levels.first().is_some_and(|l| {
+            use dungeon_core::Growth::{Birch, Fir, Oak, Pine, Rowan, Willow};
+            let growth = l.tile(p.x, p.y + 1).growth();
+            matches!(growth, Some(Birch | Fir | Oak | Pine | Rowan | Willow))
+        });
+    let spill = w.spills().iter().find(|spill| spill.at == p);
+    if let Some(spill) = spill.filter(|_| !crown) {
         let dry = spill.liquid == Liquid::Blood && !w.blood_bonus(p).is_some_and(|x| x >= 0);
         stain(c, middle, spill.liquid, seed, spill.large, dry);
     }

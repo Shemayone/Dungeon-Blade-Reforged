@@ -207,14 +207,14 @@ def bird(pose, duck):
 
 def fleece(f, name, spots, over=()):
     """Wool, in curls that lie over one another."""
-    f.limb(name, spots, "bone", over, bias=-.16)
+    f.limb(name, spots, "bone", over, bias=.2, gain=.6)
     k = 0
     for x, y, r in spots:
         for step in range(9):
             a = step * 2.4
             d = r * (.25 + .75 * (step / 8) ** .5) * .86
             px, py = x + math.cos(a) * d, y + math.sin(a) * d * .9
-            f.lump(f"{name}{k}", px, py, 2.6, 2.2, "bone", joins=(name,), bias=.16 - .30 * (py - y + r) / (2 * r), line=0)
+            f.lump(f"{name}{k}", px, py, 2.6, 2.2, "bone", joins=(name,), bias=.40 - .34 * (py - y + r) / (2 * r), gain=.42, line=0)
             k += 1
 
 

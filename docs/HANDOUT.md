@@ -549,6 +549,11 @@ Append an entry here for each part if you cannot write to the design document's 
 - **Bare ploughland was a sheet of stripes.** The furrows are softer and bend a little, clods and stones lie on them, and crows walk there until somebody comes within six tiles.
 - **Water moves.** Light runs along it by day, and now and then a fish rises in the deep.
 
+### Pools instead of boxes, 25 December 2026
+
+- **Built:** `stain` in the front end's `magic.rs`. Looks only.
+- **Blood, oil and water lay on the ground as overlapping boxes.** Now two pools run into one another with a ragged rim, drawn in the art's own pixels. What is spilt behind a tree no longer lies on its crown.
+
 ### The rock has height, 25 December 2026
 
 - **Built:** three sets in `surface/crag.png` from `tools/art/growth.py`, `art::storeys`, plants on the ledges. Looks only: rock is rock, and nobody walks on it.
