@@ -535,6 +535,11 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Smoke and dew, 25 December 2026 (save 87)
+
+- **A fire of the looter's own burned without a sign of it above.** It now smokes as the hearths of the village do, and throws sparks. The smoke leans further on a windy day (`Life::Smoke` in the front end's `airs.rs`).
+- **The first hours of a dry day have dew on the grass** (`Life::Dew`), none in fog or rain. Both are looks only: nobody comes to look for the smoke, and nobody gets wet.
+
 ### Peat, mire, plough and water, 25 December 2026 (save 87)
 
 - **The river, the bog and the long strips were one surface from edge to edge.** They take from the same sheet as rock and turf now (`Worn` in the front end's `flora.rs`, rows six to nine of `worn.png`): peat cuttings with their turves drying, dead roots and old bones; water lilies, duckweed, drowned trunks and tussocks; flattened corn, field stones, poppies, a wet furrow, a dropped sheaf and thistles; stones that break the water and weed under it.

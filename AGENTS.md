@@ -368,7 +368,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `homes.rs` | The houses of the open country in one piece, with smoke and lit windows, their yards and their people |
 | `dog.rs` | The looter's dog, running from the tile it was on to the one the rules have it on, and its shadow |
 | `sky.rs`, `godot/sky.gdshader` | One layer over the open country and the burial fields: cloud shadows, the colour of the hour (`HOURS`), gusts, morning haze and rain. Looks only. The `sky` run goes through them on two grounds and reads `sky_line` |
-| `airs.rs` | Birds, butterflies, midges, dragonflies, fireflies, bats, an owl, moths round a fire, the eyes of animals (`World::eyes_in_the_dark`), falling leaves and the rings of rain on water over the open country, from the clock and the place. Looks only |
+| `airs.rs` | Birds, butterflies, midges, dragonflies, fireflies, bats, an owl, moths round a fire and its smoke, dew, the eyes of animals (`World::eyes_in_the_dark`), falling leaves and the rings of rain on water over the open country, from the clock and the place. Looks only |
 | `godot/local_light.gdshaderinc` | Both shaders use the same light map, torch hand, flicker, falloff and frame bounds. The high bit of the source kind marks tiles that block sight and cannot receive floor shadows. |
 | `melee_ui.rs` | The marks of a heavy move on the floor, the word or brackets over a creature, and the card of the marked target with its body figure |
 | `qa.rs` | Playtest driver queries, combat and magic practice encounters, state and event formatting |
