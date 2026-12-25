@@ -5746,6 +5746,12 @@ func _run_road() -> void:
 	print("the first day: ", line)
 	if not line.contains("weather clear here clear sight 24 day 0"):
 		return _fail("the first day is clear and the looter stands under it: " + line)
+	# The colour of the hour and the shadows of the clouds lie on a layer of
+	# their own, which a day of fog does not have. This is about the fog.
+	var sky := game.get_node_or_null("Sky") as ColorRect
+	if sky == null or not sky.visible:
+		return _fail("a clear day has its sky")
+	sky.hide()
 	await RenderingServer.frame_post_draw
 	var clear := get_viewport().get_texture().get_image()
 	line = game.road_line("fog")
