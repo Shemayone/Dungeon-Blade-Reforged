@@ -84,15 +84,14 @@ static func run(test: Node) -> void:
 	await test._shot("08_in_the_saddle")
 	if not game.horse_line("").begins_with("riding Some"):
 		return test._fail("The looter is up. " + game.horse_line(""))
-	for step in [KEY_LEFT, KEY_LEFT, KEY_LEFT, KEY_LEFT]:
-		await test._key(step)
-	await _wait(test, 0.08)
-	await test._shot("09_at_a_walk")
+	await _wait(test, 0.4)
+	for n in 5:
+		await test._key(KEY_LEFT)
+		await test._snap("09_at_a_walk_%d" % n)
 	await test._key(KEY_J)
-	for step in [KEY_RIGHT, KEY_RIGHT, KEY_RIGHT]:
-		await test._key(step)
-	await _wait(test, 0.06)
-	await test._shot("10_at_a_gallop")
+	for n in 8:
+		await test._key(KEY_RIGHT)
+		await test._snap("10_at_a_gallop_%d" % n)
 	await test._key(KEY_J)
 
 	# One of the dead, by daylight.
