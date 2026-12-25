@@ -174,7 +174,7 @@ Front-end files: `game.rs` (the game node: input, drawing, the HUD, test hooks; 
 4. Bump `save::VERSION` if the saved world changed.
 5. Wire the key, menu row or screen in `dungeon_godot`, the sprite in `art.rs`, the sound in `godot/audio/sounds.json`.
 6. Add a scripted scenario to `godot/tests/smoke.gd` (with assertions that call `_fail`) and a hook in `game.rs` if the scenario needs one.
-7. Add the keys to `KEY_HELP` in `game.rs`, and a player-facing paragraph to `README.md`.
+7. Add the keys to `keys` in `data/text/hints.ron`, and a player-facing paragraph to `README.md`.
 8. Record decisions, open the pull request with screenshots, wait for CI, merge, report.
 
 ## 6. Pitfalls that have cost time before
@@ -543,11 +543,24 @@ Petr asked for overall polish in the interface and in how the game plays. This i
 - **One step is near enough.** `,` takes what lies a step away, and `<` and `>` walk onto a stair a step off, unless it goes the other way. With two stairs in reach nobody guesses.
 - **A click walks anywhere that is remembered,** below ground too, and goes round known traps where there is a way round.
 - **The making list puts first what can be made now.**
-- **A torch is put out for long work in daylight.** A looter lost most of a torch to every capstone. Twenty turns of work or more under a bright sky puts it out, and the log says so. It stays lit below ground and at dusk.
+- **A torch is put out for long work in daylight.** A looter lost most of a torch to every capstone. Twenty turns of work or more under a bright sky puts it out, and the log says so. It stays lit below ground and at dusk. The simulated campaign had to be taught to light the torch it still holds.
 - **Whoever sleeps by a fire banks it.** A night wants up to six pieces of wood, laid on one at a time, and a sleeper with nine in the pack woke cold beside the ashes. The wood the night wants is laid on before lying down, the choice says beforehand whether the fire will last, and the night by the fire and under the roof next to it is offered once.
 - **A beast that follows is at hand.** Horses walk two steps behind and mounting asked for the next tile, so every ride began with a whistle. One that follows within five tiles comes up at a word (`AT_A_WORD`). A whistle calls all of them.
 - **Bridges and blades explain themselves.** Two more first times in `hints.ron`: one before the first step onto a bridge, one when something moving is about to strike. The log says what the Dodge check on a bridge is for. The word about traps waits until one is near and in sight.
 - **Measured and left alone.** The 17 weapons and the six new undead were set against the old ones (`the_worth_of_the_moves`, `the_table_of_the_barrow_dead`). None is out of line. Prices of lessons were held against five campaigns of thirty trips: about two lessons in three trips.
+
+### Polish of the screens, 25 December 2026 (save version 89)
+
+Petr asked for overall polish of the interface and the play. This part is the interface: every screen of 0.82 was looked at through the scripted runs, and what was cut off, covered, cramped or out of date was redrawn. No rule and no save format changed.
+
+- **A window either leaves the bars alone or hides them.** The lists of the traders stand under the bars, with fourteen rows instead of eleven. The counter, the journal, the rites and the list of keys have everything on them, so the bars and the log go away and the ground behind darkens. Before, the ends of bars and log lines stuck out round the frames.
+- **The log lies on a shade** as wide as its longest line, and shows only the rows that no window covers. A line begins with a capital also when a name such as "the old diggers" opens it.
+- **The counter has buttons** for what only keys did: strike the deal, clear, other dealings, walk away. The pack is drawn as large as its rows allow.
+- **The sheet and the list of keys are laid out pages** (`pages.rs`), not text in a box. The sheet has a card for each attribute with its skills as pips. The list of keys names the keys as the player bound them, which it did not before, and shrinks its letters to fit when the text size is large.
+- **The end of a looter and of the story** have a heading, what happened and what to do next, each apart from the others.
+- **The map of a tomb opens on what is known,** larger, not on the whole black square of the level.
+- **The options** list all 37 keys inside the page.
+- **Owed:** the lettering of the headings (Jacquard 24) has capitals that misread, O as V and A as X. Samples of clearer letters wait for Petr's choice.
 
 ### Preparing 0.82, 25 December 2026 (save version 89)
 

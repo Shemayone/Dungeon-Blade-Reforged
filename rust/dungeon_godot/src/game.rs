@@ -2,9 +2,9 @@
 
 use dungeon_core::{bushcraft, ritual::RitualAction, spells};
 use dungeon_core::{
-    Action, ActorId, ActorKind, Attribute, Background, Blow, Character, ContainerId, Dir8, Event,
-    GridPos, Interaction, InteractionTarget, Job, MoundState, OpenState, Sound, State,
-    StructureKind, Trader, World,
+    Action, ActorId, ActorKind, Background, Blow, Character, ContainerId, Dir8, Event, GridPos,
+    Interaction, InteractionTarget, Job, MoundState, OpenState, Sound, State, StructureKind,
+    Trader, World,
 };
 use godot::classes::{
     Camera2D, CanvasItem, CanvasLayer, INode2D, InputEvent, InputEventKey, InputEventMouseButton,
@@ -28,12 +28,17 @@ use crate::leads_ui::LeadsPage;
 use crate::map_ui::{MapData, MapUi, Pin, PinKind};
 use crate::menu_ui::{Entry, MenuUi};
 use crate::options_ui::{OptionsUi, Outcome};
+use crate::pages::{self, PageUi};
 use crate::paint::{self, TILE};
 use crate::region_ui::{RegionData, RegionUi, Spot};
 use crate::settings::Settings;
 use crate::status_ui::StatusUi;
 
+/// Rows of the log: with nothing over it, over a trader's list, and under
+/// the pack.
 const LOG_LINES: usize = 9;
+const LOG_BY_LIST: usize = 4;
+const LOG_BY_PACK: usize = 3;
 
 #[derive(GodotClass)]
 #[class(base=Node2D)]
@@ -69,7 +74,12 @@ pub struct Game {
     aim: Option<(Action, GridPos, Option<GridPos>)>,
     log_label: Option<Gd<godot::classes::RichTextLabel>>,
     status_label: Option<Gd<Label>>,
-    sheet_label: Option<Gd<Label>>,
+    /// How far the longest line of the log on show reaches.
+    log_reach: f32,
+    /// How many rows it was given when it was last written.
+    log_rows: usize,
+    sheet_page: Option<Gd<PageUi>>,
+    help_page: Option<Gd<PageUi>>,
     sheet_panel: Option<Gd<godot::classes::PanelContainer>>,
     inventory: Option<Gd<InventoryUi>>,
     hud: Option<Gd<HudUi>>,
@@ -164,11 +174,11 @@ pub struct Game {
     help_panel: Option<Gd<godot::classes::PanelContainer>>,
     /// The encyclopedia, on F2.
     codex: Option<Gd<CodexUi>>,
-    death_label: Option<Gd<Label>>,
+    death_page: Option<Gd<PageUi>>,
     /// The story's ending, once reached: its picture and its words.
     ending_panel: Option<Gd<godot::classes::PanelContainer>>,
     ending_picture: Option<Gd<godot::classes::HBoxContainer>>,
-    ending_label: Option<Gd<Label>>,
+    ending_page: Option<Gd<PageUi>>,
     audio: Audio,
     /// Moves are careful steps while this is on.
     sneaking: bool,
@@ -197,38 +207,6 @@ struct Making {
     background: Option<Background>,
 }
 
-/// The keys, as the F1 panel lists them.
-const KEY_HELP: &str = "\
-MOVING
-Numpad or arrows: step. Into a creature: strike.   Shift and a direction: step back with the guard up.
-5 or . : wait a turn.   1 and 2: use or draw what hangs at the belt.   S: sneak, or stop sneaking.   J: run, or stop running.   V: pace (careful, usual, hasty).
-< or > : take the stair you stand on.   M: the map (in camp, of the country). Click to walk there.   A signpost: the map of the country, to set out.
-Out in the country: Enter on the map walks the ground you stand on, < goes back to the map, and the next hexagon lies past the edge.
-
-FIGHTING
-Tab: choose a target.   F: strike or shoot.   H: heavy blow.   3 and 4: the moves of the weapon in hand.   G: guard.   Y: yield to a gang.
-P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
-
-THINGS
-X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
-N: get up on a horse or a mule, get down, or whistle for one.
-L: light or put out.   K: chalk a mark.   E: search.   W: dig with a shovel.   Q: listen.   R: rest.
-D: speak to the Whisperer.   O: orders to hired hands.   Z: {magic}.   B: gather, brew and make, and read testaments.
-U: the journal.   C: character sheet.   Dialogue: number or click to reply, Esc to leave.
-A: your condition, every icon beside the bars with what it does. Or point at one icon. Green helps, red harms.
-
-THE PACK (I)
-Drag things between the slots, the bag, what stands open, and the strip of what lies at your feet.
-Tab: the next thing. Then W: wear or wield it.   B: into the bag.   D: drop it.
-A: take everything out of what stands open, or up off the ground.
-N: look into the next thing in reach, a chest or a hired hand's pack, even with a thing held.
-Right-click or Space for everything a thing is good for: eat, drink, light, read, throw.
-Double-click or Enter to transfer. Right-click while dragging to rotate. Shift-click to split.
-F3 tidies the bag. Scroll through a pile at your feet. Esc cancels a drag.
-
-Click: use or walk.   Right click: menu, also on yourself, on water and on the belt.   + and - : zoom.   Escape or F10: the menu, where Options rebinds these keys.   F1 or ? : this list.
-F2: the encyclopedia, with combat, magic, cairns, creatures, skills and items.   F4: review your guide's lessons.";
-
 #[godot_api]
 impl INode2D for Game {
     fn init(base: Base<Node2D>) -> Self {
@@ -255,7 +233,10 @@ impl INode2D for Game {
             status_label: None,
             hud: None,
             states: None,
-            sheet_label: None,
+            log_reach: 0.0,
+            log_rows: 0,
+            sheet_page: None,
+            help_page: None,
             sheet_panel: None,
             inventory: None,
             creation: None,
@@ -310,10 +291,10 @@ impl INode2D for Game {
             death_panel: None,
             help_panel: None,
             codex: None,
-            death_label: None,
+            death_page: None,
             ending_panel: None,
             ending_picture: None,
-            ending_label: None,
+            ending_page: None,
             audio: Audio::default(),
             sneaking: false,
             running: false,
@@ -413,6 +394,9 @@ impl INode2D for Game {
         let mut backing = godot::classes::StyleBoxFlat::new_gd();
         backing.set_bg_color(Color::from_rgba8(10, 10, 10, 216));
         backing.set_content_margin_all(8.0);
+        // Two lines end above the bars.
+        backing.set_content_margin(godot::builtin::Side::TOP, 4.0);
+        backing.set_content_margin(godot::builtin::Side::BOTTOM, 4.0);
         let mut status_panel = godot::classes::PanelContainer::new_alloc();
         status_panel.set_theme(&theme);
         status_panel.set_position(Vector2::new(6.0, 4.0));
@@ -441,21 +425,6 @@ impl INode2D for Game {
         hud.add_child(&log);
         self.log_label = Some(log);
 
-        // The character sheet: a panel in the top right corner that grows
-        // leftward and downward to fit its text.
-        let mut sheet_panel = godot::classes::PanelContainer::new_alloc();
-        sheet_panel.set_theme(&theme);
-        sheet_panel.set_anchors_preset(godot::classes::control::LayoutPreset::TOP_RIGHT);
-        sheet_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BEGIN);
-        sheet_panel.set_position(Vector2::new(-12.0, 64.0));
-        sheet_panel.set_visible(false);
-        let mut sheet = Label::new_alloc();
-        sheet.set_text(&self.character_sheet());
-        sheet_panel.add_child(&sheet);
-        hud.add_child(&sheet_panel);
-        self.sheet_label = Some(sheet);
-        self.sheet_panel = Some(sheet_panel);
-
         let mut inventory = InventoryUi::new_alloc();
         inventory.set_theme(&theme);
         inventory.bind_mut().game = Some(self.to_gd());
@@ -477,7 +446,7 @@ impl INode2D for Game {
         let mut camp = CampUi::new_alloc();
         camp.set_theme(&theme);
         camp.bind_mut().game = Some(self.to_gd());
-        camp.set_position(Vector2::new(12.0, 64.0));
+        camp.set_position(camp_ui::PLACE);
         camp.set_size(camp_ui::SIZE);
         camp.set_visible(false);
         hud.add_child(&camp);
@@ -491,6 +460,19 @@ impl INode2D for Game {
         trade.set_visible(false);
         hud.add_child(&trade);
         self.trade = Some(trade);
+
+        // The character sheet: a panel in the top right corner that grows
+        // leftward and downward to fit its page. A trader's window may be up
+        // when it is called for, so it lies over that.
+        let mut sheet_panel = godot::classes::PanelContainer::new_alloc();
+        sheet_panel.set_theme(&theme);
+        sheet_panel.set_anchors_preset(godot::classes::control::LayoutPreset::TOP_RIGHT);
+        sheet_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BEGIN);
+        sheet_panel.set_position(Vector2::new(-12.0, 64.0));
+        sheet_panel.set_visible(false);
+        self.sheet_page = Some(self.page_in(&mut sheet_panel));
+        hud.add_child(&sheet_panel);
+        self.sheet_panel = Some(sheet_panel);
 
         let mut map = MapUi::new_alloc();
         map.set_theme(&theme);
@@ -517,9 +499,7 @@ impl INode2D for Game {
         help_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BOTH);
         help_panel.set_v_grow_direction(godot::classes::control::GrowDirection::BOTH);
         help_panel.set_visible(false);
-        let mut help = Label::new_alloc();
-        help.set_text(&KEY_HELP.replace("{magic}", spells::line("ritual_ui_help")));
-        help_panel.add_child(&help);
+        self.help_page = Some(self.page_in(&mut help_panel));
         hud.add_child(&help_panel);
         self.help_panel = Some(help_panel);
 
@@ -531,11 +511,8 @@ impl INode2D for Game {
         death_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BOTH);
         death_panel.set_v_grow_direction(godot::classes::control::GrowDirection::BOTH);
         death_panel.set_visible(false);
-        let mut death = Label::new_alloc();
-        death.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-        death_panel.add_child(&death);
+        self.death_page = Some(self.page_in(&mut death_panel));
         hud.add_child(&death_panel);
-        self.death_label = Some(death);
         self.death_panel = Some(death_panel);
 
         // The end of the story: a picture of who is left, the ending's
@@ -551,16 +528,11 @@ impl INode2D for Game {
         let mut picture = godot::classes::HBoxContainer::new_alloc();
         picture.set_alignment(godot::classes::box_container::AlignmentMode::CENTER);
         picture.add_theme_constant_override("separation", 24);
-        let mut words = Label::new_alloc();
-        words.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
-        words.set_custom_minimum_size(Vector2::new(820.0, 0.0));
-        words.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         column.add_child(&picture);
-        column.add_child(&words);
+        self.ending_page = Some(self.page_in(&mut column));
         ending_panel.add_child(&column);
         hud.add_child(&ending_panel);
         self.ending_picture = Some(picture);
-        self.ending_label = Some(words);
         self.ending_panel = Some(ending_panel);
 
         // Character creation sits over everything until the looter is made.
@@ -672,8 +644,19 @@ impl INode2D for Game {
         // Talk and the journal lie over where the log is written.
         let reading = self.dialogue_open()
             || self.journaling && self.camp.as_ref().is_some_and(|c| c.is_visible());
+        if self.log_rows != self.rows_for_log() {
+            self.show_log();
+        }
+        let wide = self.wide_window();
         if let Some(log) = &mut self.log_label {
-            log.set_visible(!reading);
+            log.set_visible(!reading && !wide);
+        }
+        if let Some(mut panel) = self
+            .status_label
+            .as_ref()
+            .and_then(|l| l.get_parent_control())
+        {
+            panel.set_visible(!wide);
         }
         self.watch_the_making();
         self.advance_visitors(delta as f32);
@@ -5021,7 +5004,7 @@ impl Game {
             self.refresh_ui();
         }
         let status = self.status_label.as_ref().unwrap().get_text();
-        let sheet = self.sheet_label.as_ref().unwrap().get_text();
+        let sheet = self.sheet_layout().map_or(String::new(), |l| l.words());
         GString::from(format!("{status}\n{sheet}").as_str())
     }
 
@@ -5381,6 +5364,13 @@ impl Game {
             .map_or(Vector2i::new(-1, -1), |(at, _)| Vector2i::new(at.x, at.y))
     }
 
+    /// What the list of keys says, for the test scripts.
+    #[func]
+    fn keys_line(&self) -> GString {
+        let words = self.keys_layout().map_or(String::new(), |l| l.words());
+        GString::from(words.as_str())
+    }
+
     /// The log as it is shown, markup and all, for the test scripts.
     #[func]
     fn log_markup(&self) -> GString {
@@ -5388,6 +5378,17 @@ impl Game {
             .as_ref()
             .map(|l| l.get_text())
             .unwrap_or_default()
+    }
+
+    /// A button at the foot of the counter: the same as its key.
+    #[func]
+    fn trade_press(&mut self, key: i32) {
+        use godot::obj::EngineEnum;
+        if self.trading().is_some() {
+            if let Some(key) = Key::try_from_ord(key) {
+                self.trade_key(key, false);
+            }
+        }
     }
 
     /// Whether the looter has a flame in hand, for the test scripts.
@@ -7297,88 +7298,105 @@ impl Game {
         self.refresh_ui();
     }
 
-    fn character_sheet(&self) -> String {
-        let player = self.world.player();
-        let ch = &player.character;
-        let mood = dungeon_core::text::text()
-            .camp
-            .mood
-            .replace("{feeling}", self.world.mood_label())
-            .replace("{score}", &format!("{:+}", self.world.mood()))
-            .replace("{modifier}", &format!("{:+}", ch.mood_check()));
-        let mut out = format!("  {}    {}\n\n", player.name.to_uppercase(), mood);
-        for a in Attribute::ALL {
-            let skills: Vec<String> = a
-                .skills()
-                .iter()
-                .map(|s| format!("{} {}", s.name(), ch.skill(*s)))
-                .collect();
-            out += &format!(
-                "  {} {}\n      {}  \n",
-                a.name(),
-                ch.attribute(a),
-                skills.join("   ")
-            );
+    /// An empty written page inside a panel.
+    fn page_in<P: godot::obj::Inherits<Node>>(&self, panel: &mut Gd<P>) -> Gd<PageUi> {
+        let mut page = PageUi::new_alloc();
+        page.bind_mut().game = Some(self.to_gd());
+        page.set_texture_filter(godot::classes::canvas_item::TextureFilter::NEAREST);
+        page.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        panel.clone().upcast::<Node>().add_child(&page);
+        page
+    }
+
+    fn sheet_layout(&self) -> Option<pages::Layout> {
+        pages::sheet(&self.world, self.theme.as_ref()?, self.settings.font_size())
+    }
+
+    /// Writes the character sheet afresh, if it is up.
+    fn refresh_sheet(&mut self) {
+        if self.sheet_left().is_none() {
+            return;
         }
-        let (defence, parts) = self.world.defence(false);
-        let parts: Vec<String> = parts
-            .iter()
-            .map(|m| format!("{} {:+}", m.label, m.value))
+        let layout = self.sheet_layout();
+        if let Some(page) = &mut self.sheet_page {
+            page.bind_mut().show_page(layout);
+        }
+        // Back to the size of its page: a panel grows by itself, but it
+        // does not shrink.
+        if let Some(panel) = &mut self.sheet_panel {
+            panel.reset_size();
+        }
+    }
+
+    fn toggle_sheet(&mut self) {
+        if let Some(sheet) = &mut self.sheet_panel {
+            let show = !sheet.is_visible();
+            sheet.set_visible(show);
+        }
+        self.refresh_sheet();
+    }
+
+    /// The list of keys, with the keys as they are bound now.
+    fn keys_layout(&self) -> Option<pages::Layout> {
+        let theme = self.theme.as_ref()?;
+        pages::keys(theme, self.settings.font_size(), |words| {
+            let words = words
+                .replace("{steps}", &self.step_keys())
+                .replace("{magic}", spells::line("ritual_ui_help"));
+            self.name_keys(&words)
+        })
+    }
+
+    fn show_keys(&mut self) {
+        let layout = self.keys_layout();
+        if let Some(page) = &mut self.help_page {
+            page.bind_mut().show_page(layout);
+        }
+        if let Some(help) = &mut self.help_panel {
+            help.reset_size();
+            help.set_visible(true);
+        }
+    }
+
+    /// The keys that step: as a set, or by name once one is changed.
+    fn step_keys(&self) -> String {
+        let bound = |n: usize| self.settings.keys[n];
+        if (0..4).all(|n| bound(n) == crate::settings::BINDINGS[n].1) {
+            return dungeon_core::hints::words().steps.clone();
+        }
+        let names: Vec<String> = (0..4)
+            .map(|n| crate::settings::key_name(bound(n)))
             .collect();
-        let (_, weapon) = self.world.wielded();
-        out += &format!(
-            "\n  Stamina {} of {}     Carry limit {} stones\n  Wound threshold {}     Initiative {}     Nerve {}\n  Defence {} (6, {})     Weapon damage {} + Strength\n  Wounds: {}  \n",
-            player.stamina,
-            player.stamina_max(),
-            ch.carry_limit(),
-            ch.wound_threshold(),
-            ch.initiative(),
-            self.world.nerve(),
-            defence,
-            parts.join(", "),
-            weapon.damage,
-            player.health.summary()
-        );
-        use dungeon_core::wound::Severity;
-        let words = dungeon_core::road::words();
-        for (kind, template) in [
-            (Severity::Light, &words.recovery),
-            (Severity::Serious, &words.improving),
-        ] {
-            if let Some(due) = self.world.next_recovery(kind) {
-                let note = template.replace("{time}", &dungeon_core::road::clock(due));
-                out += &format!("  {note}  \n");
-            }
-        }
-        let camp = self.world.camp();
-        let perks: Vec<&str> = ch.perks().iter().map(|p| p.name()).collect();
-        out += &if perks.is_empty() {
-            "  Perks: none yet. A skill at 4 brings one, and at 6 another.  \n".to_string()
-        } else {
-            format!("  Perks: {}  \n", perks.join(", "))
+        names.join(", ")
+    }
+
+    /// Whether a window is up that has everything on it: the bars, the log
+    /// and the line of place and time make room.
+    pub(crate) fn wide_window(&self) -> bool {
+        let shown = |p: &Option<Gd<godot::classes::PanelContainer>>| {
+            p.as_ref().is_some_and(|p| p.is_visible())
         };
-        if !camp.lessons.is_empty() {
-            let learned: Vec<&str> = camp.lessons.iter().map(|s| s.name()).collect();
-            out += &format!("  Learned in the field: {}  \n", learned.join(", "));
+        self.trade.as_ref().is_some_and(|t| t.is_visible())
+            || self
+                .camp
+                .as_ref()
+                .is_some_and(|c| c.is_visible() && c.bind().wide())
+            || shown(&self.ending_panel)
+            || shown(&self.help_panel)
+    }
+
+    /// The ground the log's lines cover, while they are on show.
+    pub(crate) fn log_area(&self) -> Option<Rect2> {
+        let label = self.log_label.as_ref().filter(|l| l.is_visible())?;
+        let high = label.get_content_height() as f32;
+        if self.log_reach <= 0.0 || high <= 0.0 {
+            return None;
         }
-        if !camp.rumours.is_empty() {
-            out += "\n  What the camp said:\n";
-            // The newest last, and no more than fit.
-            let from = camp.rumours.len().saturating_sub(6);
-            for r in &camp.rumours[from..] {
-                let face = match r.believed {
-                    Some(true) => " (the teller believed it)",
-                    Some(false) => " (the teller did not believe it)",
-                    None => "",
-                };
-                out += &format!("  Day {}: {}{face}  \n", r.day, r.text);
-            }
-        }
-        if !camp.retired.is_empty() {
-            let names: Vec<&str> = camp.retired.iter().map(|r| r.name.as_str()).collect();
-            out += &format!("\n  Retired to the rumour table: {}  \n", names.join(", "));
-        }
-        out
+        let end = label.get_position().y + label.get_size().y;
+        Some(Rect2::new(
+            Vector2::new(0.0, end - high - 6.0),
+            Vector2::new(label.get_position().x + self.log_reach + 8.0, high + 12.0),
+        ))
     }
 
     pub(crate) fn log(&mut self, text: &str) {
@@ -7386,7 +7404,12 @@ impl Game {
         if let Some(map) = self.region_map.as_mut().filter(|m| m.is_visible()) {
             map.bind_mut().note(&text);
         }
-        self.messages.push(text);
+        // A line begins with a capital, also when it opens with a name such
+        // as "the old diggers". The marks before it stay as they are.
+        let words = text.trim_start_matches([WHISPER_MARK, HINT_MARK]);
+        let marks = &text[..text.len() - words.len()];
+        self.messages
+            .push(format!("{marks}{}", crate::front::capitalised(words)));
         let start = self.messages.len().saturating_sub(LOG_LINES);
         self.messages.drain(..start);
         self.show_log();
@@ -7422,6 +7445,17 @@ impl Game {
         self.log(&format!("{WHISPER_MARK}{text}"));
     }
 
+    /// How many rows of the log no window covers.
+    fn rows_for_log(&self) -> usize {
+        if self.inventory_visible() {
+            LOG_BY_PACK
+        } else if self.camp.as_ref().is_some_and(|c| c.is_visible()) {
+            LOG_BY_LIST
+        } else {
+            LOG_LINES
+        }
+    }
+
     fn show_log(&mut self) {
         let whisper = self.whisper_colour();
         let lines: Vec<String> = self
@@ -7441,24 +7475,21 @@ impl Game {
                 }
             })
             .collect();
-        let visible_lines = if self.inventory_visible() {
-            3
-        } else {
-            LOG_LINES
-        };
+        let visible_lines = self.rows_for_log();
+        self.log_rows = visible_lines;
         if let Some(label) = &mut self.log_label {
             // A long line folds and takes more than one row: show only as
             // many of the newest as fit, so the last word is never cut off.
             let font = label.get_theme_default_font();
             let size = label.get_theme_default_font_size();
             let across = label.get_size().x - 60.0;
-            let rows = |n: usize| -> usize {
+            let wide = |n: usize| -> f32 {
                 let plain = self.messages[n].trim_start_matches([WHISPER_MARK, HINT_MARK]);
-                let wide = font.as_ref().map_or(0.0, |f| {
+                font.as_ref().map_or(0.0, |f| {
                     f.get_string_size_ex(plain).font_size(size).done().x
-                });
-                (wide / across).floor() as usize + 1
+                })
             };
+            let rows = |n: usize| (wide(n) / across).floor() as usize + 1;
             let mut first = lines.len();
             let mut used = 0;
             while first > 0 && used + rows(first - 1) <= visible_lines {
@@ -7467,6 +7498,10 @@ impl Game {
             }
             // One message longer than the whole log still shows.
             let first = first.min(lines.len().saturating_sub(1));
+            self.log_reach = (first..lines.len())
+                .map(wide)
+                .fold(0.0, f32::max)
+                .min(across + 60.0);
             // Dread unsettles what has been read: the older lines tremble
             // and, past three quarters of nerve, grey. The newest line
             // always stands still, and the keys never change.
@@ -7652,10 +7687,7 @@ impl Game {
             fight += "   P: push the roll (3 stamina)";
         }
         let text = format!("{place}  ({}, {})   {day}   Keys: F1\n{fight}", p.x, p.y,);
-        let sheet = self.character_sheet();
-        if let Some(label) = &mut self.sheet_label {
-            label.set_text(&sheet);
-        }
+        self.refresh_sheet();
         if let Some(label) = &mut self.status_label {
             label.set_text(&text);
         }
@@ -8059,46 +8091,15 @@ impl Game {
     fn show_death(&mut self, cause: &str) {
         self.close_region();
         self.close_context();
-        let player = self.world.player();
-        let mut carried: Vec<String> = self
-            .world
-            .carried_items()
-            .into_iter()
-            .map(|i| self.world.item(i).display_name())
-            .collect();
-        carried.sort();
-        carried.dedup();
-        let (title, left, next) = if self.world.forgiving() {
-            (
-                "GOES DOWN",
-                "Left where they fell",
-                "Press Enter: the diggers carry them back, and they wake in camp at dawn.",
-            )
-        } else {
-            (
-                "IS DEAD",
-                "Left for whoever comes next",
-                "Press Enter, and the next looter wakes in the same camp.",
-            )
-        };
-        let text = format!(
-            "\n   {} {title}   \n\n   {cause}.   {}   \n\n   {left}:   \n   {}   \n\n   {next}   \n",
-            player.name.to_uppercase(),
-            dungeon_core::road::clock(self.world.death().map_or_else(|| self.world.turn(), |d| d.turn)),
-            if carried.is_empty() {
-                "nothing".to_string()
-            } else {
-                carried
-                    .chunks(4)
-                    .map(|c| c.join(", "))
-                    .collect::<Vec<_>>()
-                    .join("   \n   ")
-            }
-        );
-        if let Some(label) = &mut self.death_label {
-            label.set_text(&text);
+        let layout = self
+            .theme
+            .as_ref()
+            .and_then(|t| pages::death(&self.world, cause, t, self.settings.font_size()));
+        if let Some(page) = &mut self.death_page {
+            page.bind_mut().show_page(layout);
         }
         if let Some(panel) = &mut self.death_panel {
+            panel.reset_size();
             panel.set_visible(true);
         }
         self.set_inventory_visible(false);
@@ -8115,28 +8116,12 @@ impl Game {
         let Some(sheet) = self.world.ending_sheet() else {
             return;
         };
-        let closing = [
-            Some(&sheet.closing),
-            sheet.her.as_ref(),
-            sheet.reward.as_ref(),
-        ]
-        .into_iter()
-        .flatten()
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .join(" ");
-        let text = format!(
-            "{}\n\n{}\n\n{}\n\n{}\n\n{}\n{}\n\n{}",
-            sheet.title.to_uppercase(),
-            sheet.text,
-            closing,
-            sheet.after,
-            sheet.numbers,
-            sheet.fallen,
-            sheet.go_on
-        );
-        if let Some(label) = &mut self.ending_label {
-            label.set_text(&text);
+        let layout = self
+            .theme
+            .as_ref()
+            .and_then(|t| pages::ending(&sheet, t, self.settings.font_size()));
+        if let Some(page) = &mut self.ending_page {
+            page.bind_mut().show_page(layout);
         }
         // Who is left: the princess, bright if she came home; the
         // sorceress, if she had a hand in it; the Wyrm, bright while it
@@ -8346,9 +8331,7 @@ impl Game {
             && !self.choosing_dig
             && (key == Key::F1 || key == Key::QUESTION || (shift && key == Key::SLASH))
         {
-            if let Some(help) = &mut self.help_panel {
-                help.set_visible(true);
-            }
+            self.show_keys();
             return;
         }
         // The stair underfoot: < or >.
@@ -8434,9 +8417,7 @@ impl Game {
                 if show && self.inventory_visible() {
                     self.set_inventory_visible(false);
                 }
-                if let Some(sheet) = &mut self.sheet_panel {
-                    sheet.set_visible(show);
-                }
+                self.toggle_sheet();
             }
             Key::A => {
                 if let Some(states) = &mut self.states {
@@ -9694,12 +9675,7 @@ impl Game {
                 self.audio.play("ui_close");
                 self.close_trade();
             }
-            Key::C => {
-                if let Some(sheet) = &mut self.sheet_panel {
-                    let show = !sheet.is_visible();
-                    sheet.set_visible(show);
-                }
-            }
+            Key::C => self.toggle_sheet(),
             _ => {}
         }
     }
@@ -9739,12 +9715,7 @@ impl Game {
                     self.open_trade(trader);
                 }
             }
-            Key::C if !echo => {
-                if let Some(sheet) = &mut self.sheet_panel {
-                    let show = !sheet.is_visible();
-                    sheet.set_visible(show);
-                }
-            }
+            Key::C if !echo => self.toggle_sheet(),
             _ => {}
         }
     }
@@ -10179,6 +10150,7 @@ impl Game {
         let (w, h) = (level.width, level.height);
         let mut pixels = Vec::with_capacity((w * h * 4) as usize);
         let mut pins = Vec::new();
+        let mut known: Option<(i32, i32, i32, i32)> = None;
         for y in 0..h {
             for x in 0..w {
                 let pos = GridPos::new(here.level, x, y);
@@ -10186,6 +10158,9 @@ impl Game {
                 if !self.world.is_remembered(pos) {
                     continue;
                 }
+                known = Some(known.map_or((x, y, x, y), |k| {
+                    (k.0.min(x), k.1.min(y), k.2.max(x), k.3.max(y))
+                }));
                 let Some(cell) = level.cell(x, y) else {
                     continue;
                 };
@@ -10340,6 +10315,7 @@ impl Game {
         MapData {
             width: w,
             height: h,
+            known: known.filter(|_| here.level > 0 && !self.world.at_camp()),
             camp: self.world.at_camp(),
             village: self
                 .world

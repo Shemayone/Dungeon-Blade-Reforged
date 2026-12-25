@@ -199,6 +199,6 @@ impl ReadPage<'_> {
             ),
         }
         page.text(29., 480., self.threads, 14, INK);
-        page.text(29., 502., words.guide_read, 13, FAINT);
+        page.text(29., 500., words.guide_read, 13, FAINT);
     }
 }

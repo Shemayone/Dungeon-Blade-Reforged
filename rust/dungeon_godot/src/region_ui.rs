@@ -20,7 +20,9 @@ use godot::classes::{
 use godot::global::{HorizontalAlignment, Key, MouseButton, MouseButtonMask};
 use godot::prelude::*;
 
-use crate::front::{rect, Page, FAINT, GOLD, INK, LIGHT, LINE, PAGE, RAISED, SELECTED};
+use crate::front::{
+    capitalised, rect, Page, FAINT, GOLD, INK, LIGHT, LINE, PAGE, RAISED, SELECTED,
+};
 use crate::game::Game;
 
 /// The picture of `tools/art/country.py`, and how its hexagons lie.
@@ -685,7 +687,7 @@ impl RegionUi {
                 let small = matches!(l.kind, LabelKind::Water | LabelKind::Road);
                 if !small || z >= 0.7 {
                     let words = &country::words().labels[&l.key];
-                    along(&mut p.c, &title, words, l, &on, z);
+                    along(&mut p.c, &title, &capitalised(words), l, &on, z);
                 }
             }
         }
@@ -748,7 +750,7 @@ impl RegionUi {
                 let px = (20.0 * z).clamp(16.0, 25.0) as i32;
                 let at = on(middle(h) + Vector2::new(0.0, 40.0)) + Vector2::new(0.0, 8.0);
                 let ink = if h == self.pick { GOLD } else { INK };
-                caption(&mut p.c, &p.body, at, name, px, ink);
+                caption(&mut p.c, &p.body, at, &capitalised(name), px, ink);
             }
         }
         let village = m.village();

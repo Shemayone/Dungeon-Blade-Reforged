@@ -1358,7 +1358,7 @@ impl World {
         } else {
             "Something in the dark".to_string()
         };
-        self.last_harm = format!("a {name}");
+        self.last_harm = format!("{} {name}", crate::tools::a_or_an(name));
         // A fight begun from the dark, by something no light falls on,
         // may begin with the looter caught unawares.
         let dark = self.sight().brightness(self.actor(id).pos) == 0;
@@ -1549,7 +1549,9 @@ impl World {
             events.push(Event::Message(format!(
                 "A blow to the {place} where you lie. It is the last."
             )));
-            let cause = format!("Finished where they lay by {}", from.name());
+            let name = from.name();
+            let one = crate::tools::a_or_an(name);
+            let cause = format!("Finished where they lay by {one} {name}");
             self.die(cause, events);
             return Impact::Fell;
         }

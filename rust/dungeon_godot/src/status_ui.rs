@@ -148,6 +148,9 @@ impl IControl for StatusUi {
             self.open = false;
             return;
         }
+        if game.wide_window() && !self.open {
+            return;
+        }
         let world = &game.world;
         let cards = world.statuses(game.stride());
         let sheet = game.art.sheet("ui/status");

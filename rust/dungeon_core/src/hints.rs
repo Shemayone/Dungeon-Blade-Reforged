@@ -140,8 +140,54 @@ pub struct PrologueText {
     pub controls: String,
 }
 
+/// One part of the list of keys: rows of a key and what it does.
+#[derive(Debug, Deserialize)]
+pub struct KeySection {
+    pub title: String,
+    pub rows: Vec<(String, String)>,
+}
+
+/// The headings of the character sheet.
+#[derive(Debug, Deserialize)]
+pub struct SheetText {
+    pub stamina: String,
+    pub defence: String,
+    pub threshold: String,
+    pub nerve: String,
+    pub load: String,
+    pub initiative: String,
+    pub weapon: String,
+    pub wounds: String,
+    pub perks: String,
+    pub no_perks: String,
+    pub lessons: String,
+    pub said: String,
+    pub believed: String,
+    pub doubted: String,
+    pub retired: String,
+}
+
+/// The page that ends an expedition.
+#[derive(Debug, Deserialize)]
+pub struct DeathText {
+    pub title: String,
+    pub left: String,
+    pub go_on: String,
+    pub spared_title: String,
+    pub spared_left: String,
+    pub spared_go_on: String,
+    pub nothing: String,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct HintText {
+    pub steps: String,
+    pub keys_title: String,
+    pub keys_foot: String,
+    /// The list of keys, in two columns.
+    pub keys: (Vec<KeySection>, Vec<KeySection>),
+    pub sheet: SheetText,
+    pub death: DeathText,
     pub prologue: PrologueText,
     pub dialogue_controls: String,
     pub divide_controls: String,

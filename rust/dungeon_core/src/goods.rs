@@ -251,7 +251,7 @@ impl World {
             .passed
             .replace("{item}", &name);
         events.push(crate::Event::Message(format!(
-            "{} — {line}",
+            "{}: {line}",
             self.hire.hands[h].name
         )));
         events.push(crate::Event::Dialogue(Topic::Goods(h, Some(line))));
