@@ -582,6 +582,7 @@ fn stand(world: &mut World, at: GridPos) {
     world.player_mut().pos = at;
     world.sow();
     world.set_spots();
+    world.beasts_arrive(&mut Vec::new());
     world.company_closes_up();
     world.refresh_sight();
 }
@@ -603,6 +604,7 @@ fn onto_the_map(
         world.player_mut().pos = gate;
     }
     world.country.at = Some(h);
+    world.beasts_settle(1, events);
     world.country.walked += walked;
     world.set_on_trail(true);
     world.refresh_sight();
@@ -627,8 +629,9 @@ pub fn to_map(world: &mut World, shelf: &mut dyn Shelf) -> Result<Vec<Event>, St
     }
     let mut events = Vec::new();
     leave_field(world);
+    world.beasts_gather(&mut events);
     let steps = at.distance(GridPos::new(SURFACE, ground::WIDTH / 2, ground::HEIGHT / 2));
-    let turns = steps as u64 * world.wild_pace(at) as u64 / 100;
+    let turns = steps as u64 * (world.wild_pace(at) * world.step_percent(at)) as u64 / 10_000;
     if turns > 0 {
         events.push(Event::Message(
             words()
@@ -675,13 +678,15 @@ pub fn cross(
     }
     let mut events = Vec::new();
     leave_field(world);
+    world.beasts_gather(&mut events);
     if let Some(n) = world.field_on(to) {
         if walk_onto(world, n, place, shelf, watch, &mut events)? {
             return Ok(events);
         }
     }
     if to == map().camp() || world.field_on(to).is_some() {
-        let turns = map().turns(to).unwrap_or(0) / 2;
+        let share = world.ride_percent(Some(to), map().on_road(to)) as u64;
+        let turns = map().turns(to).unwrap_or(0) * share / 200;
         world.skip(turns, &mut events);
         if world.over.is_none() {
             onto_the_map(world, to, shelf, &mut events)?;

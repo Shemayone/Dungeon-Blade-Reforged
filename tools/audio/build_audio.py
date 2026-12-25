@@ -1018,6 +1018,38 @@ def dog_whine(rng, v):
     return y * adsr(n, 0.08, 0.1, 0.6, 0.25) * 0.5
 
 
+@sound("whinny", "sfx", "SFX", "The looter's horse: a high neigh that shakes itself down", variants=2, volume_db=-8)
+def whinny(rng, v):
+    n = secs(rng.uniform(1.25, 1.5))
+    t = np.linspace(0, 1, n)
+    f = rng.uniform(560, 640) * np.interp(t, [0, 0.12, 0.3, 1], [0.75, 1.45, 1.25, 0.5])
+    # It starts as one cry and falls apart into beats.
+    beat = sine(np.interp(t, [0, 0.3, 1], [15, 13, 9]))
+    depth = np.interp(t, [0, 0.2, 0.45, 1], [0.05, 0.2, 0.55, 0.7])
+    voice = saw(f * (1 + 0.05 * beat)) + 0.35 * sine(2 * f) + 0.3 * bandpass(white(n, rng), 900, 4200)
+    y = formant(voice, [(900, 1.0), (1900, 0.7), (3100, 0.35)], q=3.5) * (1 - depth * (0.5 + 0.5 * beat))
+    return soft_clip(y, 1.4) * adsr(n, 0.05, 0.1, 0.8, 0.45) * 0.7
+
+
+@sound("bray", "sfx", "SFX", "The looter's mule: in through a rusty hinge and out through a horn", variants=2, volume_db=-8)
+def bray(rng, v):
+    x = np.zeros(secs(2.2))
+    at = 0.0
+    for k in range(3):
+        n = secs(0.2 + 0.03 * k)
+        f = rng.uniform(640, 720) * np.linspace(0.85, 1.1, n)
+        y = formant(saw(f) + 0.8 * white(n, rng), [(1100, 1.0), (2400, 0.6)], q=4.0)
+        place(x, soft_clip(y, 1.3) * adsr(n, 0.04, 0.04, 0.6, 0.08) * 0.32, secs(at))
+        at += 0.21 + 0.03 * k
+        n = secs(0.36 - 0.05 * k)
+        f = rng.uniform(205, 235) * np.interp(np.linspace(0, 1, n), [0, 0.3, 1], [0.9, 1.1, 0.8])
+        rough = saw(f * (1 + 0.05 * sine(34, n))) * (0.65 + 0.35 * sine(34, n)) + 0.2 * brown(n, rng)
+        y = formant(rough, [(560, 1.0), (1150, 0.8), (2300, 0.35)], q=3.0)
+        place(x, soft_clip(y, 1.9) * adsr(n, 0.03, 0.06, 0.8, 0.12) * (1 - 0.18 * k), secs(at))
+        at += 0.33 - 0.04 * k
+    return x
+
+
 @sound("bear_roar", "sfx", "SFX", "Bear: up on its hind legs, and the roar that goes with it", variants=2, volume_db=-4)
 def bear_roar(rng, v):
     n = secs(1.5)

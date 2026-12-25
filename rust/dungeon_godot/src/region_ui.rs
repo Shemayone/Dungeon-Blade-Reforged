@@ -111,12 +111,24 @@ pub(crate) struct RegionData {
     pub held: String,
     /// The day, the purse and how the looter does.
     pub stats: String,
+    /// What each hexagon costs the looter as they go now, in percent of
+    /// what it costs on foot.
+    pub pace: Vec<u32>,
+    /// There is a horse or a mule to mount.
+    pub beasts: bool,
     pub phase: DayPhase,
     /// The sheet of the looter's face.
     pub face: String,
     /// The world after the ending, by its key, and the ending's title.
     pub after: Option<&'static str>,
     pub after_title: String,
+}
+
+impl RegionData {
+    /// The turns to a hexagon as the looter goes now.
+    fn way_to(&self, h: Hex) -> Option<u64> {
+        country::map().paced(self.here, h, |h| self.pace[h as usize])
+    }
 }
 
 /// Where the view looks: the middle of it on the picture, and how large.
@@ -410,14 +422,15 @@ impl IControl for RegionUi {
         let mut facts = vec![(
             &t.cross,
             m.turns(pick)
+                .map(|t| t * data.pace[pick as usize] as u64 / 100)
                 .map_or(t.no_boat.clone(), dungeon_core::road::duration),
         )];
         if m.turns(pick).is_some() {
             facts.push((if night { &t.by_night } else { &t.by_day }, risk));
         }
-        let way = m.route(data.here, pick).filter(|_| pick != data.here);
-        if let Some((_, turns)) = &way {
-            facts.push((&t.walk, dungeon_core::road::duration(*turns)));
+        let way = data.way_to(pick).filter(|_| pick != data.here);
+        if let Some(turns) = way {
+            facts.push((&t.walk, dungeon_core::road::duration(turns)));
         }
         for (n, (what, how)) in facts.iter().enumerate() {
             let y = 384.0 + n as f32 * 20.0;
@@ -477,7 +490,11 @@ impl IControl for RegionUi {
             y += high + 4.0;
         }
         p.rule(28.0, 662.0, 1224.0);
-        let keys = if data.abroad { &t.keys_abroad } else { &t.keys };
+        let keys = match (data.abroad, data.beasts) {
+            (true, true) => &t.keys_mounted,
+            (true, false) => &t.keys_abroad,
+            _ => &t.keys,
+        };
         p.text(28.0, 690.0, keys, 15, FAINT);
     }
 
@@ -1014,7 +1031,7 @@ impl RegionUi {
     fn first_action(&self, data: &RegionData) -> Option<String> {
         let (m, t) = (country::map(), country::words());
         if self.pick != data.here {
-            let (_, turns) = m.route(data.here, self.pick)?;
+            let turns = data.way_to(self.pick)?;
             let time = dungeon_core::road::duration(turns);
             Some(t.travel.replace("{duration}", &time))
         } else if !data.abroad {

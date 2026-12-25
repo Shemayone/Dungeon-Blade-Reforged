@@ -22,6 +22,7 @@ pub mod background;
 pub mod band;
 pub mod barrow_dead;
 pub(crate) mod barrows;
+pub mod beasts;
 pub mod below;
 pub mod blade;
 pub mod blood;

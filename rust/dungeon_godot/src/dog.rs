@@ -23,16 +23,16 @@ pub(crate) struct DogView {
     from: Vector2,
     since: f64,
     until: f64,
-    right: bool,
+    pub(crate) right: bool,
 }
 
-fn pixel(p: GridPos) -> Vector2 {
+pub(crate) fn pixel(p: GridPos) -> Vector2 {
     Vector2::new(p.x as f32, p.y as f32) * TILE
 }
 
 impl DogView {
     /// Where it is now, and whether it is on its way there.
-    fn place(&self, now: f64) -> Option<(Vector2, bool)> {
+    pub(crate) fn place(&self, now: f64) -> Option<(Vector2, bool)> {
         let to = pixel(self.at?);
         if now >= self.until {
             return Some((to, false));

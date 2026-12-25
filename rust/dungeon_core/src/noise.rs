@@ -158,6 +158,9 @@ pub enum Sound {
     DogWhine,
     /// A sheep, about nothing much.
     Bleat,
+    /// The looter's horse, and the mule.
+    Whinny,
+    Bray,
 }
 
 impl Sound {
@@ -230,6 +233,8 @@ impl Sound {
             Self::DogGrowl | Self::DogBark | Self::DogWhine => "a dog",
             Self::EmberHiss => "a hiss of embers",
             Self::Bleat => "a sheep",
+            Self::Whinny => "a horse",
+            Self::Bray => "a mule",
         }
     }
 }

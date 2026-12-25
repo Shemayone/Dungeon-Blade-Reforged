@@ -441,6 +441,7 @@ impl World {
                 return;
             }
             if !at_table {
+                self.food_from_the_bags();
                 self.dawn_after(reckoned, events);
             }
             reckoned += 1;
@@ -453,6 +454,7 @@ impl World {
             self.meat_turns(events);
             self.forage_turns(events);
             self.dog_at_dawn(at_table, events);
+            self.beasts_at_dawn(events);
             self.dawn_weather(events);
         }
     }

@@ -95,6 +95,7 @@ SECOND=(
   "spots spots spots 7"
   "homes homes homes 7"
   "dog dog dog 7"
+  "horses horses horses 7"
   "sky sky sky 7"
   "airs airs airs 7"
   "prowlers prowlers prowlers 7"

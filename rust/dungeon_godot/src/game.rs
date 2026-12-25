@@ -113,6 +113,7 @@ pub struct Game {
     sky: Option<crate::sky::Sky>,
     airs: crate::airs::Airs,
     pub(crate) dog: crate::dog::DogView,
+    pub(crate) beasts: crate::beasts::BeastViews,
     foreground: Option<Gd<Node2D>>,
     /// New looters wake in the field, not in camp: for the test scripts
     /// that go straight to a barrow.
@@ -203,6 +204,7 @@ P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 
 THINGS
 X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
+N: get up on a horse or a mule, get down, or whistle for one.
 L: light or put out.   K: chalk a mark.   E: search.   W: dig with a shovel.   Q: listen.   R: rest.
 D: speak to the Whisperer.   O: orders to hired hands.   Z: {magic}.   B: gather, brew and make, and read testaments.
 U: the journal.   C: character sheet.   Dialogue: number or click to reply, Esc to leave.
@@ -282,6 +284,7 @@ impl INode2D for Game {
             sky: None,
             airs: Default::default(),
             dog: Default::default(),
+            beasts: Default::default(),
             foreground: None,
             in_menu: true,
             save_dir: std::path::PathBuf::new(),
@@ -643,6 +646,8 @@ impl INode2D for Game {
         self.anim_time += delta;
         self.feedback.tick(delta as f32);
         self.dog.follow(self.world.dog_at(), self.anim_time);
+        self.beasts
+            .follow(&self.world.beasts_seen(), self.anim_time);
         // The film carries its own score, including when replayed from the title.
         if self.in_menu {
             let intro = self
@@ -1346,6 +1351,7 @@ impl INode2D for Game {
             }
         }
 
+        self.draw_beasts(&mut canvas, open_country);
         self.draw_dog(&mut canvas, open_country);
         // The Wyrm first: it is larger than its tile, and whoever stands
         // by it stays in view.
@@ -1394,7 +1400,9 @@ impl INode2D for Game {
         let p = player.tile;
         let at = Vector2::new(p.x as f32, p.y as f32) * TILE + player.offset;
         if !self.world.mistform() {
-            self.draw_looter(canvas.clone(), at, player.right, player.pose, beat);
+            let up = at + self.seat();
+            self.draw_looter(canvas.clone(), up, player.right, player.pose, beat);
+            self.draw_mount(&mut canvas, at, player.right);
         }
         if open_country {
             self.draw_leaves_over(&mut canvas, p, at);
@@ -1696,7 +1704,7 @@ impl Game {
         use dungeon_core::status::Stride;
         if self.sneaking {
             Stride::Sneak
-        } else if self.running {
+        } else if self.running && self.world.runs().is_ok() {
             Stride::Run
         } else {
             Stride::Walk
@@ -2753,6 +2761,29 @@ impl Game {
             self.world.qa_dog(&what.to_string());
         }
         GString::from(self.world.dog_state().as_str())
+    }
+
+    /// The looter's horses and mules, for the test scripts: does what is
+    /// asked (`World::qa_beasts`) and says how they are.
+    #[func]
+    fn horse_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            for event in self.world.qa_beasts(&what.to_string()) {
+                if let Event::Message(line) = event {
+                    self.log(&line);
+                }
+            }
+        }
+        GString::from(self.world.beasts_state().as_str())
+    }
+
+    /// How many tiles a beast is from the looter, for the test scripts.
+    #[func]
+    fn horse_beside(&self, i: i32) -> Vector2 {
+        let here = self.world.player().pos;
+        self.world.beast_at(i as usize).map_or(Vector2::ZERO, |at| {
+            Vector2::new((at.x - here.x) as f32, (at.y - here.y) as f32)
+        })
     }
 
     /// How many tiles the dog is from the looter, for the test scripts.
@@ -5956,6 +5987,10 @@ impl Game {
             Some((target, _)) => self.target_name(*target).to_string(),
             None if self.world.dog_at() == Some(pos) => dungeon_core::dog::words().name.clone(),
             None if pos == self.world.player().pos => words.yourself.clone(),
+            None if self.world.beast_on(pos).is_some() => {
+                let i = self.world.beast_on(pos).expect("asked just now");
+                self.world.beast_name(i).to_string()
+            }
             None if dig.is_some() => words.ground.clone(),
             None => words.water.clone(),
         };
@@ -8269,7 +8304,7 @@ impl Game {
                 Action::StepBack(dir)
             } else if self.sneaking {
                 Action::Sneak(dir)
-            } else if self.running {
+            } else if self.running && self.world.runs().is_ok() {
                 Action::Run(dir)
             } else {
                 Action::Move(dir)
@@ -8314,10 +8349,15 @@ impl Game {
                 }
                 None => self.log("You have nothing to light."),
             },
+            Key::J if !self.running && self.world.runs().is_err() => {
+                self.log(&self.world.runs().unwrap_err());
+            }
             Key::J => {
                 self.running = !self.running;
                 self.sneaking = false;
-                self.log(if self.running {
+                self.log(if self.running && self.world.riding().is_some() {
+                    "You give it its head: half the time a step for as long as its wind lasts, and heard further off."
+                } else if self.running {
                     "You run: half the time a step, a point of stamina each, and heard further off."
                 } else {
                     "You walk on at your usual pace."
@@ -8349,6 +8389,7 @@ impl Game {
                 }
             }
             Key::R => self.act(Action::Rest),
+            Key::N if !echo => self.act(self.world.mount_key()),
             Key::D if !echo => self.talk_to_ghost(),
             Key::V => self.act(Action::SetPace(self.world.chosen_pace().next())),
             Key::Q => self.act(Action::Listen),
@@ -9683,6 +9724,7 @@ impl Game {
         if looter.health.penalty() > 0 {
             stats.push("wounded".to_string());
         }
+        stats.extend(self.world.riding_line());
         RegionData {
             here,
             abroad,
@@ -9719,6 +9761,8 @@ impl Game {
             held,
             stats: stats.join("    "),
             phase: dungeon_core::light::day_phase(self.world.turn()),
+            pace: m.hexes().map(|h| self.world.hex_percent(h)).collect(),
+            beasts: !self.world.beasts().is_empty(),
             face: format!(
                 "player/{}_portrait",
                 self.world
@@ -9775,6 +9819,10 @@ impl Game {
             Key::KP_SUBTRACT | Key::MINUS => map.bind_mut().zoom_by(-1),
             Key::ENTER | Key::KP_ENTER if !echo => self.region_walk(),
             Key::R if !echo => self.country_rest(),
+            Key::N if !echo && abroad && !self.world.beasts().is_empty() => {
+                self.act(self.world.mount_key());
+                self.refresh_country();
+            }
             Key::G if !echo => self.country_forage(),
             Key::M if !echo && abroad => map.bind_mut().whole_map(),
             Key::ESCAPE | Key::F10 if !echo && abroad => self.open_menu(String::new()),
@@ -10873,7 +10921,7 @@ impl Game {
                 } else {
                     &trail.homeward
                 };
-                label.replace("{duration}", &dungeon_core::road::duration(self.world.trail_turns()))
+                label.replace("{duration}", &dungeon_core::road::duration(self.world.trail_ridden()))
             }
             InteractionTarget::Structure(s)
                 if action == Interaction::Talk

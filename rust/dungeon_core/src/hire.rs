@@ -1043,19 +1043,24 @@ impl World {
 
     /// Where a hand's pack is: on their back.
     pub fn pack_pos(&self, c: ContainerId) -> Option<GridPos> {
-        self.pack_of(c).and_then(|h| self.hand_pos(h))
+        match self.bags_of(c) {
+            Some(i) => self.beast_at(i),
+            None => self.pack_of(c).and_then(|h| self.hand_pos(h)),
+        }
     }
 
     /// Whether the looter can lay hands on a hand's pack: they must be
     /// standing beside it.
     pub fn pack_in_reach(&self, c: ContainerId) -> bool {
         self.pack_of(c).is_some_and(|h| self.hand_within(h, 1))
+            || self.bags_of(c).is_some_and(|i| self.bags_in_reach(i))
     }
 
     /// What a hand's pack will take, in tenths of a stone.
     pub fn pack_limit(&self, c: ContainerId) -> Option<u32> {
         self.pack_of(c)
             .map(|h| self.hire.hands[h].trade.def().carries * 10)
+            .or_else(|| Some(self.bags_limit(self.bags_of(c)?)))
     }
 
     pub fn pack_weight(&self, c: ContainerId) -> u32 {
@@ -1082,6 +1087,10 @@ impl World {
     ) -> bool {
         if !self.exceeds_pack_limit(c, item) {
             return false;
+        }
+        if let Some(i) = self.bags_of(c) {
+            events.push(Event::Message(self.beast_refuses(i)));
+            return true;
         }
         let h = self.pack_of(c).expect("a pack with a limit is a hand's");
         let line = pick(&mut self.play_rng, &text().hired.full);
