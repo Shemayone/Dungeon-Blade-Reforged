@@ -196,7 +196,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "dog", "horses", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "village", "jobs", "odrun", "save", "continue", "story", "threads", "after", "hints"]:
+	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "dog", "horses", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "sunk", "village", "jobs", "odrun", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
 	if scenario == "shares" or scenario == "silver" or scenario == "kept":
 		await _run_shares(scenario == "silver")
@@ -235,6 +235,9 @@ func _ready() -> void:
 		return
 	if scenario == "landmarks":
 		await _run_landmarks()
+		return
+	if scenario == "sunk":
+		await _run_sunk()
 		return
 	if scenario == "delves":
 		await _run_delves()
@@ -287,7 +290,7 @@ func _ready() -> void:
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "dog", "horses", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "village", "jobs", "odrun", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "dog", "horses", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "sunk", "village", "jobs", "odrun", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -2958,7 +2961,8 @@ func _run_wayside() -> void:
 	var line := ""
 	for n in 4:
 		line = game.wayside_line("tomb %d" % n)
-		if not line.begins_with("tombs %d " % (n + 1)):
+		# Another may come in sight on the way there.
+		if int(line.get_slice("tombs ", 1)) < n + 1:
 			return _fail("tomb %d is seen and marked: %s" % [n, line])
 		await _shot("wayside_tomb_%d" % n)
 		await _key(KEY_ENTER)
@@ -3102,6 +3106,73 @@ func _run_landmarks() -> void:
 	if not line.contains("fire true"):
 		return _fail("somebody sits at the fire: " + line)
 	await _shot("landmarks_guests")
+	await _finish()
+
+
+## The five sunk tombs: every floor from its stair and from the ledge, a
+## bridge crept over under the blades, a stone let go, a fall to the bottom,
+## and a grave that nothing marks.
+func _run_sunk() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.region_line("quiet")
+	game.restock_line("post")
+	game.sunk_line("unmarked")
+	game.sunk_line("notice")
+	await get_tree().create_timer(0.3).timeout
+	var line: String = game.sunk_line("")
+	if line.contains(" unmarked 0") or not line.ends_with("found 1"):
+		return _fail("a grave with no mound is noticed: " + line)
+	await _shot("sunk_unmarked")
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await _key(KEY_UP)
+	await _key(KEY_ENTER)
+	await get_tree().create_timer(0.15).timeout
+	await _stand_still()
+	var floors := [2, 3, 3, 3, 4]
+	for n in 5:
+		game.wayside_line("tomb %d" % (n + 4))
+		await get_tree().create_timer(0.2).timeout
+		await _shot("sunk_%d_map" % n)
+		await _key(KEY_ENTER)
+		line = game.sunk_line("")
+		if not line.begins_with("sunk Some("):
+			return _fail("tomb %d is there: %s" % [n, line])
+		game.wild_line("mound")
+		await get_tree().create_timer(0.3).timeout
+		await _shot("sunk_%d_ground" % n)
+		for k in floors[n]:
+			line = game.sunk_line("floor %d" % k)
+			if not line.contains("level %d " % (k + 2)) or not line.contains("StairsUp"):
+				return _fail("tomb %d has floor %d: %s" % [n, k, line])
+			line = game.sunk_line("ledge %d" % k)
+			await _key(KEY_KP_5)
+			await get_tree().create_timer(0.3).timeout
+			await _shot("sunk_%d_floor_%d" % [n, k])
+		if n == 2:
+			line = game.sunk_line("plate 0")
+			var way := KEY_RIGHT
+			await _key(way)
+			await get_tree().create_timer(0.3).timeout
+			line = game.sunk_line("")
+			print("the plate: " + line)
+			await _shot("sunk_stone")
+			for i in 6:
+				if not game.sunk_line("").contains("rolling 1"):
+					break
+				await _key(way)
+				await get_tree().create_timer(0.2).timeout
+				await _shot("sunk_stone_%d" % i)
+		game.sunk_line("bottom %d" % floors[n])
+		await _key(KEY_KP_5)
+		await get_tree().create_timer(0.3).timeout
+		await _shot("sunk_%d_bottom" % n)
+		game.wild_line("mound")
+		game.wild_line("rest")
+		await _up_to_the_map()
 	await _finish()
 
 
@@ -3712,6 +3783,8 @@ func _run_map() -> void:
 	# The dead on the way would interrupt travel. Any floor a dozen tiles
 	# off will do to walk to: where it lies depends on the field.
 	_alone_deep()
+	# So would a stone that rolls over them, or a blade.
+	game.sunk_line("still")
 	var passage := stair
 	for far in [12, 11, 13, 10, 14, 9]:
 		for way in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
@@ -3769,9 +3842,9 @@ func _run_map() -> void:
 		frames += 1
 		await get_tree().process_frame
 	print("walked back in ", frames, " frames: ", game.state_line())
+	await _shot("125_walked_back")
 	if _place() != near:
 		return _fail("the looter walks back by the way they know")
-	await _shot("125_walked_back")
 	print("state ", game.state_line())
 	await _finish()
 

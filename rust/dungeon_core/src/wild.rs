@@ -27,7 +27,7 @@ use crate::geom::GridPos;
 use crate::ground::{self, Place};
 use crate::map::Level;
 use crate::region::{rules, Shelf};
-use crate::wayside::{lone_tombs, Tomb};
+use crate::wayside::{all_tombs, Tomb};
 use crate::world::{Event, World};
 
 /// Where the open country begins on the shelf: past any field.
@@ -111,7 +111,7 @@ pub fn lone_cairns(seed: u64) -> BTreeMap<Hex, u8> {
 /// What the ground of a hexagon is made from, if it has a mound on it: its
 /// cairns, its lone tomb or its kept house.
 fn mounds_of(seed: u64, h: Hex) -> Option<FieldParams> {
-    let tomb = lone_tombs(seed).get(&h).copied();
+    let tomb = all_tombs(seed).get(&h).copied();
     let delve = kept_houses(seed).get(&h).copied();
     let cairns = lone_cairns(seed).get(&h).copied().unwrap_or(0);
     let mounds = if tomb.is_some() || delve.is_some() {
@@ -481,7 +481,7 @@ fn change_ground(
         // the one that has stood there all along.
         (Some(kept), Some(h))
             if kept.mounds.is_empty()
-                && (lone_tombs(seed).contains_key(&h) || kept_houses(seed).contains_key(&h)) =>
+                && (all_tombs(seed).contains_key(&h) || kept_houses(seed).contains_key(&h)) =>
         {
             make(seed, h, watch)
         }

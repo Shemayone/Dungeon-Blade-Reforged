@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 88;
+pub const VERSION: u32 = 89;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -128,7 +128,14 @@ const MIGRATIONS: &[Migration] = &[
     before_the_campfires,
     before_the_dog,
     before_the_horses,
+    before_the_engines,
 ];
+
+// The traps that go on working are appended, and the burials nothing marks:
+// ground made before has none. New kinds stand at the end of their lists.
+fn before_the_engines(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // The looter's horses and mules are appended: nobody has any yet. New kinds
 // stand at the end of their lists.
@@ -1217,6 +1224,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1276,6 +1284,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(87, crate::dog::Kennel);
     field!(87, crate::homes::Yard);
     field!(88, crate::beasts::Stable);
+    field!(89, crate::engines::Engines);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1537,6 +1546,9 @@ mod tests {
         if version < 88 {
             tail.extend(postcard::to_allocvec(&w.stable).unwrap());
         }
+        if version < 89 {
+            tail.extend(postcard::to_allocvec(&w.engines).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1773,6 +1785,18 @@ mod tests {
         assert_eq!(w.bush, crate::bushcraft::Bush::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 85, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_88_has_no_engines() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 88, None)).unwrap();
+        assert_eq!(w, old);
+        assert!(w.rolling_stones().is_empty() && w.sunk_here().is_none());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 88, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

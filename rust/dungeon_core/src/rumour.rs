@@ -564,7 +564,11 @@ impl World {
                 let live: Vec<usize> = (0..self.traps.len())
                     .filter(|t| {
                         let t = &self.traps[*t];
-                        !t.found && !t.disarmed && !t.sprung && t.kind != TrapKind::Ward
+                        !t.found
+                            && !t.disarmed
+                            && !t.sprung
+                            && t.kind != TrapKind::Ward
+                            && t.kind != TrapKind::Cracked
                     })
                     .filter(|t| self.place_said(self.traps[*t].pos).is_some())
                     .collect();
@@ -577,6 +581,7 @@ impl World {
                     let never: Vec<TrapKind> = TrapKind::ALL
                         .into_iter()
                         .filter(|k| *k != TrapKind::Ward && *k != TrapKind::Water)
+                        .filter(|k| !k.is_open_work() && *k != TrapKind::Cracked)
                         .filter(|k| !self.traps.iter().any(|t| t.kind == *k))
                         .collect();
                     self.pick(&never)?

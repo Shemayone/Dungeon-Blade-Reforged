@@ -1742,7 +1742,7 @@ mod tests {
             .roam
             .cairns
             .extend(crate::wild::lone_cairns(seed).into_keys());
-        while places(&w) < w.wild.roam.cairns.len() + 4 + 2 + 12 {
+        while places(&w) < w.wild.roam.cairns.len() + crate::wayside::Tomb::ALL.len() + 2 + 12 {
             let mut events = Vec::new();
             w.tale_for_a_round(&mut events);
             assert!(said(&events).starts_with("They ask where you have dug"));

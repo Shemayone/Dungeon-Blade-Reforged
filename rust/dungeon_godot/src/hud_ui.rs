@@ -708,6 +708,8 @@ fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
                 } else {
                     Color::from_rgba8(58, 96, 122, 255)
                 }
+            } else if tile == dungeon_core::Tile::Chasm {
+                Color::from_rgba8(16, 13, 20, 255)
             } else if let Some([r, g, b]) = growth_colour(tile) {
                 Color::from_rgba8(r, g, b, 255)
             } else if tile == dungeon_core::Tile::Path

@@ -174,6 +174,8 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     crate::burials::count_defences(&mut world);
     world.bogwalkers_turn();
     crate::barrow_dead::place(&mut world, seed);
+    crate::unmarked::place(&mut world, seed, params);
+    crate::engines::place(&mut world, seed);
     world
 }
 
@@ -616,7 +618,10 @@ pub(super) fn before_secrets(
     }
     if let Some(tomb) = tomb {
         let chief = chiefs.first().copied().flatten();
-        crate::wayside::lay_prize(&mut world, tomb, chief);
+        // A sunk tomb's lies at the bottom of it.
+        if tomb.def().sunk.is_none() {
+            crate::wayside::lay_prize(&mut world, tomb, chief);
+        }
         crate::remains::name_the_chief(&mut world, tomb, chief);
     }
     if let Some(lone) = params.lone {
@@ -650,6 +655,9 @@ pub(super) fn before_secrets(
     world.chain_the_princess();
     world.rng = after;
 
+    if let Some(tomb) = params.lone.and_then(|l| l.tomb) {
+        crate::shafts::dig(&mut world, seed, tomb);
+    }
     if params.lone.is_some() {
         world.build_camp_without_post(trailhead);
     } else {

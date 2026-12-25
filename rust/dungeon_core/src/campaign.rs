@@ -411,10 +411,6 @@ impl Bot {
     fn make_ready(&mut self, w: &mut World) -> u32 {
         self.acts = 0;
         let before = w.funds();
-        let hurt = w.player().health.wounds.iter().any(|_| true);
-        if hurt {
-            self.take_offer(w, Trader::Bonesetter, |_, d| d == Deal::Heal);
-        }
         // A weapon, if the last one was lost.
         self.rearm(w);
         if !armed(w) {
@@ -424,6 +420,11 @@ impl Bot {
                 }
             }
             self.rearm(w);
+        }
+        // Wounds close by themselves. A looter with bare hands stays poor.
+        let hurt = w.player().health.wounds.iter().any(|_| true);
+        if hurt {
+            self.take_offer(w, Trader::Bonesetter, |_, d| d == Deal::Heal);
         }
         // The dead under the barrows are bone: something blunt for them.
         let blunt = |w: &World| {
@@ -1271,6 +1272,14 @@ impl Bot {
                 };
                 if !w.is_passable(next) {
                     self.open_way(w, next);
+                }
+                // What is about to strike the next tile is let go by first.
+                for _ in 0..4 {
+                    let struck = w.struck_next();
+                    if w.over.is_some() || !struck.contains(&next) || struck.contains(&here) {
+                        break;
+                    }
+                    self.act(w, Action::Wait);
                 }
                 self.act(w, Action::Move(d));
                 // A trap found in the way: take it apart, or step on it

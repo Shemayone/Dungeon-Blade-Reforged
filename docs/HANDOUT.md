@@ -474,7 +474,7 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | Sorcery | ~~The Steady rite perk~~ (PR 97), ~~the later rites, a teacher at camp~~ (PR 102) | 11 | Must |
 | Sorcery | Ghost salt against the wraith; ~~Sever the thread at range~~ (the later rite, PR 102); salt and daylight as banes of a barrow lord; parley with a lord by rite | 10e | Should |
 | Road and day | ~~Trail encounters (one roll each way), the harder surface night table, weather at dawn (clear 3 in 6; rain, fog, wind 1 in 6 each, with the effects in the design's road-and-day table)~~ Done in PR 98 | 9, 10 | Must |
-| Field | Hidden buried mounds found by Detection; daylight down entrances and the collapse pit | 9 | Should |
+| Field | ~~Hidden buried mounds found by Detection~~ (`unmarked.rs`); daylight down entrances and the collapse pit | 9 | Should |
 | Field | ~~Lighting an unlit brazier~~ Done in PR 79 with the Smith-King's Forge | 9 | Must |
 | Field | ~~Deep water as a crossing~~ (swimming, PR 195); a ragged pit sprite | 9 | Should |
 | The dead | ~~Creatures using stairs; a wight following to another level and to the surface at night; parley with a wight~~ Done in PR 99 | 9, 10b | Must |
@@ -487,7 +487,7 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | The living | A gang that follows the player; trading or splitting a tomb with a friendly gang; surrender; ~~gangs and the dead fighting each other~~ (done, 24 December, `strife.rs`); tracking a gang by its marks | 10d | Should |
 | The living | A gang waiting outside a fresh dig; gangs selling rumours; a dead hired hand raised by the cult; cult cells raising what they kill; the bone heap striking gangs | 10d, 10e | Should |
 | Hired help | ~~Hands harmed by gas and traps~~ Done in PR 100 | 10d | Must |
-| Tools | ~~Rope splice; spikes from broken iron at the smithy; block and tackle, grapnel and plank; free climbing outside pits~~ Done in PR 101 (the plank as a bridge is not built: no map has a gap to cross) | 6, 11 | Should |
+| Tools | ~~Rope splice; spikes from broken iron at the smithy; block and tackle, grapnel and plank; free climbing outside pits~~ Done in PR 101 (the plank as a bridge is not built; the sunk tombs of `shafts.rs` have gaps now, all too wide for one plank) | 6, 11 | Should |
 | Puzzles | The fourth-tier false clue for the offering, light and lever vaults (built for the name vault only); a test for breaking a name seal by pickaxe and for a warden waking among statues | 11 | Should |
 | Lore | Whispers as a third source of a lord's name | 10e | Should |
 | Body | ~~Hunger and thirst: rations and the waterskin have no effect in play (found by the encyclopedia work, PR 76)~~ Done in PR 78 | 7, 8 | Must |
@@ -534,6 +534,20 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### Engines, chasms, sunk tombs and unmarked graves, 25 December 2026 (save 89)
+
+Petr asked for larger tombs "with some unique feeling traps or z level crossings", such as "narrow bridges crossing 4 z level pit, secret burial mounds, large stone ball rock that gets triggered by pressure plate once, arrows or darts trap, blades that visibly cuts on one tile per 3 turns for example". Built: `engines.rs`, `drop.rs`, `shafts.rs`, `unmarked.rs`, their files under `data`, `engines.rs` in the front end, two sheets by `tools/art/engines.py`, four articles, the smoke scenario `sunk`.
+
+- **The new traps are about where one stands, not about a roll.** The old ones ask for Detection and then for Dodge. These show what they will strike on the next move, hatched in red as a heavy blow is, so that whoever watches gets through unhurt. The roll is only for whoever is still there.
+- **A stone gives three or four turns.** It starts far behind whoever trod on the plate and does three tiles a turn, and the plate lies near enough to the end of the passage to get out by walking on at once.
+- **The dead walk into them.** They do not look, so a blade or a stone is a weapon for a looter who leads them there. Hired hands and the dog are left out of it: nobody should lose a companion to a trap they were only following past.
+- **Sneaking makes a crossing safe.** The price of a bridge is time, and being caught out there by an archer. Running, a load, wounds, darkness and blows are what make people fall. A fall hurts more by the storey, but one storey seldom kills.
+- **The way that lasts is always of stone.** Planks and cracked slabs are a second way beside it, so nobody is ever shut in at the bottom. A rope from the first edge passes everything by; it was left in on purpose, because carrying a rope that far is a choice too.
+- **Five tombs, each with its own chasm.** A round well, a crack, an upturned step pyramid, a pit with a pillar, and a shaft of four floors. A chasm that was put under any great barrow would have become furniture. They are placed after everything else that stands in the country, so nothing moved in games already begun.
+- **Unmarked graves are not counted.** Not on the map, not in the count of mounds, no rumours. The grass is greener, and a low sun helps.
+- **Blades, stones, arrows and fire are set in ordinary barrows and mazes too,** few to a mound or district, only in straight passages one tile wide.
+- **Owed:** nothing. Petr has not said how it plays.
 
 ### More weapons, 25 December 2026 (save 88)
 

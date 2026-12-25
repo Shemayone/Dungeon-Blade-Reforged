@@ -163,6 +163,16 @@ pub fn tile(c: &mut Gd<CanvasItem>, t: Tile, at: Vector2) {
             c.draw_rect(part(at, s, 0.15, 0.3, 0.3, 0.06), rgb(96, 130, 150));
             c.draw_rect(part(at, s, 0.55, 0.62, 0.3, 0.06), rgb(96, 130, 150));
         }
+        Tile::Chasm => c.draw_rect(full, rgb(8, 6, 10)),
+        Tile::Span { plank } => {
+            c.draw_rect(full, rgb(8, 6, 10));
+            let way = if plank {
+                rgb(140, 104, 66)
+            } else {
+                rgb(130, 122, 112)
+            };
+            c.draw_rect(part(at, s, 0.0, 0.2, 1.0, 0.5), way);
+        }
         Tile::Bog { variant } => {
             c.draw_rect(full, rgb(52, 74, 58));
             let x = 0.15 + 0.3 * (variant % 2) as f32;

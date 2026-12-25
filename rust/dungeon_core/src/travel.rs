@@ -221,6 +221,12 @@ impl World {
             ));
             return cost::FREE;
         }
+        // Nor under a blade, nor out over a drop, without thinking of it.
+        if self.under_a_work(there) || self.is_span(there) && !self.is_span(here) {
+            self.travel = None;
+            events.push(Event::Message(crate::engines::words().travel_stops.clone()));
+            return cost::FREE;
+        }
         let spent = self.player_step_walking(dir, events);
         let now = self.player().pos;
         let open_now = self.is_passable(there);

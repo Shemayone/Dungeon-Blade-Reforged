@@ -583,7 +583,7 @@ impl World {
             When::Trust(n) => s.trust >= *n,
             When::Deep => {
                 let level = self.player().pos.level;
-                level > MAZE && Some(level) != self.camp.level
+                level > MAZE && Some(level) != self.camp.level && self.sunk_here().is_none()
             }
             When::Any(all) => all.iter().any(|w| self.story_holds(w, returned)),
             When::All(all) => all.iter().all(|w| self.story_holds(w, returned)),

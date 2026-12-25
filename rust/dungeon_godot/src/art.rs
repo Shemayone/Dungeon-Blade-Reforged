@@ -1637,6 +1637,12 @@ impl Art {
             }
             TrapKind::Slab => ("obstacles/traps", 10 + gone_off),
             TrapKind::Ward => ("obstacles/traps", 12 + gone_off),
+            // Drawn by `engines.rs`, which knows how far they have got.
+            TrapKind::Pendulum
+            | TrapKind::RollingStone
+            | TrapKind::Volley
+            | TrapKind::GraveFire
+            | TrapKind::Cracked => return false,
         };
         self.blit_sheet(c, path, state * 2 + highlight as u32, at, false)
     }
