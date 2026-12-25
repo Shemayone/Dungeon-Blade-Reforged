@@ -2453,15 +2453,18 @@ func _run_wildlife() -> void:
 	await _key(KEY_I)
 	await _shot("wildlife_pack")
 	await _key(KEY_I)
-	for kind in ["rabbit", "fox", "boar", "deer", "wolf", "bear", "elk", "grouse", "duck"]:
+	for kind in ["rabbit", "fox", "boar", "deer", "wolf", "bear", "elk", "grouse", "duck", "sheep"]:
 		if game.wildlife_line("fell " + kind) == "no room":
 			return _fail("a dead %s has room to lie" % kind)
 	await get_tree().create_timer(0.3).timeout
 	line = game.wildlife_line("")
 	print("dead: ", line)
-	if not line.ends_with("dead 9"):
-		return _fail("nine animals lie dead: " + line)
+	if not line.ends_with("dead 10"):
+		return _fail("ten animals lie dead: " + line)
 	await _shot("wildlife_dead")
+	if game.wildlife_line("sheep 5 4") == "no room":
+		return _fail("there is room for a flock")
+	await _shot("wildlife_flock")
 	if game.wildlife_line("boar 1 -6") == "no room":
 		return _fail("there is room for a boar")
 	# On their feet and coming nearer, nobody goes unnoticed.

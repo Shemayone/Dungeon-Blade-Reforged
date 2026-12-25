@@ -2275,6 +2275,25 @@
             see_also: ["hunting", "duck", "snare"],
         ),
         (
+            id: "sheep",
+            kind: Creature,
+            lead: [
+                "Sheep graze in flocks of 4 to 7 on meadows, on the hills and on farmland. They belong to people in [[ashlode|the village]].",
+            ],
+            sections: [
+                (
+                    heading: "Behaviour",
+                    list: [
+                        "Sheep let a looter come within 3 tiles, and then run no further than about 12.",
+                        "A dog of the looter's own takes no notice of them.",
+                        "Each one killed takes 2 off what the village thinks of the looter, who saw it or not. Its notch is known.",
+                    ],
+                ),
+            ],
+            notes: ["A dead sheep gives 3 cuts of [[raw_meat|raw meat]] and a [[fleece]]. It takes 35 turns to butcher."],
+            see_also: ["hunting", "fleece"],
+        ),
+        (
             id: "duck",
             kind: Creature,
             lead: [
@@ -4329,6 +4348,15 @@
             see_also: ["hunting", "living_out"],
         ),
         (
+            id: "fleece",
+            kind: Item,
+            lead: [
+                "The wool of a [[sheep]] with the skin on, taken off whole with [[crafting|Crafting]] at Easy. The outfitter buys it at full value and asks nothing.",
+                "Three of them make a [[fur_blanket|blanket]] in 150 turns, with Crafting at Easy. Carried in the pack a fleece slows the cold down, as any hide or pelt does.",
+            ],
+            see_also: ["sheep", "living_out"],
+        ),
+        (
             id: "wolf_pelt",
             kind: Item,
             lead: [
@@ -4382,7 +4410,7 @@
             id: "fur_blanket",
             kind: Item,
             lead: [
-                "Skins sewn edge to edge. Whoever knows [[crafting|Crafting]] makes one in 150 turns from three [[rabbit_skin|rabbit skins]] and a [[deer_hide]] or a [[fox_pelt]].",
+                "Skins sewn edge to edge. Whoever knows [[crafting|Crafting]] makes one in 150 turns from three [[rabbit_skin|rabbit skins]] and a [[deer_hide]] or a [[fox_pelt]], or from three [[fleece|fleeces]].",
             ],
             sections: [
                 (
@@ -5880,6 +5908,7 @@
                         "Pine forest and oak wood have the most, about 20 herds to a hexagon. Oaks have more boar, pines more deer and foxes.",
                         "Every hexagon that borders on a wood has about half as many, most of them on the side nearest the trees. This includes the land round a burial field.",
                         "[[grouse|Grouse]] live on moor, hills and rock, [[duck|ducks]] by rivers and marsh, [[elk]] in pines and marsh, and rabbits on farmland too, with or without a wood near by.",
+                        "The [[sheep]] on the meadows, the hills and the farmland are somebody's.",
                         "A few hexagons have a pack of [[wolf|wolves]] or a [[bear]].",
                         "A hexagon keeps the same number of animals for the whole game. What runs over its edge is back the next morning. What is killed is replaced after two days for rabbits, six for deer and foxes, and eight for boar.",
                     ],

@@ -19,11 +19,13 @@
         ("pines", [(Elk, 2), (Grouse, 5)]),
         ("oaks", [(Grouse, 2)]),
         ("moor", [(Grouse, 6), (Rabbit, 3)]),
-        ("hills", [(Grouse, 4), (Rabbit, 2), (Fox, 1)]),
+        ("hills", [(Grouse, 4), (Rabbit, 2), (Fox, 1), (Sheep, 1)]),
         ("rock", [(Grouse, 3)]),
         ("marsh", [(Duck, 8), (Elk, 2)]),
         ("river", [(Duck, 7), (Rabbit, 2)]),
-        ("farm", [(Rabbit, 4)]),
+        ("farm", [(Rabbit, 4), (Sheep, 1)]),
+        // Flocks out at grass. They are somebody's.
+        ("meadow", [(Sheep, 3)]),
     ],
     // One pack or one bear to a hexagon, on so many in a hundred of these
     // grounds. Which ones they are is another matter in every game.
@@ -39,6 +41,10 @@
     startle: 3,
     // Tiles within which animals of a kind run together.
     herd: 9,
+    // Tiles from which a sheep is heard, and what killing one takes off the
+    // village's opinion of a looter.
+    bleats: 22,
+    sheep: 2,
     // Turns out of sight before one stops running.
     settle: 25,
 
@@ -67,6 +73,8 @@
          meat: 6, hide: ElkHide, turns: 70, print: Some(1)),
         (kind: Grouse, shy: 5, alert: 9, run: 22, stray: 4, back: 3,
          meat: 1, hide: Feathers, turns: 10),
+        (kind: Sheep, shy: 3, alert: 6, run: 12, stray: 7, back: 14,
+         meat: 3, hide: Fleece, turns: 35),
         (kind: Duck, shy: 7, alert: 9, run: 26, stray: 4, back: 3,
          meat: 1, hide: Feathers, turns: 10),
     ],

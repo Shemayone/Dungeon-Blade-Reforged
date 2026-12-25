@@ -130,7 +130,7 @@
         at: "{what} to the {way}",
         roof: "smoke over a roof",
         water: "water shining",
-        several: ("wolves", "bears", "wild boar", "elk", "a herd of deer"),
+        several: ("wolves", "bears", "wild boar", "elk", "a herd of deer", "a flock of sheep"),
     ),
     weave: ("Weave a withy trap", "{n} turns, out of the rods of this willow."),
     woven: "You cut the straightest rods, stick them in the turf in a ring and weave the rest round them. The second half goes better than the first.",

@@ -268,6 +268,7 @@ impl World {
                     && a.pos.level == at.level
                     && a.pos.distance(at) <= reach
                     && !dog.told.iter().any(|(told, _)| told == id)
+                    && a.kind != ActorKind::Sheep
                     && (a.kind.way().is_some()
                         || matches!(a.mind.state, State::Hunting | State::Investigating)
                             && a.kind.stats().is_some())

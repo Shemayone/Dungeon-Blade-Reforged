@@ -601,6 +601,7 @@ pub fn sound_id(sound: Sound, underground: bool) -> &'static str {
         Sound::DogGrowl => "dog_growl",
         Sound::DogBark => "dog_bark",
         Sound::DogWhine => "dog_whine",
+        Sound::Bleat => "bleat",
     }
 }
 

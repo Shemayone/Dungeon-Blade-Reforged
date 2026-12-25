@@ -1480,6 +1480,7 @@ impl World {
             ItemKind::BoarHide,
             ItemKind::FoxPelt,
             ItemKind::ElkHide,
+            ItemKind::Fleece,
             ItemKind::WolfPelt,
             ItemKind::BearPelt,
         ]

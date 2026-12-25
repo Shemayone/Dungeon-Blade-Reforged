@@ -476,6 +476,7 @@ fn carcass_sheet(what: Carcass) -> &'static str {
         Carcass::Elk => "creatures/elk",
         Carcass::Grouse => "creatures/grouse",
         Carcass::Duck => "creatures/duck",
+        Carcass::Sheep => "creatures/sheep",
     }
 }
 

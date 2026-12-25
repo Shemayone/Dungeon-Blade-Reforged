@@ -135,7 +135,7 @@ cloth at the neck, the `foul_skin` is slack and crusted.
 
 `tools/art/items_outdoors.py` draws what is lived on in the open country:
 `firewood`, `berries`, `mushrooms`, `raw_fish`, `roast_fish`, `smoked_meat`,
-`honeycomb` and `rod_and_line`. `tools/art/items_wilds.py` draws `elk_hide`,
+`honeycomb` and `rod_and_line`. `tools/art/items_wilds.py` draws `fleece`, `elk_hide`,
 `bear_pelt`, `wolf_pelt`, `feathers` the `snare`, the `withy_trap` and the `fur_blanket`.
 
 `tools/art/blade.py` draws everything of the Dungeon Blade: the items
@@ -315,7 +315,7 @@ carcass, and the third is the boar's charge. The game picks stag or hind by the
 animal's number. Run `python3 tools/art/wildlife.py` to redraw them.
 
 `tools/art/wildlife_more.py` draws the ones further out with the same five
-frames: `wolf.png`, `bear.png`, `elk.png`, `grouse.png` and `duck.png`. The
+frames: `wolf.png`, `bear.png`, `elk.png`, `grouse.png`, `duck.png` and `sheep.png`. The
 last frame goes by kind: a wolf with its head down, a bear on its hind legs, the
 others feeding.
 

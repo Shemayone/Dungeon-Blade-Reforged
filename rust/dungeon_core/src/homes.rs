@@ -304,12 +304,13 @@ static WORDS: LazyLock<HomeText> = LazyLock::new(|| {
 });
 
 /// What hunters bring, and nobody but the outfitter buys otherwise.
-const SKINS: [ItemKind; 8] = [
+const SKINS: [ItemKind; 9] = [
     ItemKind::DeerHide,
     ItemKind::BoarHide,
     ItemKind::FoxPelt,
     ItemKind::RabbitSkin,
     ItemKind::ElkHide,
+    ItemKind::Fleece,
     ItemKind::WolfPelt,
     ItemKind::BearPelt,
     ItemKind::Feathers,

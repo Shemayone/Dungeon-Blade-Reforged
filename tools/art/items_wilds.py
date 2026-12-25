@@ -50,6 +50,29 @@ SNARE = """
 ........kkmk....
 """
 
+
+
+def _fleece() -> str:
+    """Wool, rolled up with the skin inside and tied."""
+    rows = [["."] * 32 for _ in range(16)]
+    for x in range(3, 29):
+        top = 2 + (x < 5) + (x > 26) + (x * 7 % 5 == 0)
+        foot = 13 - (x < 5) - (x > 26) + (x * 5 % 4 == 0)
+        for y in range(top, foot):
+            # Curl beside curl, lit from above.
+            curl = (x + (y // 3) * 2) % 4 + y % 3
+            rows[y][x] = "J" if y > 10 or curl == 0 else "E" if curl > 4 or y > 8 else "F"
+        rows[top - 1][x] = rows[foot][x] = "k"
+    for y in range(4, 12):
+        rows[y][2] = rows[y][29] = "k"
+    for x in (10, 21):
+        for y in range(2, 13):
+            rows[y][x] = "I" if y % 3 else "k"
+    return "\n".join("".join(r) for r in rows)
+
+
+FLEECE = _fleece()
+
 WITHY = """
 ................
 ......kkkk......
@@ -121,6 +144,7 @@ def _blanket() -> str:
 WILDS = {
     "fur_blanket": (_blanket(), ("same",), (2, 1)),
     "withy_trap": (WITHY, ("same",), (1, 2)),
+    "fleece": (FLEECE, ("same",), (2, 1)),
     "elk_hide": (ELK_HIDE, ("same",), (2, 2)),
     "bear_pelt": (BEAR_PELT, ("same",), (2, 2)),
     "wolf_pelt": (WOLF_PELT, ("same",), (1, 2)),

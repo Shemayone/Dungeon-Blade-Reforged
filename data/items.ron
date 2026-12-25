@@ -80,6 +80,7 @@
     (id: Snare, name: "snare", category: Tool, size: (1, 1), weight: 2, price: 2),
     (id: WithyTrap, name: "withy trap", category: Tool, size: (1, 2), weight: 12, price: 2),
     (id: FurBlanket, name: "fur blanket", category: Tool, size: (2, 1), weight: 30, price: 14),
+    (id: Fleece, name: "fleece", category: Tool, size: (2, 1), weight: 25, price: 4),
     (id: RabbitSkin, name: "rabbit skin", category: Tool, size: (1, 1), weight: 2, price: 1),
     (id: Waterskin, name: "waterskin", category: Tool, size: (1, 1), weight: 10, price: 2),
     (id: WoodenMug, name: "wooden mug", category: Tool, size: (1, 1), weight: 2, price: 1),

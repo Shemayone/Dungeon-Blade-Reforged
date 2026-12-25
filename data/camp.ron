@@ -302,7 +302,7 @@
     witch_buys: [OrganJar, LiddedJar, BogHerbs, Woundwort, Vervain, Monkshood, PineResin, SpiderGland, GraveMold, Bones],
     // And these do for what a hunter brings in.
     game_buys: [
-        (Outfitter, [DeerHide, BoarHide, FoxPelt, RabbitSkin, ElkHide, WolfPelt, BearPelt, Feathers]),
+        (Outfitter, [DeerHide, BoarHide, FoxPelt, RabbitSkin, ElkHide, Fleece, WolfPelt, BearPelt, Feathers]),
         (Keeper, [RawMeat, RawFish, RoastFish, SmokedMeat, Honeycomb]),
     ],
 

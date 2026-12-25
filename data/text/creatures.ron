@@ -508,6 +508,18 @@
             death: "The bird comes down in a heap of black feathers.",
         ),
         (
+            id: "sheep",
+            name: "sheep",
+            plural: "sheep",
+            family: Beast,
+            tier: 1,
+            examine: "A sheep with a black face, chewing. It looks at you as if you had come about something.",
+            tell: "Turf bitten short, and wool on every thorn.",
+            lore: "Every sheep out here has somebody's cut in its ear. They will let you walk up to them. That's how you can tell nobody has robbed them yet.",
+            heard: ["A sheep bleats {dir}, and another one agrees.", "Somewhere {dir} something is tearing up grass."],
+            death: "The sheep folds its front legs, and then the others.",
+        ),
+        (
             id: "duck",
             name: "duck",
             plural: "ducks",

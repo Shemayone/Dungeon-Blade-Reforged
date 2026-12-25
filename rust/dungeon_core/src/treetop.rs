@@ -44,16 +44,17 @@ pub(crate) struct TreeWords {
     roof: String,
     water: String,
     /// More than one of each of [`BEASTS`].
-    several: [String; 5],
+    several: [String; 6],
 }
 
 /// The animals that are told of from up there.
-const BEASTS: [ActorKind; 5] = [
+const BEASTS: [ActorKind; 6] = [
     ActorKind::Wolf,
     ActorKind::Bear,
     ActorKind::Boar,
     ActorKind::Elk,
     ActorKind::Deer,
+    ActorKind::Sheep,
 ];
 
 /// Whether a tree has branches to go up by.

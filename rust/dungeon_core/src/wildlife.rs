@@ -52,6 +52,8 @@ struct Rules {
     clear: u32,
     startle: i32,
     herd: u32,
+    bleats: u32,
+    sheep: i8,
     settle: u64,
     ways: Vec<Way>,
     stands: Vec<Stand>,
@@ -139,6 +141,7 @@ struct Words {
     wolves_go: String,
     wolves_to_a_sleeper: String,
     fox_kills: String,
+    marked: String,
     no_edge: String,
     out_of_reach: String,
     taken: String,
@@ -210,10 +213,11 @@ pub enum Carcass {
     Elk,
     Grouse,
     Duck,
+    Sheep,
 }
 
 impl Carcass {
-    pub const ALL: [Carcass; 10] = [
+    pub const ALL: [Carcass; 11] = [
         Self::Stag,
         Self::Hind,
         Self::Rabbit,
@@ -224,6 +228,7 @@ impl Carcass {
         Self::Elk,
         Self::Grouse,
         Self::Duck,
+        Self::Sheep,
     ];
 
     fn kind(self) -> ActorKind {
@@ -237,6 +242,7 @@ impl Carcass {
             Self::Elk => ActorKind::Elk,
             Self::Grouse => ActorKind::Grouse,
             Self::Duck => ActorKind::Duck,
+            Self::Sheep => ActorKind::Sheep,
         }
     }
 
@@ -266,8 +272,9 @@ pub struct Wildlife {
 }
 
 impl ActorKind {
-    /// The wild animals, which live by the rules of this module.
-    pub const WILD: [ActorKind; 9] = [
+    /// The wild animals, which live by the rules of this module, and the
+    /// sheep, which belong to somebody and do so all the same.
+    pub const WILD: [ActorKind; 10] = [
         Self::Deer,
         Self::Rabbit,
         Self::Fox,
@@ -277,6 +284,7 @@ impl ActorKind {
         Self::Elk,
         Self::Grouse,
         Self::Duck,
+        Self::Sheep,
     ];
 
     /// How an animal of the woods lives. None for anything else.
@@ -510,7 +518,7 @@ impl World {
                     .filter(|&(x, y)| level.tile(x, y).growth().is_some())
                     .count() as i32;
                 let cover = match kind {
-                    ActorKind::Rabbit | ActorKind::Grouse => -trees,
+                    ActorKind::Rabbit | ActorKind::Grouse | ActorKind::Sheep => -trees,
                     ActorKind::Duck => self.water_about(at) * 2,
                     ActorKind::Fox => 0,
                     _ => trees.min(20),
@@ -787,6 +795,15 @@ impl World {
     /// A few steps about, and most of the time none.
     fn beast_grazes(&mut self, id: ActorId, way: &Way, events: &mut Vec<Event>) -> u32 {
         let mut rng = self.whim(id);
+        if way.kind == ActorKind::Sheep && rng.percent(1) {
+            let at = self.actor(id).pos;
+            if at.distance(self.player().pos) <= RULES.bleats {
+                events.push(Event::Sound {
+                    sound: Sound::Bleat,
+                    at,
+                });
+            }
+        }
         if rng.percent(18) {
             let (dx, dy) = rng.choose(&Dir8::ALL).delta();
             let to = self.actor(id).pos.offset(dx, dy);
@@ -1106,6 +1123,12 @@ impl World {
 
     // ---- what is to be had of them -----------------------------------------
 
+    /// Every sheep out here is somebody's, and the village knows whose.
+    pub(crate) fn a_sheep_is_killed(&mut self, events: &mut Vec<Event>) {
+        say(events, &WORDS.marked);
+        self.village_thinks(-RULES.sheep, events);
+    }
+
     /// An animal has been brought down, by whoever or whatever.
     pub(crate) fn beast_falls(&mut self, id: ActorId, at: GridPos) {
         let kind = self.actor(id).kind;
@@ -1119,6 +1142,7 @@ impl World {
             ActorKind::Elk => Carcass::Elk,
             ActorKind::Grouse => Carcass::Grouse,
             ActorKind::Duck => Carcass::Duck,
+            ActorKind::Sheep => Carcass::Sheep,
             _ => Carcass::Boar,
         };
         let today = self.today();
@@ -1585,6 +1609,22 @@ mod tests {
         let (w, _) = walker(3, bare);
         assert_eq!(count(&w, ActorKind::Deer) + count(&w, ActorKind::Boar), 0);
         assert!(count(&w, ActorKind::Grouse) > 0);
+    }
+
+    #[test]
+    fn sheep_belong_to_somebody() {
+        let (w, _) = walker(7, hexagon("meadow"));
+        assert!(count(&w, ActorKind::Sheep) >= 12);
+        let mut w = alone(7);
+        let ewe = put(&mut w, ActorKind::Sheep, 2);
+        let thought = w.village_word();
+        let mut events = Vec::new();
+        w.hurt_creature(ewe, 9, &mut events);
+        assert!(!w.actor(ewe).alive);
+        assert!(said(&events, &WORDS.marked));
+        assert_eq!(w.village_word(), thought - RULES.sheep);
+        let mut dead = w.structures().map(|(_, s)| s.kind);
+        assert!(dead.any(|k| k == StructureKind::Carcass(Carcass::Sheep)));
     }
 
     #[test]

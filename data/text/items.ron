@@ -158,6 +158,8 @@
          examine: "A straight pole, a twisted line and a hook bent from a pin. A piece of cork tells you when to pull."),
         (id: "elk_hide", name: "elk hide", plural: "elk hides", noun: "Hide",
          examine: "Thick, grey-brown, and big enough to sleep in with the neck left over. Two people can cover a boat with one."),
+        (id: "fleece", name: "fleece", plural: "fleeces", noun: "Fleece",
+         examine: "Greasy, heavy, full of thistle heads, and warm the moment you put a hand in it."),
         (id: "wolf_pelt", name: "wolf pelt", plural: "wolf pelts", noun: "Pelt",
          examine: "Grey, with a black stripe down the back and two holes for the eyes. The hair is hollow, and frost does not stick to it."),
         (id: "bear_pelt", name: "bear pelt", plural: "bear pelts", noun: "Pelt",

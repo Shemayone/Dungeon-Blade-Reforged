@@ -1092,6 +1092,7 @@ fn item_group(kind: ItemKind) -> &'static str {
             | K::FoxPelt
             | K::RabbitSkin
             | K::ElkHide
+            | K::Fleece
             | K::WolfPelt
             | K::BearPelt
             | K::Feathers

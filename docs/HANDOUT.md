@@ -535,6 +535,20 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Somebody's sheep, 25 December 2026 (save 87)
+
+- **Built:** `ActorKind::Sheep` and `Carcass::Sheep` in `wildlife.rs`, `ItemKind::Fleece`, the recipe `FleeceBlanket`, a bleat, the pictures from `wildlife_more.py` and `items_wilds.py`, the articles "Sheep" and "Fleece".
+- **The words on the meadow spoke of sheep and there were none.** Flocks of four to seven now graze on meadows, three to a hexagon, and one on the hills and on farmland. They let a looter come within 3 tiles and run 12.
+- **They are the easiest meat in the country, and the dearest.** Every one has a notch in its ear. Killing one takes 2 off the village's opinion, on a scale from -10 to 10, whether anybody saw it or not. The same opinion sets prices and beds, so a looter who eats mutton for a week is turned away at the alehouse.
+- **Three cuts of meat and a fleece,** which the outfitter buys for 4 silver without asking. Three fleeces make a blanket.
+- **The looter's dog lets them be.** He neither points at them nor hunts them.
+
+### Farmland and water, 25 December 2026
+
+- **Built:** the furrows in `tools/art/moor.py`, `Life::Glint`, `Life::Rise` and `Life::Crow` in the front end's `airs.rs`. Looks only.
+- **Bare ploughland was a sheet of stripes.** The furrows are softer and bend a little, clods and stones lie on them, and crows walk there until somebody comes within six tiles.
+- **Water moves.** Light runs along it by day, and now and then a fish rises in the deep.
+
 ### The rock has height, 25 December 2026
 
 - **Built:** three sets in `surface/crag.png` from `tools/art/growth.py`, `art::storeys`, plants on the ledges. Looks only: rock is rock, and nobody walks on it.
