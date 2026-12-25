@@ -1,9 +1,13 @@
-"""What weather leaves on bare rock and on the old road (rust flora.rs).
+"""What weather, beasts and time leave on the ground (rust flora.rs).
 
-surface/worn.png  frames of 64 by 64, two tiles a side, six across. The rows:
+surface/worn.png  frames of 64 by 64, two tiles a side, six across
+and each of the six drawn twice. The rows:
 rock, with lichen, cracks, a pool of rain and moss in its hollows; the highest
-rock, with old snow and cracks full of it; and the road, with grass between
-the flags, puddles in the ruts, and places where the flags are gone.
+rock, with old snow and cracks full of it; the road, with grass between the
+flags, puddles in the ruts, and places where the flags are gone; turf, with
+molehills, a warren, a wet hollow, sunken stones, a ring of mushrooms and a
+bare scrape; and the floor of a wood, with an anthill, roots, moss, a drift
+of leaves and a sett.
 
     ONLY=worn python3 tools/art/build.py --extra
 """
@@ -165,16 +169,202 @@ def gone(r):
     return image
 
 
+def shade(d, x, y, wide, tall=3):
+    d.ellipse((x - wide, y - tall, x + wide, y + tall), fill=(13, 17, 22, 100))
+
+
+def heap(d, r, x, y, wide, tall, tones):
+    """A small mound of loose stuff, its light from the left."""
+    shade(d, x + 2, y, wide + 2)
+    for row in range(tall + 1):
+        t = row / tall
+        half = wide * (1 - (1 - t) ** 2.2) ** 0.5 if t else 1
+        for u in range(int(-half), int(half) + 1):
+            k = 2.6 - u / wide * 1.5 - t * 0.9 + r.uniform(-0.9, 0.9)
+            d.point((x + u, y - tall + row), fill=tones[int(min(len(tones) - 1, max(0, k)))])
+
+
+def molehills(r):
+    image = Image.new("RGBA", (SIDE, SIDE))
+    d = ImageDraw.Draw(image)
+    x, y = r.randint(10, 18), r.randint(16, 24)
+    hills = []
+    for _ in range(r.randint(4, 6)):
+        hills.append((min(56, x), min(56, y)))
+        x += r.randint(6, 13)
+        y += r.randint(-5, 12)
+    for x, y in sorted(hills, key=lambda p: p[1]):
+        heap(d, r, x, y, r.randint(4, 6), r.randint(4, 5), SOIL[:5])
+        for _ in range(4):
+            u = x + r.randint(-8, 8)
+            d.point((u, y + r.randint(0, 2)), fill=SOIL[r.randint(2, 4)])
+    return image
+
+
+def burrow(d, r, x, y, wide, tones):
+    """A hole in a bank, and what has been thrown out of it."""
+    for _ in range(wide * 9):
+        a, q = r.uniform(-0.2, pi + 0.2), r.random() ** 0.6
+        u, v = x + cos(a) * q * wide * 1.6, y + 2 + abs(sin(a)) * q * wide * 0.9
+        d.line((u, v, u + 1, v), fill=tones[r.randint(1, len(tones) - 1)])
+    d.ellipse((x - wide, y - wide * 0.8, x + wide, y + wide * 0.5), fill=tones[0])
+    d.ellipse((x - wide + 1, y - wide * 0.8 + 1, x + wide - 1, y + wide * 0.4), fill=STONE[0])
+    d.arc((x - wide - 1, y - wide * 0.8 - 1, x + wide + 1, y + wide * 0.6), 190, 350, fill=TURF[6])
+
+
+def warren(r):
+    image = Image.new("RGBA", (SIDE, SIDE))
+    d = ImageDraw.Draw(image)
+    holes = [(r.randint(12, 24), r.randint(16, 24)), (r.randint(38, 50), r.randint(20, 32)), (r.randint(20, 40), r.randint(40, 48))]
+    for x, y in holes:
+        burrow(d, r, x, y, r.randint(4, 5), SOIL[2:6])
+    for _ in range(14):
+        x, y = r.randint(8, 56), r.randint(14, 58)
+        d.point((x, y), fill=SOIL[0])
+    return image
+
+
+def hollow(r):
+    """Where the rain stands after the rest has dried, and rushes with it."""
+    image = water(r, 19, 11, TURF[1])
+    d = ImageDraw.Draw(image)
+    for _ in range(r.randint(9, 13)):
+        a = r.uniform(0, 2 * pi)
+        x, y = int(32 + cos(a) * r.uniform(15, 22)), int(34 + sin(a) * r.uniform(9, 13))
+        for k in range(-2, 3):
+            high = r.randint(6, 12)
+            d.line((x + k, y, x + k + k * high // 9, y - high), fill=TURF[r.randint(3, 8)])
+        if r.random() < 0.4:
+            d.line((x, y - 10, x, y - 8), fill=SOIL[2])
+    return image
+
+
+def sunken(r):
+    image = Image.new("RGBA", (SIDE, SIDE))
+    d = ImageDraw.Draw(image)
+    for y in sorted(r.randint(16, 54) for _ in range(r.randint(4, 6))):
+        x, wide, tall = r.randint(12, 52), r.randint(5, 11), r.randint(3, 5)
+        d.ellipse((x - wide, y - tall + 1, x + wide, y + tall + 1), fill=TURF[1])
+        d.ellipse((x - wide + 1, y - tall, x + wide - 1, y + tall), fill=STONE[4])
+        d.arc((x - wide + 1, y - tall, x + wide - 1, y + tall), 150, 290, fill=STONE[7])
+        for _ in range(wide):
+            u, v = x + r.randint(-wide + 2, wide - 2), y + r.randint(-tall + 2, tall - 1)
+            d.line((u, v, u + 2, v), fill=r.choice((STONE[3], STONE[5], TURF[4])))
+        tuft(d, r, x + r.randint(-wide, wide), y + tall + 1, r.randint(4, 7), 4)
+    return image
+
+
+def ring(r):
+    """The grass is darker where the mushrooms go, and they go outward."""
+    a = np.zeros((SIDE, SIDE, 4), np.uint8)
+    y, x = np.mgrid[0:SIDE, 0:SIDE]
+    far = np.hypot((x - 32) / 25, (y - 33) / 18)
+    grain = np.random.default_rng(r.randrange(1 << 30)).random((SIDE, SIDE))
+    dots(a, (abs(far - 0.88) < 0.14) & (grain < 0.55), TURF[3])
+    dots(a, (abs(far - 0.88) < 0.09) & (grain < 0.35), TURF[2])
+    image = Image.fromarray(a)
+    d = ImageDraw.Draw(image)
+    caps = [k * 2 * pi / 17 + r.uniform(-0.12, 0.12) for k in range(17) if r.random() < 0.8]
+    for angle in sorted(caps, key=sin):
+        u, v = int(32 + cos(angle) * 23), int(33 + sin(angle) * 16.5)
+        d.line((u, v, u, v - 2), fill="#cfc4a4")
+        d.line((u - 1, v - 3, u + 1, v - 3), fill="#e6d9b4")
+        d.point((u + 1, v - 3), fill="#a58d63")
+        d.point((u + 1, v), fill=TURF[1])
+    return image
+
+
+def scrape(r):
+    """Where something heavy likes to lie."""
+    image = gone(r)
+    d = ImageDraw.Draw(image)
+    for _ in range(5):
+        x, y = r.randint(18, 46), r.randint(24, 44)
+        d.line((x, y, x + r.randint(3, 7), y - 1), fill=SOIL[4])
+    return image
+
+
+NEEDLES = ["#2a1c14", "#45301e", "#65482a", "#87643a", "#a98350"]
+
+
+def anthill(r):
+    image = Image.new("RGBA", (SIDE, SIDE))
+    d = ImageDraw.Draw(image)
+    x, y = 31, 48
+    heap(d, r, x, y, 18, 23, NEEDLES)
+    for _ in range(70):
+        u, v = x + r.gauss(0, 8), y - abs(r.gauss(4, 6))
+        if abs(u - x) < 17 and v > y - 21 + abs(u - x):
+            d.line((u, v, u + r.choice((-2, 2)), v + 1), fill=NEEDLES[r.randint(1, 4)])
+    # Its people, and the road they keep.
+    for _ in range(26):
+        d.point((x + r.gauss(0, 7), y - r.uniform(2, 17)), fill=STONE[0])
+    for k in range(12):
+        d.point((x + 14 + k * 1.4, y + 2 + sin(k * 0.8) * 1.5 + k * 0.4), fill=STONE[0])
+    for u in (x - 17, x + 15, x - 8):
+        d.line((u, y + 2, u - 1, y - r.randint(3, 6)), fill=TURF[6])
+    return image
+
+
+def roots(r):
+    image = Image.new("RGBA", (SIDE, SIDE))
+    d = ImageDraw.Draw(image)
+    for _ in range(r.randint(4, 5)):
+        x, y, angle = r.uniform(8, 24), r.uniform(12, 52), r.uniform(-0.5, 0.5)
+        long = r.randint(24, 38)
+        for step in range(long):
+            wide = 1 + int(min(2.4 * (1 - step / long), step / 3))
+            u, v = x + cos(angle), y + sin(angle) * 0.8
+            if not (3 < u < 60 and 5 < v < 58):
+                break
+            # Now and then it dives.
+            if step % 13 != 11:
+                d.line((u, v + 1, u, v + wide), fill=NEEDLES[0])
+                d.line((u, v - wide + 1, u, v), fill=NEEDLES[3 if wide > 1 else 2])
+                d.point((u, v - wide + 1), fill=NEEDLES[4])
+            x, y = u, v
+            angle = max(-0.9, min(0.9, angle + r.uniform(-0.3, 0.3)))
+    return image
+
+
+def leaf_drift(r):
+    a = np.zeros((SIDE, SIDE, 4), np.uint8)
+    deep = pool(r, r.uniform(20, 26), r.uniform(12, 17))
+    image = Image.fromarray(a)
+    d = ImageDraw.Draw(image)
+    tones = ("#5c3318", "#8a4c1e", "#b5702a", "#d19a3e", "#7b2f1c")
+    for _ in range(620):
+        x, y = r.randint(2, 60), r.randint(2, 60)
+        if deep[y, x] > r.uniform(0, 0.35):
+            d.line((x, y, x + r.randint(1, 2), y - r.randint(0, 1)), fill=r.choice(tones))
+            d.point((x + 1, y + 1), fill="#33200f")
+    return image
+
+
+def sett(r):
+    image = Image.new("RGBA", (SIDE, SIDE))
+    d = ImageDraw.Draw(image)
+    for y in sorted(((22, 13), (38, 44)), key=lambda p: p[0]):
+        burrow(d, r, y[1] + r.randint(-3, 3), y[0], r.randint(6, 7), SOIL[1:6])
+    return image
+
+
 ROWS = (
     (lichen, crack, moss, lichen, lambda r: water(r, 17, 11, STONE[3]), crack),
     (drift, lambda r: crack(r, SNOW[1]), drift, crack, drift, lichen),
     (between, gone, between, lambda r: water(r, 15, 8, SOIL[1]), between, lambda r: water(r, 20, 7, SOIL[1])),
+    (molehills, warren, hollow, sunken, ring, scrape),
+    (anthill, roots, moss, leaf_drift, sett, moss),
 )
 
 
 def build():
-    sheet = Image.new("RGBA", (SIDE * 6, SIDE * len(ROWS)))
+    sheet = Image.new("RGBA", (SIDE * 12, SIDE * len(ROWS)))
     for row, draws in enumerate(ROWS):
-        for n, draw in enumerate(draws):
-            sheet.paste(draw(Random(9300 + row * 10 + n)), (n * SIDE, row * SIDE))
+        for n, draw in enumerate(draws * 2):
+            image = draw(Random(9300 + row * 20 + n))
+            if n > 5:
+                # Mirrored, or two of a kind would lean the same way.
+                image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            sheet.paste(image, (n * SIDE, row * SIDE))
     return {"surface/worn.png": sheet}

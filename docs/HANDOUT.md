@@ -535,10 +535,11 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
-### Bare rock and the old road, 25 December 2026 (save 87)
+### Bare rock, the old road and what is trodden past, 25 December 2026 (save 87)
 
 - **The tops of the rock and the road were the emptiest ground there was.** Rock now has lichen, cracks, pools of rain and moss in its hollows, the highest storey old snow; the road has grass between its flags, puddles in the ruts and places where the flags have been carried off (`worn` in the front end's `flora.rs`, `tools/art/worn.py`).
-- **Looks only.** Each picture lies over two tiles each way and comes from the place alone, so nothing is saved and two chunks agree along their edge. It is left out where the square is not level or not all road.
+- **Looks only.** Each picture lies over two tiles each way and comes from the place alone, so nothing is saved and two chunks agree along their edge. It is left out where the square is not level or not all of one kind.
+- **Turf and the floor of the woods have a few things as well:** molehills, a warren, a wet hollow with rushes, sunken stones, a ring of mushrooms and a bare scrape on the one; an anthill, roots, moss, a drift of leaves and a sett on the other. One square in eight of turf has one and one in five under trees, so the open moor stays open.
 
 ### Three more meetings on the way, and a stew, 25 December 2026 (save 87)
 

@@ -650,17 +650,17 @@ impl Art {
                 let source = crag_frame(&high, storey, pos);
                 self.part_of(c, "surface/crag", source, corner, within, tint);
             }
+            let row = if high[0] > 2 {
+                Worn::HighRock
+            } else {
+                Worn::Rock
+            };
             // The square has to be level, or a crack would run over an edge.
-            if worn_look(x, y).is_some()
+            if worn_look(row, x, y).is_some()
                 && worn_square(x, y)
                     .iter()
                     .all(|&(x, y)| storeys(level, x, y) == high[0])
             {
-                let row = if high[0] > 2 {
-                    Worn::HighRock
-                } else {
-                    Worn::Rock
-                };
                 let up = Vector2::new(0., 4. + TILE - CRAG.y - (high[0] - 1) as f32 * STOREY);
                 let top = pos.to_vector2() * TILE + up;
                 self.worn(c, row, (x, y), top, within, tint);

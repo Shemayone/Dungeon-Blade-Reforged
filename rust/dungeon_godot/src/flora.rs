@@ -3,7 +3,7 @@
 //! asked of `dungeon_core::flora`; the pictures come from
 //! `tools/art/undergrowth.py`.
 
-use dungeon_core::{ground::Crop, GridPos, Level, Tile, World};
+use dungeon_core::{ground::Crop, Cover, GridPos, Level, Tile, World};
 use godot::classes::CanvasItem;
 use godot::prelude::*;
 
@@ -19,16 +19,29 @@ pub(crate) enum Worn {
     Rock,
     HighRock,
     Road,
+    Turf,
+    Litter,
 }
 
-/// Which of the six frames of a row lies on the square of tiles that this
-/// one belongs to, if any does: more than half of the squares have one.
-pub(crate) fn worn_look(x: i32, y: i32) -> Option<i32> {
+impl Worn {
+    /// Of a hundred squares, how many have one of its pictures.
+    fn share(self) -> u32 {
+        match self {
+            Worn::Rock | Worn::HighRock | Worn::Road => 58,
+            Worn::Turf => 13,
+            Worn::Litter => 22,
+        }
+    }
+}
+
+/// Which of the twelve frames of a row lies on the square of tiles that this
+/// one belongs to, if any does.
+pub(crate) fn worn_look(row: Worn, x: i32, y: i32) -> Option<i32> {
     let (u, v) = (x.div_euclid(WORN) as u32, y.div_euclid(WORN) as u32);
     let mut n = u.wrapping_mul(0x9E37_79B1) ^ v.wrapping_mul(0x85EB_CA77);
     n = (n ^ (n >> 15)).wrapping_mul(0xC2B2_AE3D);
-    let n = (n ^ (n >> 13)) % 100;
-    (n < 58).then_some((n % 6) as i32)
+    n ^= n >> 13;
+    (n % 100 < row.share()).then_some((n / 100 % 12) as i32)
 }
 
 /// The tiles of the square that this one belongs to.
@@ -99,7 +112,7 @@ impl Art {
         within: Rect2,
         tint: Color,
     ) {
-        let Some(look) = worn_look(x, y) else {
+        let Some(look) = worn_look(row, x, y) else {
             return;
         };
         let (col, line) = (
@@ -187,10 +200,33 @@ impl Art {
         }
         let level = world.current_level();
         let road = |x, y| level.in_bounds(x, y) && level.tile(x, y) == Tile::Path;
+        // Bare turf or the floor of a wood, with nothing on it.
+        let floor = |x, y| {
+            let p = GridPos::new(0, x, y);
+            let cell = level.cell(x, y).filter(|c| c.structures.is_empty())?;
+            let row = match (cell.tile, cell.tile.cover()) {
+                (Tile::Grass { .. }, None | Some(Cover::HighTurf)) => Worn::Turf,
+                (_, Some(Cover::Bracken)) => Worn::Litter,
+                _ => return None,
+            };
+            let wild =
+                world.on_open_land(p) && world.village_tile(p).is_none() && !world.on_game_trail(p);
+            wild.then_some(row)
+        };
         for y in area.position.y..area.end().y {
             for x in area.position.x..area.end().x {
-                if worn_square(x, y).iter().all(|&(x, y)| road(x, y)) {
-                    self.worn(c, Worn::Road, (x, y), corner(x, y), within, Color::WHITE);
+                let square = worn_square(x, y);
+                let row = if square.iter().all(|&(x, y)| road(x, y)) {
+                    Some(Worn::Road)
+                } else {
+                    // The quick question first.
+                    [Worn::Turf, Worn::Litter].into_iter().find(|row| {
+                        worn_look(*row, x, y).is_some()
+                            && square.iter().all(|&(x, y)| floor(x, y) == Some(*row))
+                    })
+                };
+                if let Some(row) = row {
+                    self.worn(c, row, (x, y), corner(x, y), within, Color::WHITE);
                 }
             }
         }
@@ -250,16 +286,22 @@ mod tests {
 
     #[test]
     fn a_square_of_worn_ground_is_one_picture() {
-        let mut worn = 0;
-        for (x, y) in (0..1600).map(|n| (n % 40 - 20, n / 40 - 20)) {
-            let square = worn_square(x, y);
-            assert!(square.contains(&(x, y)));
-            for (u, v) in square {
-                assert_eq!(worn_look(u, v), worn_look(x, y));
-                assert_eq!(worn_square(u, v), square);
+        for row in [Worn::Rock, Worn::Road, Worn::Turf, Worn::Litter] {
+            let mut worn = 0;
+            for (x, y) in (0..1600).map(|n| (n % 40 - 20, n / 40 - 20)) {
+                let square = worn_square(x, y);
+                assert!(square.contains(&(x, y)));
+                for (u, v) in square {
+                    assert_eq!(worn_look(row, u, v), worn_look(row, x, y));
+                    assert_eq!(worn_square(u, v), square);
+                }
+                worn += i32::from(worn_look(row, x, y).is_some());
             }
-            worn += i32::from(worn_look(x, y).is_some());
+            let share = row.share() as i32 * 16;
+            assert!(
+                (share / 2..share * 2).contains(&worn),
+                "{row:?}: {worn} of 1600"
+            );
         }
-        assert!((700..1200).contains(&worn), "{worn} of 1600");
     }
 }
