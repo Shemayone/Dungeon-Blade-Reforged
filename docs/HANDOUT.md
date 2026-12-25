@@ -535,6 +535,12 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### A share of the catch, 25 December 2026 (save 87)
+
+- **Built:** `SpotAct::Share` in `spots.rs`, `share` in `data/spots.ron`, a line in the article "Small places". The day is kept where the day of a coin is kept, so nothing new is saved.
+- **The places where people leave a silver take a share of the catch as well:** raw meat, raw fish or a honeycomb. It takes the same 2 off dread, and for three days the hexagon is kinder to a hunter: 15 more in a hundred for every snare and +1 to going unnoticed by the animals.
+- **It gives hunting a beginning and an end.** Somebody who lives off the land for a week has a reason to go back to the stone, and what it costs is food.
+
 ### Over the river, 25 December 2026 (save 87)
 
 - **Built:** `swim.rs`, `Work::Swim`, `swimming` in `data/bushcraft.ron` and `data/text/bushcraft.ron`, a section in the article "Living off the land".

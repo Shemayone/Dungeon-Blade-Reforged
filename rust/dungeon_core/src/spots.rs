@@ -13,14 +13,14 @@ use serde::{Deserialize, Serialize};
 use crate::action::cost;
 use crate::actor::ActorKind;
 use crate::ai::State;
-use crate::check::Difficulty;
+use crate::check::{Difficulty, Modifier};
 use crate::country::Hex;
 use crate::entity::{ItemKind, OpenState, StructureId, StructureKind};
 use crate::field::SURFACE;
 use crate::geom::GridPos;
 use crate::ground;
 use crate::rules::Skill;
-use crate::tile::Tile;
+use crate::tile::{Cover, Tile};
 use crate::world::{Event, World};
 
 /// One of the small places. New ones go at the end: they are saved.
@@ -114,6 +114,8 @@ impl Spot {
 pub enum SpotAct {
     Search,
     Offer,
+    /// A share of what was caught.
+    Share,
 }
 
 impl SpotAct {
@@ -121,6 +123,7 @@ impl SpotAct {
         match self {
             Self::Search => &WORDS.search,
             Self::Offer => &WORDS.offer,
+            Self::Share => &WORDS.share,
         }
     }
 }
@@ -131,6 +134,10 @@ struct SpotDef {
     spot: Spot,
     #[serde(default)]
     shore: bool,
+    #[serde(default)]
+    over: bool,
+    #[serde(default)]
+    furrow: bool,
     #[serde(default)]
     solid: bool,
     #[serde(default)]
@@ -156,6 +163,14 @@ struct OfferDef {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ShareDef {
+    days: u64,
+    catches: u32,
+    stealth: i32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct SpotData {
     lot: i32,
     stands: BTreeMap<String, Vec<(Spot, u32)>>,
@@ -164,6 +179,7 @@ struct SpotData {
     search_turns: u32,
     offer_turns: u32,
     offer: OfferDef,
+    share: ShareDef,
     stings: i32,
     seen_at: u32,
 }
@@ -183,6 +199,9 @@ struct SpotText {
     not_now: String,
     search: String,
     offer: String,
+    share: String,
+    shared: String,
+    pub(crate) favour: String,
     more: String,
     silver: String,
     gone_over: String,
@@ -261,7 +280,10 @@ impl World {
             && self.open_place(at).is_some()
             && clear(at.x, at.y)
             && clear(at.x, at.y + 1)
-            && if spot.def().shore {
+            && (!spot.def().furrow || level.tile(at.x, at.y).cover() == Some(Cover::Plough))
+            && if spot.def().over {
+                (1..=2).all(|d| wet(at.x, at.y - d))
+            } else if spot.def().shore {
                 (-1..=1).any(|d| wet(at.x + d, at.y - 1) || wet(at.x + d, at.y))
             } else {
                 (-1..=1).all(|dx| (-1..=0).all(|dy| clear(at.x + dx, at.y + dy)))
@@ -367,6 +389,9 @@ impl World {
         }
         if def.offer {
             acts.push(SpotAct::Offer);
+            if self.share_at_hand().is_some() {
+                acts.push(SpotAct::Share);
+            }
         }
         acts
     }
@@ -498,6 +523,7 @@ impl World {
         match act {
             SpotAct::Search => self.search_spot(s, spot, events),
             SpotAct::Offer => self.offer_at_spot(s, events),
+            SpotAct::Share => self.share_at_spot(s, events),
         }
     }
 
@@ -601,11 +627,69 @@ impl World {
             say(events, &t.offer_poor);
             return cost::FREE;
         }
-        self.structures[s.0 as usize].base_turns = today;
+        let favoured = self.is_favoured_at(s);
+        let st = &mut self.structures[s.0 as usize];
+        st.base_turns = today;
+        if !favoured {
+            st.state = OpenState::Open;
+        }
         let p = self.player_mut();
         p.dread = (p.dread - DATA.offer.calm).max(0);
         say(events, &t.offered);
         DATA.offer_turns * cost::STEP
+    }
+
+    /// Meat, fish or honey out of the open country, to leave a share of.
+    fn share_at_hand(&self) -> Option<ItemKind> {
+        [ItemKind::RawFish, ItemKind::RawMeat, ItemKind::Honeycomb]
+            .into_iter()
+            .find(|k| self.carried_count(*k) > 0)
+    }
+
+    fn share_at_spot(&mut self, s: StructureId, events: &mut Vec<Event>) -> u32 {
+        let today = self.today() as u32 + 1;
+        if self.structure(s).base_turns == today {
+            say(events, &WORDS.offered_today);
+            return cost::FREE;
+        }
+        let Some(kind) = self.share_at_hand() else {
+            return cost::FREE;
+        };
+        self.spend(kind, 1);
+        // Shut for as long as whoever eats there is content.
+        let st = &mut self.structures[s.0 as usize];
+        (st.base_turns, st.state) = (today, OpenState::Closed);
+        let p = self.player_mut();
+        p.dread = (p.dread - DATA.offer.calm).max(0);
+        say(events, &WORDS.shared);
+        DATA.offer_turns * cost::STEP
+    }
+
+    fn is_favoured_at(&self, s: StructureId) -> bool {
+        let st = self.structure(s);
+        self.spot_of(s).is_some_and(|spot| spot.def().offer)
+            && st.state == OpenState::Closed
+            && self.today() < u64::from(st.base_turns) + DATA.share.days
+    }
+
+    /// Whether somebody has left a share on this hexagon and it still counts.
+    pub(crate) fn land_is_kind(&self) -> bool {
+        let spots = self.bush.patch.spots.iter().flatten();
+        spots.into_iter().any(|(s, _)| self.is_favoured_at(*s))
+    }
+
+    /// What it adds to every snare, in a hundred.
+    pub(crate) fn kindness(&self) -> u32 {
+        if self.land_is_kind() {
+            DATA.share.catches
+        } else {
+            0
+        }
+    }
+
+    pub(crate) fn favour_modifier(&self) -> Option<Modifier> {
+        self.land_is_kind()
+            .then(|| Modifier::new(WORDS.favour.as_str(), DATA.share.stealth))
     }
 
     // ---- for the test scripts ------------------------------------------
@@ -760,6 +844,35 @@ mod tests {
                 "{spot:?} is of no use"
             );
         }
+    }
+
+    #[test]
+    fn a_share_of_the_catch_makes_the_ground_kinder_for_three_days() {
+        let mut w = on("meadow");
+        assert!(w.qa_spot("boundary"));
+        let s = beside(&w);
+        w.hand_some(ItemKind::RawMeat, 1, &mut Vec::new());
+        w.earn(50, &mut Vec::new());
+        assert_eq!(w.spot_acts(s), [SpotAct::Offer, SpotAct::Share]);
+        assert!(w.favour_modifier().is_none());
+        let share = Interaction::Spot(SpotAct::Share);
+        assert!(does(&mut w, share).contains(&WORDS.shared));
+        assert_eq!(w.carried_count(ItemKind::RawMeat), 0);
+        assert_eq!(w.kindness(), DATA.share.catches);
+        // A silver the next day does not undo it, and three days do.
+        let later = |w: &mut World| {
+            w.structures[s.0 as usize].base_turns -= 1;
+        };
+        later(&mut w);
+        let offer = Interaction::Spot(SpotAct::Offer);
+        assert!(does(&mut w, offer).contains(&WORDS.offered));
+        assert!(w.land_is_kind());
+        w.structures[s.0 as usize].base_turns = 0;
+        w.larder.on_trail = true;
+        w.skip(9000 * 4, &mut Vec::new());
+        assert!(!w.land_is_kind());
+        does(&mut w, offer);
+        assert!(!w.land_is_kind(), "nor does silver bring it back");
     }
 
     #[test]

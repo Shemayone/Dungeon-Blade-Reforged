@@ -4,6 +4,9 @@
     not_now: "Not with the {who} coming for you.",
     search: "Go over",
     offer: "Leave a coin at",
+    share: "Leave a share of the catch at",
+    shared: "You lay it down where others have, and walk off without looking round, as one should. Behind you something small is already at it. For some days the ground will be kinder to a hunter.",
+    favour: "a share was left",
     // What is found, and what is not.
     more: "You take your time over it, and there is more here than there looked to be.",
     silver: "Pushed down where a hand would not go by chance, a twist of cloth with {silver} silver in it.",

@@ -190,8 +190,11 @@ impl World {
                     && s.pos.distance(at) <= r.apart
             })
             .count() as u32;
-        (r.catches + if path { r.on_a_path } else { 0 } + if cover { r.by_cover } else { 0 })
-            .saturating_sub(others * r.crowded)
+        (r.catches
+            + self.kindness()
+            + if path { r.on_a_path } else { 0 }
+            + if cover { r.by_cover } else { 0 })
+        .saturating_sub(others * r.crowded)
     }
 
     /// What the nights since they were last looked at have done to the

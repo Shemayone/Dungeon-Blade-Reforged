@@ -708,7 +708,8 @@ impl World {
             return false;
         }
         let character = self.player().character.clone();
-        let modifiers = self.stealth_modifiers(id);
+        let mut modifiers = self.stealth_modifiers(id);
+        modifiers.extend(self.favour_modifier());
         let result = check::check_against(
             &mut self.play_rng,
             &character,

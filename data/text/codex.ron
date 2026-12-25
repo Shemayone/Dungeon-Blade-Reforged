@@ -6066,6 +6066,7 @@
                     heading: "Where people leave things",
                     list: [
                         "At a boundary stone, a wayside shrine, a spring or the bog posts a looter can leave a silver, once a day at each. It takes 2 points off [[dread]].",
+                        "A share of the catch does the same: raw meat, raw fish or a honeycomb. For three days every [[snare]] on that hexagon takes something 15 times more in a hundred, and animals notice a looter less easily (+1 to Stealth).",
                     ],
                 ),
                 (
