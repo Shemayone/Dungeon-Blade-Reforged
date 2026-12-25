@@ -738,7 +738,7 @@ impl INode2D for Game {
         let open_country = self.world.hexagon().is_some() && here.level == 0;
         let sky = self.world.ambient_light(here.level);
         let turn = self.world.turn();
-        let veil = open_country.then(|| self.veil_over((x0, y0, x1, y1), sky));
+        let veil = (open_country || camp).then(|| self.veil_over((x0, y0, x1, y1), sky));
         for y in y0..y1 {
             for x in x0..x1 {
                 let Some(cell) = level.cell(x, y) else {
@@ -1081,8 +1081,10 @@ impl INode2D for Game {
             }
         }
 
-        if open_country {
+        if open_country || camp {
             self.draw_crowns(&mut canvas, (x0, y0, x1, y1));
+        }
+        if open_country {
             self.landmark_crowns(&mut canvas);
             self.home_house(&mut canvas, beat);
             self.airs.draw(
@@ -1103,6 +1105,8 @@ impl INode2D for Game {
             self.art.village_glow(&mut canvas, &self.world, beat, view);
         }
         if camp {
+            self.art
+                .camp_life(&mut canvas, &self.world, beat, (x0, y0, x1, y1));
             self.art
                 .camp_glow(&mut canvas, &self.world, beat, (x0, y0, x1, y1))
         }
@@ -6182,6 +6186,7 @@ impl Game {
                         Vector2i::new(x, y),
                         look.tile,
                         look.mound,
+                        level,
                     )
                 {
                     continue;
@@ -6276,6 +6281,9 @@ impl Game {
         if level == 0 && self.world.hexagon().is_some() {
             self.draw_growth(canvas, map, chunk);
         }
+        if Some(level) == self.world.camp().level {
+            self.art.camp_growth(canvas, &self.world, chunk);
+        }
     }
 
     /// The trees and the rock of the open country, each chunk its share of
@@ -6352,15 +6360,16 @@ impl Game {
             for x in x0..x1 {
                 // The top of a rock is as wide as the rock, and lies in the
                 // dark behind it like any other ground.
+                let on = self.world.player().pos.level;
                 if level.tile(x, y).growth().is_none()
-                    || !self.world.is_visible(GridPos::new(0, x, y))
+                    || !self.world.is_visible(GridPos::new(on, x, y))
                 {
                     continue;
                 }
-                let light = self.world.sight().brightness(GridPos::new(0, x, y));
+                let light = self.world.sight().brightness(GridPos::new(on, x, y));
                 let tone = 1. - (6 - light.min(6)) as f32 * 0.09;
                 for (dx, dy) in [(-1, -2), (0, -2), (1, -2), (-1, -1), (0, -1), (1, -1)] {
-                    if self.world.is_visible(GridPos::new(0, x + dx, y + dy)) {
+                    if self.world.is_visible(GridPos::new(on, x + dx, y + dy)) {
                         continue;
                     }
                     let cell = Vector2::new((x + dx) as f32, (y + dy) as f32) * TILE;
@@ -10518,6 +10527,7 @@ impl Game {
                             || creature
                             || self.world.walkers().iter().any(|w| w.pos == pos))
                     || self.villager_seen(pos).is_some()
+                    || self.world.camp_caption(pos).is_some()
             })
             .map(|_| pos)
     }
@@ -10539,11 +10549,21 @@ impl Game {
     /// Read the mouth under the pointer or one in reach for keyboard play.
     pub(crate) fn burial_caption(&self) -> Option<String> {
         let here = self.world.player().pos;
+        let mouse = (self.base().get_global_mouse_position() / TILE).floor();
+        let pointed = GridPos::new(here.level, mouse.x as i32, mouse.y as i32);
+        if self.world.at_camp() {
+            let beside = Dir8::ALL.into_iter().map(|dir| {
+                let (dx, dy) = dir.delta();
+                here.offset(dx, dy)
+            });
+            return [pointed]
+                .into_iter()
+                .chain(beside)
+                .find_map(|p| self.world.camp_caption(p));
+        }
         if here.level != 0 {
             return None;
         }
-        let mouse = (self.base().get_global_mouse_position() / TILE).floor();
-        let pointed = GridPos::new(0, mouse.x as i32, mouse.y as i32);
         let near = Dir8::ALL.into_iter().map(|dir| {
             let (dx, dy) = dir.delta();
             here.offset(dx, dy)
@@ -10978,8 +10998,10 @@ impl Game {
                     self.world.villager_name(v)
                 } else if let Some(inside) = self.world.pavilion_guard_at(p) {
                     World::pavilion_guard_name(inside)
+                } else if let Some(bg) = self.world.walker_at(p) {
+                    bg.name()
                 } else {
-                    self.world.walker_at(p).map_or("burglar", |bg| bg.name())
+                    self.world.camp_hail_name(p).unwrap_or("burglar")
                 }
             }
             InteractionTarget::Actor(a) => self.world.actor(a).kind.name(),

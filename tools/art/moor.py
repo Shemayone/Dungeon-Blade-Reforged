@@ -522,15 +522,15 @@ def ground_patch(kind):
     return im.crop((side, side, side*2, side*2))
 
 
-def ground():
+def ground(kinds=None, patch_of=ground_patch):
     """What grows and lies between the mounds, eleven kinds down the sheet.
     Each is sixteen patches of four by four tiles, one for every way the
     same ground goes on: N, E, S, W are bits 0..3, as on the old road. The
     open sides are ragged and let the moor through."""
-    side = 128
-    sheet = Image.new("RGBA", (side*4, side*4*len(GROUND)))
-    for row, kind in enumerate(GROUND):
-        patch = ground_patch(kind)
+    side, kinds = 128, kinds or GROUND
+    sheet = Image.new("RGBA", (side*4, side*4*len(kinds)))
+    for row, kind in enumerate(kinds):
+        patch = patch_of(kind)
         wet = kind in ('bog', 'shallow', 'deep')
         for mask in range(16):
             r = Random(977*row+mask)
@@ -632,7 +632,7 @@ def road_corners():
     return sheet
 
 
-def ground_corners():
+def ground_corners(kinds=None, patch_of=ground_patch):
     """What rounds a corner off from the other side: where the same ground
     lies on two sides of a tile that meet, it spills over into the corner
     between them. One row of the sheet for each kind but the rock, four
@@ -640,11 +640,12 @@ def ground_corners():
     each the sixteen tiles of the patch. A frame is a tile with eight more
     pixels all round, for what it takes up of the ragged sides beside it."""
     side, frame, over, bend = 128, 48, 8, 17
-    kinds = GROUND[:-1]
-    sheet = Image.new("RGBA", (frame*16, frame*(4*len(kinds)+8)))
-    sheet.paste(road_corners(), (0, frame*4*len(kinds)))
+    road, kinds = kinds is None, kinds or GROUND[:-1]
+    sheet = Image.new("RGBA", (frame*16, frame*(4*len(kinds)+8*road)))
+    if road:
+        sheet.paste(road_corners(), (0, frame*4*len(kinds)))
     for row, kind in enumerate(kinds):
-        patch = ground_patch(kind)
+        patch = patch_of(kind)
         wet = kind in ('bog', 'shallow', 'deep')
         for corner in range(4):
             r = Random(977*row+16+corner)

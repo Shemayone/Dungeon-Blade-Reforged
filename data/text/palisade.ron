@@ -1,0 +1,38 @@
+// The palisade and the forewoman who builds it. {n}, {of}, {stakes},
+// {pay} and {left} are filled in by palisade.rs.
+(
+    work: "Work on the palisade",
+    bring: "Hand over stakes",
+    work_note: "4 hours, 1 silver, 3 stamina",
+    bring_note: "{n} carried, {pay} silver for them",
+    // Why there is no work.
+    done: "The ring is closed. Aldith Crane is paying nobody for anything.",
+    not_yet: "The line is pegged out with string and the timber is not here yet. The digging begins on the {day} day.",
+    late: "Aldith Crane looks at the sky and shakes her head: there are not four hours of light left. Come at dawn.",
+    tired: "You have no strength left for four hours with a spade.",
+    hurt: "She sees the blood before you have said a word, and points you to the healer.",
+    fight: "Not now.",
+    // One line of the work, by turns.
+    worked: [
+        "You dig the trench until the clay changes colour, and stand stakes in it, and ram the earth back round them. {stakes} are up that were not up before. Aldith Crane puts a silver piece in your muddy hand.",
+        "You hold, another strikes, and then you strike and another holds. {stakes} stakes in four hours. Aldith Crane shakes each of them, nods, and pays you a silver piece.",
+        "You point stakes with an adze till your palms are raw, and then carry them. {stakes} stand by the end of it. A silver piece, and no thanks, from Aldith Crane.",
+    ],
+    // When the shift was the last one.
+    closed: "The last stake goes in with the whole camp watching, and somebody has already hung a wet shirt on it. The ring is closed.",
+    brought: "Aldith Crane runs a thumb along the points and counts out {pay} silver for {n}.",
+    // The camp hears of it in the morning.
+    part_news: "Another part of the palisade stands: {n} stakes of {of}.",
+    done_news: "The palisade is finished. From the marsh to the south gate and back to the marsh there is a wall of stakes round the camp.",
+    // What she says, by how far it has got.
+    talk: (
+        before: "\"They sleep out here with the barrows a field away and nothing between but manners. I start on the {day} day, at the south gate. Bring stakes if you have an axe. Two tenths each, cut and pointed.\"",
+        during: "\"{n} up, {left} to go. A silver piece for four hours, if you can hold a spade. Two tenths for a stake, if you bring me one with a point on it.\"",
+        after: "\"{of} stakes, and I know every one. Lean on it all you like. Do not hang things on it.\"",
+    ),
+    // What the pointer says of the works.
+    name: "the palisade works",
+    forewoman: "Aldith Crane, who builds the palisade",
+    // Said by the map and the pointer of a stretch of it.
+    stretch: "palisade, {n} of {of} stakes",
+)

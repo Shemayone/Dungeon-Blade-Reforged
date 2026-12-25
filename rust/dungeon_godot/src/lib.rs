@@ -10,6 +10,8 @@ mod approach;
 mod art;
 mod audio;
 mod beasts;
+mod camp_ground;
+mod camp_life;
 mod camp_ui;
 mod chunk;
 mod codex_ui;

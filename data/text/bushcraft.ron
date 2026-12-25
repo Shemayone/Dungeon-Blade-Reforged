@@ -7,6 +7,8 @@
     // On a menu: what is done, and a note on it.
     gather_wood: ("Pick up dead wood", "{n} turns."),
     chop: ("Cut firewood", "{n} turns with the {tool}, and {stamina} stamina. It can be heard."),
+    hew: ("Cut stakes", "{n} turns with the {tool}, and {stamina} stamina. For the camp's palisade."),
+    hewn: "You trim the trunk, split it and put points on the lengths: {what}. Aldith Crane buys them in camp.",
     chop_no_axe: "It wants an axe or a handaxe.",
     pick: ("Pick {what}", "Lore, {n} turns."),
     build_fire: ("Build a fire here", "{wood} pieces of wood. It burns {n} turns, and longer if it is fed."),

@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 89;
+pub const VERSION: u32 = 90;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -129,7 +129,14 @@ const MIGRATIONS: &[Migration] = &[
     before_the_dog,
     before_the_horses,
     before_the_engines,
+    before_the_palisade_in_parts,
 ];
+
+// How far the palisade has got is appended. A camp pitched on the old map is
+// pitched again on the new one once the world is read.
+fn before_the_palisade_in_parts(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // The traps that go on working are appended, and the burials nothing marks:
 // ground made before has none. New kinds stand at the end of their lists.
@@ -335,29 +342,9 @@ fn before_dialogue(body: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 // Two variants were appended to Trader. Existing discriminants and all
-// payload layouts are unchanged. Only a decoded world's camp needs work.
+// payload layouts are unchanged. Their pitches come with the new map.
 fn before_the_market(body: &[u8]) -> Result<Vec<u8>, String> {
     Ok(body.to_vec())
-}
-
-fn open_market(world: &mut World) {
-    use crate::{Prop, StructureKind, Trader};
-    let Some(level) = world.camp.level else {
-        return;
-    };
-    // Both pitches replace impassable props on the v48 road. Keep their
-    // structure IDs, the cell indices, loose goods and every route intact.
-    for s in &mut world.structures {
-        if s.pos.level != level {
-            continue;
-        }
-        let trader = match (s.pos.x, s.pos.y, s.kind) {
-            (41, 40, StructureKind::Prop(Prop::Crates)) => Trader::Collector,
-            (55, 40, StructureKind::Prop(Prop::Barrel)) => Trader::Goldsmith,
-            _ => continue,
-        };
-        s.kind = StructureKind::CampFolk(trader);
-    }
 }
 
 // Version 47 kept no record of the first expedition's words. The record
@@ -927,8 +914,9 @@ fn decode_world_from(bytes: &[u8], dir: Option<&Path>) -> Result<World, SaveErro
         .map_err(|_| SaveError::Corrupt("the world cannot be read".into()))?;
     if header.version == 43 {
         world.expand_camp().map_err(SaveError::Corrupt)?
-    } else if header.version < 49 {
-        open_market(&mut world);
+    } else if header.version < 90 && world.camp_is_old() {
+        world.rebuild_camp().map_err(SaveError::Corrupt)?;
+        world.adopt_palisade();
     }
     if header.version < 53 {
         world.restore_voice();
@@ -1225,6 +1213,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1285,6 +1274,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(87, crate::homes::Yard);
     field!(88, crate::beasts::Stable);
     field!(89, crate::engines::Engines);
+    field!(90, crate::palisade::Palisade);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1297,6 +1287,11 @@ pub fn load_replay(dir: &Path) -> Result<Replay, SaveError> {
 fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
     let version = split(bytes)?.0.version;
     let mut replay = read_replay(bytes, version)?;
+    if version < 90 && replay.start.camp_is_old() {
+        return Err(SaveError::Corrupt(
+            "this replay walks the old camp layout".into(),
+        ));
+    }
     restore_invitation(&mut replay.start, version, None);
     replay.start.refresh_mood();
     if version < 66 {
@@ -1354,9 +1349,6 @@ fn read_replay(bytes: &[u8], version: u32) -> Result<Replay, SaveError> {
             let mut replay: Replay = postcard::from_bytes(&raw).map_err(corrupt)?;
             if version < 53 {
                 replay.start.restore_voice();
-            }
-            if version < 49 {
-                open_market(&mut replay.start);
             }
             return Ok(replay);
         }
@@ -1548,6 +1540,9 @@ mod tests {
         }
         if version < 89 {
             tail.extend(postcard::to_allocvec(&w.engines).unwrap());
+        }
+        if version < 90 {
+            tail.extend(postcard::to_allocvec(&w.pales).unwrap());
         }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();

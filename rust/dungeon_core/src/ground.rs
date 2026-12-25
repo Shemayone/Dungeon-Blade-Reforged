@@ -361,7 +361,7 @@ const FAR: Near = Near {
 const FORDS: f32 = 76.;
 const FORD: f32 = 7.;
 
-struct Sheet {
+pub(crate) struct Sheet {
     seed: u64,
     from: Place,
     w: i32,
@@ -370,6 +370,8 @@ struct Sheet {
     kind: Vec<u8>,
     river: Vec<Near>,
     road: Vec<Near>,
+    /// How far into the bog behind the camp, 0 to 1.
+    behind: Vec<f32>,
     /// Water, by whether it lies over a man's waist.
     water: Vec<bool>,
     deep: Vec<bool>,
@@ -441,7 +443,7 @@ impl Sheet {
         near
     }
 
-    fn new(seed: u64, from: Place, (w, h): (i32, i32)) -> Sheet {
+    pub(crate) fn new(seed: u64, from: Place, (w, h): (i32, i32)) -> Sheet {
         let n = (w * h) as usize;
         let mut s = Sheet {
             seed,
@@ -452,6 +454,7 @@ impl Sheet {
             kind: vec![0; n],
             river: vec![FAR; n],
             road: Vec::new(),
+            behind: vec![0.; n],
             water: vec![false; n],
             deep: vec![false; n],
         };
@@ -480,7 +483,12 @@ impl Sheet {
                 let kind = d.kind((from.0 + x) as f32 + wx, (from.1 + y) as f32 + wy);
                 s.kind[i] = kind;
                 s.letter[i] = LETTERS[(kind % 16) as usize % LETTERS.len()];
-                s.water[i] = s.river[i].off <= 0. || kind & POOL != 0 || s.letter[i] == b'L';
+                s.behind[i] = crate::camp_land::bog(seed, (from.0 + x, from.1 + y));
+                if s.behind[i] > 0. {
+                    s.letter[i] = b'm';
+                    s.kind[i] = 0;
+                }
+                s.water[i] = s.river[i].off <= 0. || s.kind[i] & POOL != 0 || s.letter[i] == b'L';
             }
         }
         for y in 0..h {
@@ -516,7 +524,8 @@ impl Sheet {
     fn mire(&self, x: i32, y: i32) -> bool {
         let i = self.i(x, y);
         let least = match self.letter[i] {
-            b'm' => 0.54,
+            // Behind the camp it is wetter than any marsh of the map.
+            b'm' => 0.54 - 0.24 * self.behind[i],
             b'.' => 0.8,
             b'g' => 0.84,
             _ => return false,
@@ -651,6 +660,9 @@ impl Sheet {
     /// out of again, and here and there a pool.
     fn little_water(&self, x: i32, y: i32) -> bool {
         let i = self.i(x, y);
+        if self.behind[i] > 0.25 {
+            return self.swell(44, 22, x, y) * 0.75 + self.swell(45, 7, x, y) * 0.25 > 0.68;
+        }
         let (brooks, pools) = match self.letter[i] {
             b'P' => (0.5, 0.8),
             b'F' => (0.5, 0.86),
@@ -749,7 +761,7 @@ impl Sheet {
     }
 
     /// Every tile of the sheet.
-    fn tiles(&self) -> Vec<Tile> {
+    pub(crate) fn tiles(&self) -> Vec<Tile> {
         let n = self.water.len();
         let mut wet = self.water.clone();
         let mut mire = vec![false; n];

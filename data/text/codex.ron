@@ -4873,6 +4873,15 @@
             see_also: ["living_out", "berries"],
         ),
         (
+            id: "stake",
+            kind: Item,
+            lead: [
+                "Wood for the [[palisade]] of the camp. An axe or a [[handaxe]] gets two stakes from a tree or a fallen trunk in 90 turns, for 3 stamina, and one from a young spruce. The chopping can be heard.",
+                "Aldith Crane pays 2 tenths of a silver piece for each, by the timber inside the south gate. No trader wants them.",
+            ],
+            see_also: ["palisade", "firewood"],
+        ),
+        (
             id: "firewood",
             kind: Item,
             lead: [

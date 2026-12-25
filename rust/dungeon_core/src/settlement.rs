@@ -206,6 +206,7 @@ impl World {
             events.push(Event::Message(text().camp.work_news[i].clone()));
         }
         self.settlement.reported = now;
+        self.palisade_news(events);
     }
     /// The camp's trades and buildings by name, each with the middle of
     /// its ground, for the map.
@@ -275,6 +276,9 @@ impl World {
     pub(crate) fn camp_fitting(&self, pos: GridPos) -> Option<String> {
         if self.on_village_ground(pos) {
             return self.village_fitting(pos);
+        }
+        if let Some(sign) = self.sign_words(pos) {
+            return Some(sign.to_string());
         }
         let i = match self.camp_tile(pos)? {
             '1' if !self.covered(pos) => {
@@ -413,6 +417,7 @@ impl World {
     }
 
     pub(crate) fn finish_work(&mut self, before: u32) {
+        self.palisade_turn();
         if self.day() <= before {
             return;
         }

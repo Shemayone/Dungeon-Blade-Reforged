@@ -44,29 +44,6 @@ fn sheet(plot: &Plot, world: &World, open: bool) -> (&'static str, usize) {
 }
 
 impl Art {
-    pub(crate) fn camp_ground(
-        &self,
-        c: &mut Gd<CanvasItem>,
-        world: &World,
-        p: GridPos,
-        origin: Vector2,
-    ) -> bool {
-        let variant =
-            ((p.x * 71 + p.y * 131 + p.x * p.y * 13) as u32).wrapping_mul(2654435761) >> 8;
-        let (sheet, frame) = if world.camp_tile(p) == Some(',') {
-            let mut mask = 0;
-            for (i, (x, y)) in [(0, -1), (1, 0), (0, 1), (-1, 0)].into_iter().enumerate() {
-                if world.camp_tile(p.offset(x, y)) == Some(',') {
-                    mask |= 1 << i
-                }
-            }
-            ("camp/path", mask + 16 * (variant % 4))
-        } else {
-            ("camp/grass", variant % 24)
-        };
-        self.blit_sheet(c, sheet, frame, origin, false)
-    }
-
     pub(crate) fn walkers(
         &self,
         c: &mut Gd<CanvasItem>,
@@ -155,15 +132,15 @@ impl Art {
             let (x, y) = p.outside();
             if p.site == Site::Inn && !world.roof_closed(p) {
                 for (i, j) in [
-                    (16., 135.),
-                    (142., 123.),
-                    (399., 123.),
-                    (181., 220.),
-                    (399., 245.),
-                    (148., 48.),
-                    (354., 48.),
-                    (213., 300.),
-                    (298., 300.),
+                    (22., 140.),
+                    (100., 8.),
+                    (248., 8.),
+                    (142., 130.),
+                    (321., 130.),
+                    (370., 130.),
+                    (15., 184.),
+                    (149., 203.),
+                    (234., 203.),
                 ] {
                     shine(
                         at(p.x, p.y) + Vector2::new(i, j),
@@ -185,6 +162,7 @@ impl Art {
     ) {
         let (x0, y0, x1, y1) = bounds;
         let level = world.player().pos.level;
+        self.camp_tables(c, world, beat, bounds);
         for plot in &data().camp.plots {
             let (w, h) = plot.size();
             if plot.x + w <= x0 || plot.x >= x1 || plot.y + h <= y0 || plot.y >= y1 {
@@ -231,20 +209,12 @@ impl Art {
 
     fn common_room(&self, c: &mut Gd<CanvasItem>, world: &World, origin: Vector2, beat: u32) {
         let phase = day_phase(world.turn());
-        let mut seat = |name: &str, x: i32, y: i32, left: bool| {
-            let pose = ((beat + x as u32) / 3) % 2;
-            self.blit_sheet(
-                c,
-                &format!("camp/seated_{name}"),
-                pose,
-                origin + at(x, y),
-                left,
-            );
-        };
         // All the seated figures occupy solid bench tiles. The aisle
         // down the middle stays clear regardless of who is in camp.
+        let mut seat = |name: &str, x: i32, y: i32, left: bool| {
+            self.sitter(c, name, origin + at(x, y), beat + x as u32, left);
+        };
         seat("old_digger", 3, 3, false);
-        seat("digger", 4, 3, true);
         seat("ranger", 2, 4, false);
         seat("old_digger", 5, 4, true);
         if phase != DayPhase::Night
@@ -253,44 +223,18 @@ impl Art {
                     && matches!(h.lot, dungeon_core::Lot::Out | dungeon_core::Lot::Broken)
             })
         {
-            seat("porter", 11, 7, false)
+            seat("porter", 8, 3, false)
         }
-        if matches!(
-            phase,
-            DayPhase::Midday | DayPhase::Afternoon | DayPhase::Dusk
-        ) {
-            seat("digger", 4, 6, false);
-            seat("barbarian", 5, 6, true);
+        if matches!(phase, DayPhase::Dusk | DayPhase::Night) {
+            seat("digger", 4, 3, true);
+            seat("warrior", 10, 4, true);
         }
         if phase == DayPhase::Dusk {
-            seat("thief", 3, 7, false);
-            seat("gravedigger", 6, 7, true);
-            seat("warrior", 12, 7, true);
-        }
-        if let Some(crew) = world.seated_rival() {
-            for (name, x, y, flip) in [
-                ("rival_looter", 11, 3, false),
-                ("man_at_arms", 12, 3, true),
-                ("mage", 10, 4, false),
-                ("gravedigger", 13, 4, true),
-            ]
-            .into_iter()
-            .take(crew.members as usize)
-            {
-                seat(name, x, y, flip)
-            }
-            let chalk = Color::from_rgb(0.96, 0.87, 0.69);
-            let p = origin + at(11, 4) + Vector2::new(16., 13.);
-            for n in 0..3 {
-                let dx = if (crew.home >> n) & 1 == 0 { 3. } else { -3. };
-                let start = p + Vector2::new(n as f32 * 5., -4.);
-                c.draw_line_ex(start, start + Vector2::new(dx, 9.), chalk)
-                    .width(2.)
-                    .done();
-            }
+            seat("thief", 7, 4, false);
+            seat("gravedigger", 9, 3, true);
         }
         if world.memorial_cup() {
-            let p = origin + Vector2::new(264., 72.);
+            let p = origin + Vector2::new(168., 34.);
             c.draw_rect(
                 Rect2::new(p, Vector2::new(9., 9.)),
                 Color::from_rgba8(47, 22, 32, 255),
@@ -299,6 +243,88 @@ impl Art {
                 Rect2::new(p + Vector2::ONE, Vector2::new(7., 2.)),
                 Color::from_rgba8(240, 189, 111, 255),
             );
+        }
+    }
+
+    /// Somebody on a bench.
+    fn sitter(&self, c: &mut Gd<CanvasItem>, name: &str, at: Vector2, beat: u32, left: bool) {
+        self.blit_sheet(
+            c,
+            &format!("camp/seated_{name}"),
+            (beat / 3) % 2,
+            at,
+            left,
+        );
+    }
+
+    /// The tables before the alehouse, and who has a mug in front of them at
+    /// this hour. A table is three tiles long; its ends are for sitting.
+    pub(crate) fn camp_tables(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        world: &World,
+        beat: u32,
+        bounds: (i32, i32, i32, i32),
+    ) {
+        let (x0, y0, x1, y1) = bounds;
+        let level = world.player().pos.level;
+        let Some(sheet) = self.sheet("camp/tables") else {
+            return;
+        };
+        let letter = |x: i32, y: i32| {
+            let p = GridPos::new(level, x, y);
+            world
+                .camp_tile(p)
+                .filter(|ch| "!%~".contains(*ch) && world.camp_plot(p).is_none())
+        };
+        let phase = day_phase(world.turn());
+        let out = matches!(
+            phase,
+            DayPhase::Midday | DayPhase::Afternoon | DayPhase::Dusk
+        );
+        let crew = world.seated_rival();
+        for y in y0..y1 {
+            for x in x0 - 2..x1 {
+                let Some(ch) = letter(x, y).filter(|ch| letter(x - 1, y) != Some(*ch)) else {
+                    continue;
+                };
+                let n = ((x + y / 2) % 4) as f32;
+                c.draw_texture_rect_region(
+                    &sheet,
+                    Rect2::new(at(x, y), at(3, 1)),
+                    Rect2::new(Vector2::new(n * 192., 0.), Vector2::new(192., 64.)),
+                );
+                let upper = y % 4 == 0;
+                let pair: [Option<&str>; 2] = match ch {
+                    '~' => {
+                        let all = ["rival_looter", "man_at_arms", "mage", "gravedigger"];
+                        let there = crew.map_or(0, |c| c.members as usize).min(4);
+                        let at = if upper { 0 } else { 2 };
+                        [at, at + 1].map(|n| (n < there).then(|| all[n]))
+                    }
+                    '!' if out => [Some("digger"), Some("barbarian")],
+                    '%' if phase == DayPhase::Dusk => [Some("wanderer"), None],
+                    _ => [None, None],
+                };
+                for (n, who) in pair.into_iter().enumerate() {
+                    if let Some(who) = who {
+                        let seat = at(x + 2 * n as i32, y);
+                        self.sitter(c, who, seat, beat + (x + y) as u32 + 5 * n as u32, n == 1);
+                    }
+                }
+                // The tally of what the crew has brought home, in chalk.
+                if let Some(crew) = crew.filter(|_| ch == '~' && !upper) {
+                    let chalk = Color::from_rgb(0.96, 0.87, 0.69);
+                    let p = at(x + 1, y) + Vector2::new(10., 13.);
+                    for n in 0..3 {
+                        let dx = if (crew.home >> n) & 1 == 0 { 3. } else { -3. };
+                        let start = p + Vector2::new(n as f32 * 5., -4.);
+                        c.draw_line_ex(start, start + Vector2::new(dx, 7.), chalk)
+                            .width(2.)
+                            .done();
+                    }
+                }
+            }
         }
     }
 }

@@ -22,7 +22,6 @@ use crate::map::Level;
 use crate::rules::{Attribute, Skill};
 use crate::schedule;
 use crate::text::text;
-use crate::tile::Tile;
 use crate::world::{Event, World};
 use crate::wound::Severity;
 
@@ -153,9 +152,46 @@ pub enum Prop {
     Well,
     HitchingPost,
     Campfire,
+    Stump,
+    Logs,
+    Wheel,
+    Bucket,
+    Planks,
+    Boulder,
+    Barrow,
+    Spades,
+    Heap,
+    Ashes,
+    Thorn,
+    Bundle,
+    Poles,
+    Grindstone,
+    Dummy,
+    Butt,
+    Rack,
+    Hay,
+    Trough,
+    Washing,
+    Rope,
+    Sign,
+    /// Stakes cut and stacked for the palisade.
+    Timber,
+    Trestle,
 }
 
 impl Prop {
+    /// Whether it lies so low that it is walked over.
+    pub fn underfoot(self) -> bool {
+        self == Self::Ashes
+    }
+
+    pub fn is_stake(self) -> bool {
+        matches!(
+            self,
+            Self::PalisadeH | Self::PalisadeV | Self::PalisadeCorner
+        )
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::PalisadeH | Self::PalisadeV | Self::PalisadeCorner => "palisade",
@@ -168,6 +204,30 @@ impl Prop {
             Self::Well => "well",
             Self::HitchingPost => "hitching post",
             Self::Campfire => "campfire",
+            Self::Stump => "stump",
+            Self::Logs => "firewood",
+            Self::Wheel => "cart wheel",
+            Self::Bucket => "bucket",
+            Self::Planks => "planks",
+            Self::Boulder => "boulder",
+            Self::Barrow => "barrow",
+            Self::Spades => "spades",
+            Self::Heap => "heap of spoil",
+            Self::Ashes => "cold ashes",
+            Self::Thorn => "thorn bush",
+            Self::Bundle => "bundles",
+            Self::Poles => "tent poles",
+            Self::Grindstone => "grindstone",
+            Self::Dummy => "straw man",
+            Self::Butt => "archery butt",
+            Self::Rack => "weapon rack",
+            Self::Hay => "hay",
+            Self::Trough => "trough",
+            Self::Washing => "washing",
+            Self::Rope => "rope of the ring",
+            Self::Sign => "trade sign",
+            Self::Timber => "stakes for the palisade",
+            Self::Trestle => "trestle",
         }
     }
 }
@@ -484,6 +544,30 @@ pub struct RumourRow {
     pub truth: u32,
 }
 
+/// What is painted on a trade sign.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+pub enum Face {
+    Mug,
+    Anvil,
+    Cross,
+    Pack,
+    Coins,
+    Moon,
+    Sword,
+    Eye,
+    Figure,
+    Ring,
+    Cart,
+    Shield,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignRow {
+    pub at: (i32, i32),
+    pub face: Face,
+}
+
 /// Everything in `data/camp.ron`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -492,6 +576,7 @@ pub struct CampData {
     pub works: crate::settlement::Schedule,
     pub plans: std::collections::HashMap<crate::settlement::Site, crate::settlement::Plan>,
     pub plots: Vec<crate::settlement::Plot>,
+    pub signs: Vec<SignRow>,
     #[serde(skip)]
     pub(crate) plot_index: Vec<Option<usize>>,
     pub trail_turns: u64,
@@ -531,7 +616,7 @@ pub struct CampData {
 
 const PEOPLE: &str = "arsohfwpvgdj";
 const BUILDINGS: &str = "ARSOHFWPVTG";
-const PROPS: &str = "nbckleui*";
+const PROPS: &str = "nbckleui*tzqym06789JMNUDBKYQLXZEC";
 
 fn person_of(ch: char) -> Option<Trader> {
     Some(match ch {
@@ -579,6 +664,30 @@ fn prop_of(ch: char) -> Option<Prop> {
         'u' => Prop::Well,
         'i' => Prop::HitchingPost,
         '*' => Prop::Campfire,
+        't' => Prop::Stump,
+        'z' => Prop::Logs,
+        'q' => Prop::Wheel,
+        'y' => Prop::Bucket,
+        'm' => Prop::Planks,
+        '0' => Prop::Boulder,
+        '6' => Prop::Barrow,
+        '7' => Prop::Spades,
+        '8' => Prop::Heap,
+        '9' => Prop::Ashes,
+        'J' => Prop::Thorn,
+        'M' => Prop::Bundle,
+        'N' => Prop::Poles,
+        'U' => Prop::Grindstone,
+        'D' => Prop::Dummy,
+        'B' => Prop::Butt,
+        'K' => Prop::Rack,
+        'Y' => Prop::Hay,
+        'Q' => Prop::Trough,
+        'L' => Prop::Washing,
+        'X' => Prop::Rope,
+        'Z' => Prop::Sign,
+        'E' => Prop::Timber,
+        'C' => Prop::Trestle,
         _ => return None,
     })
 }
@@ -593,6 +702,14 @@ pub(crate) fn keepers_tile(x: i32, y: i32) -> bool {
 }
 
 impl CampData {
+    /// Where the signpost stands on the map.
+    pub fn signpost(&self) -> Option<(i32, i32)> {
+        self.map
+            .iter()
+            .enumerate()
+            .find_map(|(y, row)| Some((row.find('>')? as i32, y as i32)))
+    }
+
     /// Checks the file against itself and against the text.
     pub fn check(&self, file: &str, items: &[crate::data::ItemDef]) -> Result<(), String> {
         // The item rows are passed in: the game's data is still loading.
@@ -614,7 +731,7 @@ impl CampData {
                 return bad(format!("map row {} is not {width} wide", y + 1));
             }
             for ch in row.chars() {
-                let known = ".,#>@x+12345=?!~%".contains(ch)
+                let known = " .,#>@x:+12345=?!~%".contains(ch)
                     || PEOPLE.contains(ch)
                     || BUILDINGS.contains(ch)
                     || PROPS.contains(ch);
@@ -627,6 +744,17 @@ impl CampData {
             if count(ch) != 1 {
                 return bad(format!("the map needs exactly one '{ch}'"));
             }
+        }
+        let posts = count('Z');
+        if posts != self.signs.len()
+            || self.signs.iter().any(|s| {
+                self.map
+                    .get(s.at.1 as usize)
+                    .and_then(|r| r.as_bytes().get(s.at.0 as usize))
+                    != Some(&b'Z')
+            })
+        {
+            return bad("every 'Z' of the map needs its row in signs".into());
         }
         if self.tutorial_silver == 0 || self.tutorial_silver > u32::MAX / 10 {
             return bad("invalid tutorial fee".into());
@@ -947,61 +1075,6 @@ impl World {
             .map_or(Stage::Camp, |(s, _)| *s)
     }
 
-    /// Stands the palisade round the camp once the camp has grown to
-    /// one. Safe to call again: a stake already standing is left.
-    pub(crate) fn raise_palisade(&mut self) {
-        let Some(level) = self.camp.level else {
-            return;
-        };
-        if self.camp_stage() < Stage::Palisade
-            && self.settlement.palisade.is_none()
-            && self.settlement.inherited == 0
-        {
-            return;
-        }
-        let rows = &data().camp.map;
-        let cell = |x: i32, y: i32| -> char {
-            if x < 0 || y < 0 {
-                return ' ';
-            }
-            rows.get(y as usize)
-                .and_then(|r| r.chars().nth(x as usize))
-                .unwrap_or(' ')
-        };
-        let (w, h) = (rows[0].chars().count() as i32, rows.len() as i32);
-        for y in 0..h {
-            for x in 0..w {
-                if cell(x, y) != '#' {
-                    continue;
-                }
-                let pos = GridPos::new(level, x, y);
-                let stands = self.levels[level].cell(x, y).is_some_and(|c| {
-                    c.structures.iter().any(|s| {
-                        matches!(
-                            self.structure(*s).kind,
-                            StructureKind::Prop(
-                                Prop::PalisadeH | Prop::PalisadeV | Prop::PalisadeCorner
-                            )
-                        )
-                    })
-                });
-                if stands {
-                    continue;
-                }
-                let across = cell(x - 1, y) == '#' || cell(x + 1, y) == '#';
-                let down = cell(x, y - 1) == '#' || cell(x, y + 1) == '#';
-                self.spawn_structure(
-                    StructureKind::Prop(match (across, down) {
-                        (true, true) => Prop::PalisadeCorner,
-                        (false, true) => Prop::PalisadeV,
-                        _ => Prop::PalisadeH,
-                    }),
-                    pos,
-                );
-            }
-        }
-    }
-
     /// Lays the camp out as one more level, and plants the signpost on
     /// the field where the trail meets it.
     pub fn build_camp(&mut self, trailhead: GridPos) {
@@ -1025,30 +1098,14 @@ impl World {
 
     fn populate_camp(&mut self, level: usize) {
         let rows = &data().camp.map;
-        let (w, h) = (rows[0].len() as i32, rows.len() as i32);
-        let cell = |x: i32, y: i32| -> char {
-            if x < 0 || y < 0 {
-                return ' ';
-            }
-            rows.get(y as usize)
-                .and_then(|r| r.chars().nth(x as usize))
-                .unwrap_or(' ')
-        };
-        for y in 0..h {
-            for x in 0..w {
-                let ch = cell(x, y);
+        self.lay_camp_ground();
+        for (y, row) in rows.iter().enumerate() {
+            for (x, ch) in row.chars().enumerate() {
+                let (x, y) = (x as i32, y as i32);
                 let pos = GridPos::new(level, x, y);
-                let tile = if ch == ',' {
-                    Tile::Path
-                } else {
-                    Tile::Grass {
-                        variant: ((x * 7 + y * 13) % 4) as u8,
-                    }
-                };
-                self.levels[level].set_tile(x, y, tile);
                 let kind = if ch == '#' || keepers_tile(x, y) {
-                    // The fence comes when the camp has earned it, the
-                    // keepers' tent when they come.
+                    // The stakes go up part by part, and the keepers' tent
+                    // when they come.
                     None
                 } else if "+12345=?!~%".contains(ch) {
                     Some(StructureKind::BuildingPart)
@@ -1075,13 +1132,31 @@ impl World {
                 }
             }
         }
-        // A camp the looters before this one built up keeps its fence.
         self.raise_palisade();
     }
 
     /// Upgrade one active world or one shelved field. Keep IDs outside
     /// the camp unchanged, including any graves belonging to earlier lives.
     pub(crate) fn expand_camp(&mut self) -> Result<(), String> {
+        self.rebuild_camp()?;
+        // Whatever its works had come to, they are finished.
+        self.settlement.inherited = self.camp_stage() as u8;
+        self.settlement.reported = self.work_status();
+        self.raise_palisade();
+        Ok(())
+    }
+
+    /// Whether the camp of this world was laid out on an older map.
+    pub(crate) fn camp_is_old(&self) -> bool {
+        self.camp.level.is_some_and(|l| {
+            let level = &self.levels[l];
+            (level.width, level.height) != crate::camp_land::size()
+        })
+    }
+
+    /// Pitches the camp anew on the map as it now is, with everybody and all
+    /// they left lying about in it.
+    pub(crate) fn rebuild_camp(&mut self) -> Result<(), String> {
         let Some(level) = self.camp.level else {
             return Ok(());
         };
@@ -1130,8 +1205,6 @@ impl World {
             self.structures[i].gone = true;
             self.structures[i].kind = StructureKind::BuildingPart;
         }
-        self.settlement.inherited = self.camp_stage() as u8;
-        self.settlement.reported = self.work_status();
         let bed = self.camp_bed.ok_or("missing bed")?;
         let gate = self.camp.gate.ok_or("missing gate")?;
         let remap = |p: GridPos| {

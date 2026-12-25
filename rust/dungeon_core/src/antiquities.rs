@@ -217,6 +217,10 @@ impl World {
     /// paving on the surface is a remnant of an older road, and so is the
     /// one road of the open country.
     pub fn on_old_road(&self, p: GridPos) -> bool {
+        if Some(p.level) == self.camp.level {
+            return self.camp_tile(p) == Some(' ')
+                && self.levels[p.level].tile(p.x, p.y) == Tile::Path;
+        }
         p.level == SURFACE
             && self.levels[SURFACE].tile(p.x, p.y) == Tile::Path
             && (self.in_the_wild().is_some()

@@ -1,0 +1,259 @@
+// The people who are about in the camp (camp_life.rs): what is seen of
+// them, what they are at, and a line or two for whoever speaks to them.
+(
+    // After who it is and a comma.
+    doing: {
+        Walk: "on the way somewhere",
+        Carry(Sack): "under a sack",
+        Carry(Crate): "carrying a crate",
+        Carry(Cask): "with a cask on the shoulder",
+        Stand: "standing about",
+        Sit: "at the fire",
+        Eat: "eating",
+        Mend: "mending something",
+        Cook: "stirring the pot",
+        Wash: "washing",
+        Hang: "hanging out the washing",
+        Pitch: "driving in tent pegs",
+        Dig: "digging the trench",
+        Spar: "sparring in the ring",
+        Strike: "hitting the straw man",
+        Shoot: "shooting at the butt",
+        Watch: "watching the ring",
+        Guard: "keeping an eye on the road",
+        Sleep: "asleep",
+        Away: "gone",
+    },
+    people: {
+        "washer": (
+            name: "washerwoman",
+            examine: "a washerwoman, red to the elbow",
+            lines: [
+                "Grave mud I can shift. Blood I can shift. What came out of that shirt on Tuesday I burned.",
+                "Your boots tell me where you have been. The clay is yellow under the old mounds and black in the maze.",
+                "You want the healer? Under the cross, and go before it smells, not after.",
+                "They all say they will pay me when they come back. I keep the shirts.",
+            ],
+        ),
+        "cook": (
+            name: "cook",
+            examine: "a thin man with a ladle",
+            lines: [
+                "It is mutton. Do not ask me again.",
+                "Eat before you go down. A man with a full belly sees better in the dark, or thinks he does.",
+                "Beer is Bruna's trade, under the mug. A hot meal is hers as well, if you can pay for one.",
+                "Wood, water, onions. Everything comes in on the carts, and everything goes out in sacks. I know which I would sooner carry.",
+            ],
+        ),
+        "porter": (
+            name: "porter",
+            examine: "a porter with a strap across his brow",
+            lines: [
+                "Beer to the mug, sacks to the pack, iron to the anvil. Look at the board over the door and you cannot go wrong.",
+                "I carry. I do not open. That is why I am still carrying.",
+                "What goes out on the afternoon cart is under a cloth, and heavier than it looks.",
+            ],
+        ),
+        "hand": (
+            name: "carter's hand",
+            examine: "a big fellow who loads carts",
+            lines: [
+                "Mind the wheel. It has had one foot this month.",
+                "Rope, spikes, torches. You will want all three, and the outfitter under the pack has them today and may not tomorrow.",
+                "A silver piece for four hours on the palisade. Aldith pays the same day, which is more than the dead do.",
+            ],
+        ),
+        "guard": (
+            name: "guard",
+            examine: "a man-at-arms with nothing to do",
+            lines: [
+                "That post is where the trail starts. Past it there is nobody to shout for.",
+                "I count them out and I count them in. The numbers do not agree.",
+                "First time? Take a torch, and then take another.",
+            ],
+        ),
+        "watchman": (
+            name: "watchman",
+            examine: "a watchman with a torch",
+            lines: [
+                "Things walk after dark out there. I keep the torch between them and me.",
+                "Go to bed. You have a tent, have you not? Half of these have a blanket.",
+                "I have seen a lamp out on the bog three nights running. Nobody is camped on the bog.",
+            ],
+        ),
+        "swordsman": (
+            name: "swordsman",
+            examine: "a swordsman who has had lessons",
+            lines: [
+                "Watch the shoulders. The blade only goes where they went first.",
+                "We stop at the first blood. It used to be the second.",
+                "There are teachers here who will take silver for it. The dead teach too, but only the once.",
+            ],
+        ),
+        "axeman": (
+            name: "axeman",
+            examine: "an axeman with a split lip",
+            lines: [
+                "He says I drop my left. I say he can come and look for it.",
+                "Hit a bone walker with something blunt. An edge only annoys it.",
+                "The straw man has never once hit back. I like him.",
+            ],
+        ),
+        "learner": (
+            name: "young digger",
+            examine: "a young digger with borrowed arms",
+            lines: [
+                "I had a spade when it came at me. So now I am learning this.",
+                "Forty strokes, and then the other forty. Does it get quicker?",
+                "Is it true they do not feel it? The ones down there?",
+            ],
+        ),
+        "archer": (
+            name: "archer",
+            examine: "an archer with a leather thumb",
+            lines: [
+                "Do not walk down there while I am loosing. Go round.",
+                "In a passage you get one shot. So I practise one shot.",
+                "Pick your arrows up. There is no shop in a barrow.",
+            ],
+        ),
+        "teller": (
+            name: "old digger",
+            examine: "an old digger with nine fingers",
+            lines: [
+                "The first of us came with two tents and a shovel. There was no alehouse. We were very sober and it was terrible.",
+                "A mound with a dent in the top has been opened. A mound with no dent has not been opened by anybody who got out.",
+                "Never take the last thing in a grave. I took it once.",
+                "The bog behind us keeps the north side. Nothing comes over it. I did not say nothing comes out of it.",
+            ],
+        ),
+        "mender": (
+            name: "woman with a needle",
+            examine: "a woman mending a leather coat",
+            lines: [
+                "Three stitches for a knife, seven for a claw. I can tell you who has met what.",
+                "Leather goes at the elbow and luck goes at the knee.",
+                "What you dig up goes to the wagon under the coins, gold to the ring, and little clay people to the one who collects little clay people. Each has a board out.",
+            ],
+        ),
+        "reader": (
+            name: "scholar",
+            examine: "a scholar with ink on the chin",
+            lines: [
+                "There are four hands of writing on the old stones, and one of them is not a hand.",
+                "If you find a tablet, do not read it aloud. Read it to me, quietly.",
+                "The woman under the eye knows more than I do. It vexes me.",
+            ],
+        ),
+        "digger": (
+            name: "digger",
+            examine: "a digger in yesterday's mud",
+            lines: [
+                "Out at first light, back by the last. Those are the only two rules.",
+                "A small mound, first. Learn what the floor sounds like when there is something under it.",
+                "We are two and we split it in three. One share goes to whoever drags the other home.",
+            ],
+        ),
+        "partner": (
+            name: "digger's partner",
+            examine: "a looter with a rope over the shoulder",
+            lines: [
+                "He digs, I hold the rope. It is the better job until it is not.",
+                "Garrow Pell has the coins on his board. He never asks where, and he never pays what.",
+                "If you see smoke from a mound, that is not a chimney.",
+            ],
+        ),
+        "newcomer": (
+            name: "newcomer",
+            examine: "somebody new, with the whole house on their back",
+            lines: [
+                "Is this it? I thought there would be a wall.",
+                "They told me in the south that you pick it up off the ground. The gold. Do you?",
+                "Which one sells rope? I have come nine days and I did not bring a rope.",
+                "I am to look for the boards. Mug, anvil, cross, pack. Like a children's rhyme.",
+            ],
+        ),
+        "stranger": (
+            name: "newcomer",
+            examine: "a newcomer leading a mule",
+            lines: [
+                "She will not cross the boards over the mire. I have stopped arguing.",
+                "I sold a house for this mule and what is on it. Do not tell me about the mounds, tell me about the prices.",
+                "Is there grass here that has not been walked on?",
+            ],
+        ),
+        "late": (
+            name: "newcomer",
+            examine: "a newcomer, footsore, up from the south",
+            lines: [
+                "I walked behind a cart all day and the carter never once turned round.",
+                "Where does one sleep? Anywhere? That is what I was afraid of.",
+                "I saw a hill open. Coming in, on the left. It was shut again when I looked back.",
+            ],
+        ),
+        "outlier": (
+            name: "camper",
+            examine: "somebody who likes to camp apart",
+            lines: [
+                "In there you smell the alehouse. Out here you smell the bog. I prefer the bog.",
+                "They will put a wall up, and I shall be on this side of it.",
+            ],
+        ),
+        "hermit": (
+            name: "quiet camper",
+            examine: "somebody in black, alone at a fire",
+            lines: [
+                "They moved my tent. I moved it back. We have come to an understanding.",
+                "It is a good place to listen. You would be surprised how much of it is underneath.",
+            ],
+        ),
+        "quarryman": (
+            name: "road guard",
+            examine: "a hired blade by the cart road",
+            lines: [
+                "I am paid to walk beside carts. This is me not being paid.",
+                "The road is safe as far as you can see. In fog, that is as far as your hand.",
+            ],
+        ),
+    },
+    // What the board over each trade means, for who points at it.
+    signs: {
+        Mug: "the sign of the mug: Bruna's alehouse. Food, drink, a bed and rumours",
+        Anvil: "the sign of the anvil: the smith. Arms and armour, bought, sold and mended",
+        Cross: "the sign of the cross: the healer. Wounds, bandages and remedies",
+        Pack: "the sign of the pack: the outfitter. Rope, torches, tools and food",
+        Coins: "the sign of the coins: the fence's wagon. Buys what you dig up",
+        Moon: "the sign of the moon: the hedge witch. Herbs, charms and what a thing is",
+        Sword: "the sign of the sword: the ring, for whoever wants to practise",
+        Eye: "the sign of the eye: the red pavilion, and a buyer who shows no face",
+        Figure: "the sign of the figure: a collector of small clay people",
+        Ring: "the sign of the ring: the goldsmith. Rings, chains and stones",
+        Cart: "the sign of the cart: the yard, where the carts from the south unload",
+        Shield: "the sign of the shield: the hiring post. Hands to go down with you",
+    },
+    cart: (
+        name: "carter",
+        horse: "a cart behind a brown horse",
+        mule: "a covered wagon behind a mule",
+        coming: "coming in",
+        unloading: "being unloaded",
+        loading: "being loaded",
+        going: "on its way south",
+        lines: [
+            "Barrels, sacks and iron. Three carts on a good day, and I am the first two.",
+            "Not on the shaft, he bites. He is fond of me and he bites me.",
+            "South with it before dark, and no questions at the bridge. That is what I am paid for.",
+            "If you want the horse sort, the smith at Ashlode has them to sell. Mine is not for sale. Not after last night.",
+        ],
+    ),
+    // The two who dig for the forewoman.
+    crew: (
+        name: "navvy",
+        examine: "one of Aldith Crane's crew",
+        lines: [
+            "Four foot down, then the stake, then you ram it. Then you do it again till you are dead.",
+            "She pays a silver piece for four hours. Ask her. She stands by the timber.",
+            "Every one of them has to have a point. I said, who is going to sit on it?",
+        ],
+    ),
+)
