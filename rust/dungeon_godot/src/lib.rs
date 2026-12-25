@@ -17,6 +17,7 @@ mod craft_ui;
 mod creation_ui;
 mod crypt;
 mod dialogue_ui;
+mod dog;
 mod feedback;
 mod flora;
 mod front;

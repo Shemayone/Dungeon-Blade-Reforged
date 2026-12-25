@@ -111,5 +111,9 @@
          needs: [(BurialCloth, 1)], makes: (Snare, 2), fire: false, turns: 40, fumble: Nothing),
         (id: Fletching, name: "arrows", skill: Crafting, difficulty: Standard,
          needs: [(Feathers, 1), (Firewood, 1)], makes: (Arrows, 5), fire: false, turns: 80, fumble: Nothing),
+        (id: FurBlanket, name: "a fur blanket from a hide", skill: Crafting, difficulty: Easy,
+         needs: [(DeerHide, 1), (RabbitSkin, 3)], makes: (FurBlanket, 1), fire: false, turns: 150, fumble: Nothing),
+        (id: PeltBlanket, name: "a fur blanket from pelts", skill: Crafting, difficulty: Easy,
+         needs: [(FoxPelt, 1), (RabbitSkin, 3)], makes: (FurBlanket, 1), fire: false, turns: 150, fumble: Nothing),
     ],
 )

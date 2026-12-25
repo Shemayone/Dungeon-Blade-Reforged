@@ -9,7 +9,7 @@
 
 use crate::field::SURFACE;
 use crate::geom::GridPos;
-use crate::ground::{self, chance, crop_at, place_of, roll, swell, trodden, Crop, Place};
+use crate::ground::{self, chance, crop_at, log_way, place_of, roll, swell, trodden, Crop, Place};
 use crate::tile::{Cover, Growth, Tile};
 use crate::world::World;
 
@@ -124,13 +124,30 @@ impl World {
         }
     }
 
-    /// Whether a path of the wild animals runs over a tile.
+    /// Whether a path runs over a tile that the wild animals have trodden,
+    /// or a household.
     pub fn on_game_trail(&self, at: GridPos) -> bool {
+        if self.on_a_lane(at) {
+            return matches!(self.levels[SURFACE].tile(at.x, at.y), Tile::Grass { .. });
+        }
         self.open_place(at).is_some_and(|(seed, place)| {
             matches!(self.levels[SURFACE].tile(at.x, at.y), Tile::Grass { .. })
-                && ground::key_at(place) != Some("farmland")
-                && trodden(seed, place)
+                && match ground::key_at(place) {
+                    Some("farmland") => false,
+                    Some("marsh") => trodden(seed, place) || log_way(seed, place),
+                    _ => trodden(seed, place),
+                }
         })
+    }
+
+    /// Whether a tile is on the way a household goes every day.
+    pub fn on_a_lane(&self, at: GridPos) -> bool {
+        at.level == SURFACE && self.yard.lanes.contains(&(at.x, at.y))
+    }
+
+    /// Whether a tile is one of the logs laid over the marsh.
+    pub fn on_the_logs(&self, at: GridPos) -> bool {
+        at.level == SURFACE && matches!(self.levels[SURFACE].tile(at.x, at.y), Tile::Boards { .. })
     }
 
     /// What is sown on a tile of ploughed land.
@@ -172,7 +189,7 @@ fn round(level: &crate::map::Level, at: GridPos) -> Round {
             let far = dx.abs().max(dy.abs());
             match level.tile(at.x + dx, at.y + dy) {
                 Tile::Water { .. } => r.water = r.water.min(far),
-                Tile::Bog { .. } => r.mire = r.mire.min(far),
+                Tile::Bog { .. } | Tile::Boards { .. } => r.mire = r.mire.min(far),
                 t => match t.growth() {
                     Some(Growth::Pine | Growth::Fir | Growth::Young) => r.needles += 1,
                     Some(Growth::Oak | Growth::Birch | Growth::Rowan | Growth::Willow) => {
@@ -215,12 +232,19 @@ fn under(seed: u64, (x, y): Place, tile: Tile, near: &Round) -> Option<Under> {
         Tile::Grass { .. } => {}
         _ => return None,
     }
-    if trodden(seed, (x, y)) {
+    if trodden(seed, (x, y)) || ground::key_at((x, y)) == Some("marsh") && log_way(seed, (x, y)) {
         return None;
     }
     let cover = tile.cover();
     if cover == Some(Cover::Plough) {
-        return None;
+        // What the plough turned up and what came in from the hedge.
+        return match lot {
+            _ if crop_at(seed, (x, y)).is_some() => None,
+            ..0.007 => Some(Under::MossStone),
+            ..0.018 => Some(Under::Thistle),
+            ..0.03 => Some(Under::Tussock),
+            _ => None,
+        };
     }
     if near.water == 1 && lot < 0.16 {
         return Some(if lot < 0.1 {
@@ -295,6 +319,8 @@ fn under(seed: u64, (x, y): Place, tile: Tile, near: &Round) -> Option<Under> {
         ("mountains", _) => first(&[
             (Under::MossStone, 0.05),
             (Under::Crowberry, patch(73, 17, 0.72, 0.18)),
+            (Under::Flowers, patch(74, 19, 0.6, 0.12)),
+            (Under::Tussock, 0.05),
         ]),
         _ => first(&[
             (Under::Tussock, 0.05 + patch(75, 21, 0.55, 0.12)),
@@ -310,6 +336,7 @@ fn under(seed: u64, (x, y): Place, tile: Tile, near: &Round) -> Option<Under> {
 mod tests {
     use super::*;
     use crate::country::map;
+    use crate::geom::Dir8;
     use crate::region::MemoryShelf;
     use crate::wild;
     use std::collections::BTreeSet;
@@ -398,6 +425,35 @@ mod tests {
             .find(|p| !w.on_game_trail(*p) && w.on_open_land(*p))
             .unwrap();
         assert!(w.wild_pace(beside) > 300);
+    }
+
+    #[test]
+    fn logs_lie_over_the_marsh_and_nowhere_else() {
+        let w = on("marsh");
+        let logs: Vec<GridPos> = all(&w).filter(|p| w.on_the_logs(*p)).collect();
+        assert!((60..3000).contains(&logs.len()), "{}", logs.len());
+        let way = |p: GridPos| w.on_the_logs(p) || w.on_game_trail(p);
+        let step = |p: GridPos, d: &Dir8| p.offset(d.delta().0, d.delta().1);
+        let joined = logs
+            .iter()
+            .filter(|p| Dir8::ALL[..4].iter().any(|d| way(step(**p, d))))
+            .count();
+        assert!(joined * 100 > logs.len() * 97, "{joined} of {}", logs.len());
+        for p in &logs {
+            assert!(w.levels[SURFACE].tile(p.x, p.y).is_walkable());
+            assert_eq!(w.wild_pace(*p), 100, "no harder than the open moor");
+            assert!(w.undergrowth(*p).is_none());
+        }
+        // They lead over what nobody could have crossed.
+        let mire = |p: GridPos| !w.levels[SURFACE].tile(p.x, p.y).is_walkable();
+        let over = logs
+            .iter()
+            .filter(|p| Dir8::ALL.iter().filter(|d| mire(step(**p, d))).count() >= 4);
+        assert!(over.count() * 2 > logs.len());
+        for key in ["moor", "pines", "hills"] {
+            let w = on(key);
+            assert!(all(&w).filter(|p| w.on_the_logs(*p)).count() < 200, "{key}");
+        }
     }
 
     #[test]

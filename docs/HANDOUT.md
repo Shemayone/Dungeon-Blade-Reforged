@@ -535,6 +535,41 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Osk's hut of hot stones, 25 December 2026 (save 87)
+
+- **Built:** `HomeDeal::Steam` in `homes.rs`, `steam` in `data/homes.ron`, the hut in the trapper's yard from `tools/art/homes.py`.
+- **An hour over the stones for three pieces of firewood,** once a day, friend or not. The cold goes, the stamina is full again, 3 comes off dread and the mood goes up by one. The alehouse does as much for silver; out here it costs an armful of wood somebody has to pick up.
+- **Only by daylight.** After dark Osk is behind his door and the bed is what he offers.
+
+### Rounded edges of the ground, 25 December 2026 (save 87)
+
+- **Built:** `surface/ground_corners.png` from `tools/art/moor.py`, `art::ground_corners`, drawn by `Art::round_corners`. The old road has rows of its own there, so that a broad stretch is paved right through and does not run in steps.
+- **Bracken, heather, mire and water went up and down in steps.** Each kind of ground had its corners cut off on the outside and none filled on the inside, so a slanting shore was a staircase. Where the same ground lies on two sides of a tile that meet, it now spills into the corner between them. Only looks change: what can be walked on is the tile, as before.
+- **Of two kinds that meet one gives way,** always the same one, or each would bite into the other all along the edge. Water lies over mire, mire over what grows, and ploughland gives way to everything.
+- **The rubble of the mountains lies in tongues** with turf, ling, flowers and tussocks between, where it was one even sheet. Bare ploughland has a stone, a thistle or a tussock here and there.
+
+### Trodden lanes and a blanket of fur, 25 December 2026 (save 87)
+
+- **Built:** `ground::lanes`, called by `homes::raise` and kept in `World::yard`; `ItemKind::FurBlanket` with two recipes, its article and its picture.
+- **Every household has worn the ground round it.** A path goes from the door down to the nearest water, if that is within 60 steps, and another toward the road. After 50 steps the second begins to break up, and after 130 it is lost in the grass. It shows a looter that somebody lives here before the roof does, and it needs no marker on the map.
+- **Lanes are laid when the ground is made,** so ground walked in an older save keeps the turf it has.
+- **Skins were good for one thing, silver.** Three rabbit skins and a deer hide or a fox pelt now make a blanket that takes 8 off the 10 of a dry night. That is a night slept through without a fire and without harm, though rain or wind still wants a roof. It costs a hunter about what the skins would have fetched.
+
+### A dog, 25 December 2026 (save 87)
+
+- **Built:** `dog.rs`, `data/dog.ron`, `data/text/dog.ron`, the picture from `tools/art/dog.py`, a bark, a growl and a whine, the article "The dog", the scripted run `dog`.
+- **Bryde at the goat hut has a dog that is no use with goats.** He costs 8 silver, or nothing for a friend. There was no company to be had in the open country, and a hunter without a dog walks past most of what lives there.
+- **He tells what the looter cannot see.** He points at game and growls at danger, up to 20 tiles off, each herd once. The log gives the direction and no more, so the looter still has to go and look.
+- **He is not a creature of the field.** He takes up no tile, nothing hunts him and he cannot be killed, only lamed for three days. A dog that dies would be the one thing people remember of the game, and one that blocks a doorway would be sold back.
+- **He waits outside.** Nothing about the barrows, the maze or their balance changes with him.
+- **He eats every dawn,** what will not keep before what will. After three days with nothing he goes home, and can be fetched again for nothing but what Bryde says about it.
+
+### Log ways over the marsh and traps of willow, 25 December 2026 (save 87)
+
+- **Built:** `Tile::Boards`, `ground::log_way`, `surface/boards.png` from `tools/art/boards.py`; `Raised::Withy`, `ItemKind::WithyTrap`, `surface/withy.png`, the article "Withy trap", the scripted run `dog`.
+- **The marsh was mire to walk round and nothing else.** Split logs lie over it now, one tile wide, winding as the edge of a swell does, so they agree over the edge of a hexagon like everything else on the ground. Where it is dry they go on as a beaten path. On them the marsh is as quick as the open moor.
+- **A trap is woven at a willow with bare hands,** which gives the willows a use, and set in water that can be waded. It takes a fish 35 times in 100 a night, more by deep water and reeds. What is in it is worked out from the day it was set and nothing about it is saved but that day.
+
 ### The sky over the country, 25 December 2026 (no save change)
 
 - **Built:** `sky.rs` and `sky.gdshader` in the front end, `surface/clouds.png` from `tools/art/clouds.py`, the scripted run `sky`.

@@ -1451,6 +1451,8 @@ impl World {
             parts.push(charge);
             weight = damage;
         }
+        let beast = self.actor(id).kind;
+        parts.extend(self.dog_harries(beast));
         if let Some(h) = heavy {
             parts.push(Modifier::new(h.text.name.as_str(), h.rule.attack));
             weight += h.rule.damage;
@@ -1459,6 +1461,7 @@ impl World {
         let blow = if shot { Blow::Shot } else { Blow::Strike };
         let slot = self.record_attack(id, ActorId::PLAYER, blow, &roll, events);
         if !roll.hit {
+            self.dog_risks(beast, events);
             if roll.fumble && !shot {
                 self.riposte(id, events);
             }

@@ -85,10 +85,12 @@ pub enum RecipeId {
     FishingRod,
     Snares,
     Fletching,
+    FurBlanket,
+    PeltBlanket,
 }
 
 impl RecipeId {
-    pub const ALL: [RecipeId; 23] = [
+    pub const ALL: [RecipeId; 25] = [
         Self::HealingDraught,
         Self::Antidote,
         Self::BrightOil,
@@ -112,6 +114,8 @@ impl RecipeId {
         Self::FishingRod,
         Self::Snares,
         Self::Fletching,
+        Self::FurBlanket,
+        Self::PeltBlanket,
     ];
 
     pub fn def(self) -> &'static RecipeDef {

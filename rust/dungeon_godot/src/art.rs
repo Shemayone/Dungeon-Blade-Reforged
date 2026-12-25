@@ -149,37 +149,114 @@ pub(crate) fn old_road_frame(world: &dungeon_core::World, p: dungeon_core::GridP
     mask + 16 * (p.x * 17 + p.y * 11 + p.x * p.y).rem_euclid(3) as u32
 }
 
+/// The rows of `surface/ground.png` that are more than something growing.
+const BOG: i32 = 6;
+// Dry ground too, though they lie on the sheet below the wet.
+const PLOUGH: i32 = 9;
+const ROCK: i32 = 10;
+
+/// The kind of ground on a surface tile, where it is more than the moor.
+fn ground_kind(level: &dungeon_core::Level, x: i32, y: i32) -> Option<i32> {
+    let cover = |tile: Tile| match tile.cover()? {
+        dungeon_core::Cover::Plough => Some(PLOUGH),
+        cover => Some(cover as i32),
+    };
+    // What grows on that many sides of a tile.
+    let round = |sides: usize| {
+        let all: Vec<i32> = dungeon_core::Dir8::ALL[..4]
+            .iter()
+            .filter_map(|d| cover(level.tile(x + d.delta().0, y + d.delta().1)))
+            .collect();
+        let often = |k: &&i32| all.iter().filter(|o| o == k).count() >= sides;
+        all.iter().find(often).copied()
+    };
+    match level.tile(x, y) {
+        Tile::Bog { .. } => Some(BOG),
+        Tile::Water { deep } => Some(BOG + 1 + i32::from(deep)),
+        Tile::Boards { water } => Some(BOG + i32::from(water)),
+        Tile::Crag { .. } => Some(ROCK),
+        // A tree stands in what grows on both sides of it.
+        Tile::Tree { .. } => round(2),
+        // One bare tile in the middle of it would be a hole and no clearing.
+        tile @ Tile::Grass { .. } => cover(tile).or_else(|| round(4)),
+        _ => None,
+    }
+}
+
+/// Where the ground on two sides of a tile that meet spills over into the
+/// corner between them, the lowest first: the row of
+/// `surface/ground_corners.png` for each.
+pub(crate) fn ground_corners(level: &dungeon_core::Level, x: i32, y: i32) -> Vec<i32> {
+    // Of two kinds of ground one gives way, or both would take a bite out
+    // of the other all along a slanting edge.
+    let rank = |k: Option<i32>| match k {
+        None => 0,
+        Some(PLOUGH) => 1,
+        Some(k) => k + 2,
+    };
+    // The old road, which lies over all of them: its own corners where it
+    // goes on all round, and those of the tiles beside it.
+    const ROAD: i32 = (PLOUGH + 1) * 4;
+    let road = level.tile(x, y) == Tile::Path;
+    let own = ground_kind(level, x, y);
+    let gives_way = matches!(
+        level.tile(x, y),
+        Tile::Grass { .. } | Tile::Tree { .. } | Tile::Bog { .. } | Tile::Water { .. }
+    );
+    if !gives_way && !road {
+        return Vec::new();
+    }
+    let sides = &dungeon_core::Dir8::ALL[..4];
+    let mut found = Vec::new();
+    let mut paved = Vec::new();
+    for corner in 0..4 {
+        let (a, b) = (sides[corner].delta(), sides[(corner + 1) % 4].delta());
+        let round = [a, b, (a.0 + b.0, a.1 + b.1)];
+        if round.map(|(dx, dy)| level.tile(x + dx, y + dy)) == [Tile::Path; 3] {
+            paved.push(ROAD + corner as i32 + if road { 0 } else { 4 });
+        }
+        if road {
+            continue;
+        }
+        let round = round.map(|(dx, dy)| {
+            let (x, y) = (x + dx, y + dy);
+            level
+                .in_bounds(x, y)
+                .then(|| ground_kind(level, x, y))
+                .flatten()
+        });
+        let Some(k) = round.iter().copied().min_by_key(|k| rank(*k)).flatten() else {
+            continue;
+        };
+        // Water is water, however deep, and marsh wherever it is wet.
+        let whole = match k {
+            BOG..PLOUGH => round
+                .iter()
+                .all(|o| o.is_some_and(|o| (k..PLOUGH).contains(&o))),
+            _ => round.iter().all(|o| *o == Some(k)),
+        };
+        if whole && k != ROCK && rank(Some(k)) > rank(own) {
+            found.push((k, corner as i32));
+        }
+    }
+    found.sort_by_key(|(k, _)| rank(Some(*k)));
+    found
+        .into_iter()
+        .map(|(k, corner)| k * 4 + corner)
+        .chain(paved)
+        .collect()
+}
+
 /// The kinds of ground lying on a surface tile, the lowest first: the row
 /// of each in `surface/ground.png`, and on which sides it goes on.
 pub(crate) fn ground_layers(level: &dungeon_core::Level, x: i32, y: i32) -> Vec<(i32, i32)> {
-    const BOG: i32 = 6;
-    // Dry ground too, though they lie on the sheet below the wet.
-    const PLOUGH: i32 = 9;
-    const ROCK: i32 = 10;
     let sides = |x: i32, y: i32| {
         dungeon_core::Dir8::ALL[..4].iter().map(move |d| {
             let (dx, dy) = d.delta();
             (x + dx, y + dy)
         })
     };
-    let cover = |tile: Tile| match tile.cover()? {
-        dungeon_core::Cover::Plough => Some(PLOUGH),
-        cover => Some(cover as i32),
-    };
-    let kind = |x: i32, y: i32| match level.tile(x, y) {
-        Tile::Bog { .. } => Some(BOG),
-        Tile::Water { deep } => Some(BOG + 1 + i32::from(deep)),
-        Tile::Crag { .. } => Some(ROCK),
-        // A tree stands in what grows on both sides of it.
-        Tile::Tree { .. } => {
-            let round: Vec<i32> = sides(x, y)
-                .filter_map(|(a, b)| cover(level.tile(a, b)))
-                .collect();
-            let twice = |k: &&i32| round.iter().filter(|o| o == k).count() > 1;
-            round.iter().find(twice).copied()
-        }
-        tile => cover(tile),
-    };
+    let kind = |x: i32, y: i32| ground_kind(level, x, y);
     let watery = |k: i32| (BOG..PLOUGH).contains(&k);
     // What a causeway was carried over shows at its sides.
     let under = |x: i32, y: i32| {
@@ -465,7 +542,10 @@ impl Art {
                 let source = Vector2::new(u as f32, v as f32) * TILE;
                 c.draw_texture_rect_region(&ground, dest, Self::cell_rect(source));
             }
-        } else if matches!(tile, Tile::Bog { .. } | Tile::Water { .. }) {
+        } else if matches!(
+            tile,
+            Tile::Bog { .. } | Tile::Water { .. } | Tile::Boards { .. }
+        ) {
             return false;
         }
         if tile == Tile::Path {
@@ -515,6 +595,7 @@ impl Art {
                 | Tile::Bog { .. }
                 | Tile::Water { .. }
                 | Tile::Tree { .. }
+                | Tile::Boards { .. }
                 | Tile::Crag { .. }
         )
     }
@@ -712,8 +793,8 @@ impl Art {
     }
 
     /// What the looter has put up in the open country: a fire or the ash of
-    /// one, a snare set or sprung (each `live` or not), or a lean-to, whose
-    /// foot is the bottom of its tile.
+    /// one, a snare set or sprung, a trap for fish empty or not (each `live`
+    /// or not), or a lean-to, whose foot is the bottom of its tile.
     pub fn raised(
         &self,
         c: &mut Gd<CanvasItem>,
@@ -731,6 +812,10 @@ impl Art {
             Raised::Snare => {
                 let frame = u32::from(!live) + 2 * u32::from(highlight);
                 self.blit_sheet(c, "surface/snare", frame, at, false)
+            }
+            Raised::Withy => {
+                let frame = u32::from(!live) * (1 + beat % 2) + 3 * u32::from(highlight);
+                self.blit_sheet(c, "surface/withy", frame, at, false)
             }
             Raised::LeanTo => {
                 let Some(sheet) = self.sheet("surface/raised") else {
@@ -1017,6 +1102,8 @@ impl Art {
                 self.blit(c, "spr_grass_new", variant as u32, dest);
                 self.blit_sheet(c, "surface/features", 4 + variant as u32 % 2, at, false)
             }
+            // The logs themselves are laid with what lies low (`flora.rs`).
+            Tile::Boards { .. } => self.blit_sheet(c, "surface/features", 4, at, false),
             // Water lies still, in two looks set in a checker.
             Tile::Water { deep } => {
                 let cell = at / TILE;
@@ -1990,5 +2077,56 @@ mod every_kind_has_a_picture {
             let size = |at: usize| u32::from_be_bytes(head[at..at + 4].try_into().unwrap());
             assert_eq!(size(16), 5 * size(20), "{path}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dungeon_core::Cover;
+
+    #[test]
+    fn one_kind_of_ground_gives_way_to_another_in_a_corner() {
+        let mut level = dungeon_core::Level::new(6, 6);
+        for y in 0..6 {
+            for x in 0..6 {
+                level.set_tile(x, y, Tile::Grass { variant: 0 });
+            }
+        }
+        // Heather to the north and the west of (2, 2).
+        for (x, y) in [(1, 1), (2, 1), (1, 2)] {
+            level.set_tile(x, y, Cover::Heather.over(0));
+        }
+        let heather = Cover::Heather as i32 * 4;
+        assert_eq!(ground_corners(&level, 2, 2), [heather + 3]);
+        assert!(
+            ground_corners(&level, 1, 1).is_empty(),
+            "nothing on heather"
+        );
+        assert!(ground_corners(&level, 3, 3).is_empty());
+        // One bare tile in the middle of heather is heather too.
+        for (x, y) in [(3, 2), (2, 3)] {
+            level.set_tile(x, y, Cover::Heather.over(0));
+        }
+        assert_eq!(ground_layers(&level, 2, 2), [(Cover::Heather as i32, 15)]);
+        // Not over a road, nor both ways where two kinds meet.
+        level.set_tile(2, 2, Tile::Path);
+        assert!(ground_corners(&level, 2, 2).is_empty());
+        level.set_tile(2, 2, Cover::Bracken.over(0));
+        assert!(ground_corners(&level, 2, 2).is_empty());
+        // The old road fills up where it is broad.
+        let mut road = dungeon_core::Level::new(4, 4);
+        for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            road.set_tile(x, y, Tile::Path);
+        }
+        assert_eq!(ground_corners(&road, 0, 0), [(PLOUGH + 1) * 4 + 1]);
+        road.set_tile(1, 1, Tile::Grass { variant: 0 });
+        assert!(ground_corners(&road, 0, 0).is_empty());
+        assert_eq!(ground_corners(&road, 1, 1), [(PLOUGH + 1) * 4 + 7]);
+        // Deep water rounds off as the shallows do.
+        for (x, y, deep) in [(1, 1, true), (2, 1, false), (1, 2, true)] {
+            level.set_tile(x, y, Tile::Water { deep });
+        }
+        assert_eq!(ground_corners(&level, 2, 2), [(BOG + 1) * 4 + 3]);
     }
 }

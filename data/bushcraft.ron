@@ -42,13 +42,24 @@
         // Each other snare within so many tiles takes off so much.
         apart: 10, crowded: 12,
     ),
+    // Traps of willow, for fish.
+    trap: (
+        // To cut the rods and weave one, and to set or empty it.
+        weave: 150, turns: 30,
+        // How often in a hundred a fish goes in in a night, and what deep
+        // water within two tiles or reeds beside it add.
+        catches: 35, deep: 20, reeds: 15,
+        // Each other trap within so many tiles takes off so much.
+        apart: 8, crowded: 15,
+        holds: 3,
+    ),
     cold: (
         // Tenths of a point a turn: by night, and on top of it for rain by
         // day or night, for wind by night, and for standing in water.
         night: 10, rain: 7, wind: 4, water: 10,
-        // What a dry day, a roof or the camp takes off, what a hide in the
-        // pack or a lean-to does, and what a fire does.
-        eases: 15, hide: 3, shelter: 6, fire: 60,
+        // What a dry day, a roof or the camp takes off, what a hide or a
+        // blanket of fur in the pack or a lean-to does, and what a fire does.
+        eases: 15, hide: 3, blanket: 8, shelter: 6, fire: 60,
         // Cold from here on: 1 off every check. Freezing from here on: a
         // light wound, and another each time so much more has come on.
         cold: 15000, freezing: 42000, step: 14000,

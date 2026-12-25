@@ -1,0 +1,41 @@
+// The words for the looter's dog (dog.rs). {name} is its own, {dir} a point
+// of the compass, {beast} what it is about, {food} what it was given.
+(
+    name: "Burr",
+    look: "A black dog with a white chest, tan over the eyes, and its tail laid over its back like a handle. It looks at your hands, and then at the hills, and then at your hands.",
+    lame_look: "Burr holds one foot off the ground and pretends not to.",
+    asleep_look: "Burr is asleep with his nose under his tail, and one ear is not.",
+
+    // With Bryde.
+    offer: "What about that dog? ({silver})",
+    offer_free: "What about that dog?",
+    given: "\"Burr. He's no good. He brings me grouse. I don't want grouse, I want goats, and he walks straight past a goat to look at a hole.\" She pushes him at you with her knee. \"Give him something every day or he comes back here and tells me about it.\"",
+    comes: "Burr looks at Bryde, looks at you, and gets up.",
+    offer_back: "Is Burr here?",
+    back: "\"He came over the wall yesterday, thin as a rake, and ate a cheese. He says you forgot.\" Burr is already standing by your leg.",
+
+    // Out of doors.
+    waits: "Burr stops at the dark and lies down. He will wait here.",
+    waited: "Burr gets up from where he has been lying, stretches at both ends and comes to you.",
+    points: (
+        "Burr stands still with one foot up and his nose to the {dir}. Something to hunt.",
+        "Burr's tail goes stiff. He looks to the {dir}, and then at you, to see if you are looking.",
+    ),
+    growls: (
+        "The hair goes up along Burr's back. He growls to the {dir}.",
+        "Burr puts himself between you and the {dir}, and growls low down, where you feel it more than hear it.",
+    ),
+    fetched: "Burr comes back at a trot with his head high and lays a {beast} on your foot.",
+    harries: "the dog at its heels",
+    hurt: "The {beast} turns on Burr and he goes over with a yelp. He gets up on three legs.",
+    sound: "Burr puts his fourth foot down and seems pleased with it.",
+    woke: "Burr stands up in the dark and barks until your ears ring. Whatever was coming thinks better of it.",
+    scratch: "Scratch {name} behind the ears",
+    scratched: "Burr leans on your leg with his whole weight and shuts his eyes.",
+    scratched_again: "Burr allows it.",
+
+    // Food.
+    ate: "Burr gets his share: {food}. It does not touch the sides.",
+    hungry: "There is nothing in the pack for Burr. He watches you do the buckles up again.",
+    leaves: "Burr is not there in the morning. His prints go off toward the hills, in a straight line, like somebody who knows where there is a cheese.",
+)

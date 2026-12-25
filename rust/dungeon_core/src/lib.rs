@@ -49,6 +49,7 @@ pub mod depths;
 pub mod dialogue;
 pub mod dig;
 pub mod disturbance;
+pub mod dog;
 pub mod dread;
 pub mod elven;
 pub mod ending;

@@ -410,6 +410,31 @@ def thing(ch, seed):
         a.oval(x - 13, y + 19, 4, 7, c[6], INK); a.oval(x - 13, y + 19, 2, 4, None, c[4])
         for p, q, m, n in ((14, 12, 8, -6), (31, 9, 40, -9), (40, 12, 47, 4)):
             a.line(x + p, y + q, x + m, y + n, c=INK, t=5); a.line(x + p, y + q, x + m, y + n, c=c[5], t=3); a.line(x + p, y + q - 1, x + m, y + n, c=c[7])
+    elif ch == "r":                             # a hut to sweat in, no higher than a man
+        ground(16, 27, 29, 5)
+        turf = v.THATCH["turf"]
+        for j in range(4):
+            a.box(x - 9, y + 4 + j * 6, 50, 6, WOOD[(4, 3, 4, 3)[j]], INK); a.box(x - 8, y + 5 + j * 6, 48, 1, WOOD[6]); a.box(x - 8, y + 9 + j * 6, 48, 1, WOOD[2])
+            for i in (-10, 42):
+                a.oval(x + i, y + 7 + j * 6, 3, 3, WOOD[7], INK); a.dot(x + i, y + 7 + j * 6, WOOD[4])
+        # The roof goes up to a hole, and everything over the hole is black.
+        a.poly([(x - 17, y + 6), (x - 3, y - 13), (x + 35, y - 13), (x + 49, y + 6)], turf[4], INK)
+        for _ in range(150):
+            t = r.random()
+            px, py = x + 16 + (r.random() - .5) * (38 + 26 * t), y - 11 + 16 * t
+            a.line(px, py, px + r.choice((-1, 0, 1)), py - r.randrange(2, 5), c=turf[r.choice((2, 3, 5, 6, 6, 7))])
+        a.line(x - 16, y + 6, x + 48, y + 6, c=turf[1], t=2)
+        a.box(x + 10, y - 15, 13, 5, TAR[3], INK); a.box(x + 12, y - 14, 9, 2, INK)
+        # The door hangs a little open, and the stones glow behind it.
+        a.box(x + 7, y + 9, 17, 19, INK); a.box(x + 9, y + 21, 13, 7, RED[3]); a.box(x + 11, y + 24, 9, 4, RED[6]); a.box(x + 13, y + 26, 5, 2, GOLD[7])
+        a.poly([(x + 7, y + 8), (x - 1, y + 11), (x - 1, y + 31), (x + 7, y + 28)], WOOD[5], INK); a.line(x + 1, y + 13, x + 1, y + 29, c=WOOD[7]); a.line(x + 4, y + 12, x + 4, y + 28, c=WOOD[3])
+        # A pail with a dipper, and twigs of birch on a nail.
+        a.box(x + 28, y + 20, 11, 11, WOOD[6], INK); a.box(x + 28, y + 23, 11, 1, IRON[4]); a.box(x + 28, y + 28, 11, 1, IRON[4]); a.oval(x + 33, y + 20, 5, 2, BLUE[6], INK); a.line(x + 34, y + 20, x + 41, y + 11, c=WOOD[8], t=2)
+        for i in range(-4, 5, 2):
+            a.line(x + 31, y + 9, x + 31 + i, y + 17, c=GREEN[4 + abs(i) % 3])
+        a.line(x + 31, y + 6, x + 31, y + 10, c=WOOD[8], t=2)
+        for px, py, n in ((13, -20, 4), (18, -26, 5), (13, -33, 5)):
+            a.oval(x + px, y + py, n, n - 1, (196, 194, 190, 120))
     return a
 
 
@@ -472,7 +497,7 @@ def mark(face):
 
 
 HOUSES = (farm, trapper, fisher, shieling, bees, peat)
-THINGS = "abcdefghijklmnopq"
+THINGS = "abcdefghijklmnopqr"
 
 
 def main():

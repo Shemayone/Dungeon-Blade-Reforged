@@ -359,6 +359,8 @@ pub struct World<
     Houses = crate::delves::Delves,
     Teacher = crate::odrun::Odrun,
     Wilds = crate::bushcraft::Bush,
+    Hound = crate::dog::Kennel,
+    Yard = crate::homes::Yard,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -661,6 +663,10 @@ pub struct World<
     pub(crate) odrun: Teacher,
     /// Living out in the open country (`bushcraft.rs`).
     pub(crate) bush: Wilds,
+    /// The looter's dog (`dog.rs`).
+    pub(crate) kennel: Hound,
+    /// What the household on this ground has made of it (`homes.rs`).
+    pub(crate) yard: Yard,
 }
 
 impl World {
@@ -810,6 +816,8 @@ impl World {
             delves: Default::default(),
             odrun: Default::default(),
             bush: Default::default(),
+            kennel: Default::default(),
+            yard: Default::default(),
         }
     }
 

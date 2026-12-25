@@ -452,6 +452,7 @@ impl World {
         if dawned {
             self.meat_turns(events);
             self.forage_turns(events);
+            self.dog_at_dawn(at_table, events);
             self.dawn_weather(events);
         }
     }

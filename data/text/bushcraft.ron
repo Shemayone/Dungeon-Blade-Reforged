@@ -54,10 +54,11 @@
     work_left: "You leave the work.",
 
     // On the bar over the map, and what a tile is called.
-    doing: ("gathering", "cutting wood", "fishing", "building a fire", "building a lean-to", "smoking meat", "busy", "setting a snare"),
+    doing: ("gathering", "cutting wood", "fishing", "building a fire", "building a lean-to", "smoking meat", "busy", "setting a snare", "weaving a trap", "at the trap"),
     wood_name: "dead wood",
     log_name: "fallen trunk",
     tree_name: "tree",
+    willow_name: "willow",
     water_name: "water",
 
     drink: "Drink from",
@@ -113,6 +114,19 @@
     snare_look: "A noose on a bent sapling. Nothing has touched it yet.",
     sprung_name: "sprung snare",
     sprung_look: "The sapling stands straight again. Something was here, and hanged itself, or was hanged and then fetched.",
+
+    // Traps for fish.
+    weave: ("Weave a withy trap", "{n} turns, out of the rods of this willow."),
+    woven: "You cut the straightest rods, stick them in the turf in a ring and weave the rest round them. The second half goes better than the first.",
+    set_trap: ("Set a withy trap in", "{n} in 100 for a fish each night, by the look of the place. Deep water and reeds are best."),
+    trap_set: "You sink the trap with its mouth downstream, weigh it with two stones and tie it to a peg.",
+    empty_trap: "Empty",
+    trap_emptied: "You haul it out streaming and shake it over the grass: {what}.",
+    trap_up: "You pull the peg and let the water run out of the trap.",
+    trap_name: "withy trap",
+    trap_look: "The peg stands in the shallows, and the trap lies under it. Nothing moves in there.",
+    full_name: "withy trap",
+    full_look: "The rods shiver, and then the whole trap jerks against its peg. Something is in it.",
 
     lean_to_name: "lean-to",
     lean_to_look: "Poles, branches and moss, open on the side away from the wind. Whoever lies under it stays dry.",

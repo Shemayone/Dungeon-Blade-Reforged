@@ -11,12 +11,16 @@
     work: "Is there anything wants doing about the place? I'd work for a meal.",
     bed: "Could I sleep on your floor tonight? {silver}, if that's fair.",
     bed_free: "Could I sleep here tonight?",
+    steam: "Is that hut warm? I've brought {wood} pieces of wood for it.",
     news: "What's out there that I don't know about?",
     need: "Is there anything you need out here?",
     give: "I've brought you {item}.",
     leave: "I'll be on my way.",
     // What comes of it.
     bought: "{item}, and the silver goes into a jar.",
+    // An hour in Osk's hut of hot stones.
+    steam_said: "\"Clothes on the nail. Sit low the first time. You talk in there, you talk quietly, somebody might be asleep.\" There has never been anybody else in it.",
+    steamed: "He throws a dipper of water on the stones and the dark goes white. You sit until your bones let go of each other, and then he opens the door and you stand steaming in the cold like a horse. Nothing that is dead has ever been as far away.",
     marked: "You mark it on your map.",
     // Where another of them lives, and a cairn. {told} is what is said of it.
     household: "{told} {way} of here, {far} on foot.",
@@ -43,6 +47,7 @@
         ("herb bed", "Woundwort and vervain, and things you have no name for, in rows with a string between them."),
         ("peat stack", "Cut turves built up like bricks with gaps for the wind. The bottom ones are nearly dry."),
         ("find from the bog", "A trunk of black oak, dug out of the peat. It has been lying down since before there was a peat to lie in."),
+        ("sweat hut", "A hut of logs no higher than a man, with turf on it. Inside is a heap of stones, too hot to look at for long, and a bench worn to the shape of one person."),
     ],
 
     // place:   what the house is called, and what it is, for the map.

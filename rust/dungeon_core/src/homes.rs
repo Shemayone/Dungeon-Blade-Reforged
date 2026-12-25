@@ -7,7 +7,7 @@
 //! thing, and does not forget who brought it. The numbers and the plans of
 //! the yards are in `data/homes.ron`, the words in `data/text/homes.ron`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
@@ -71,7 +71,7 @@ impl Home {
 }
 
 /// How many kinds of thing stand about the yards.
-pub const THINGS: usize = 17;
+pub const THINGS: usize = 18;
 /// The hen and the goat among them, which are alive.
 pub const HEN: u8 = 3;
 pub const GOAT: u8 = 11;
@@ -127,6 +127,10 @@ pub enum HomeDeal {
     News,
     Ask,
     Give,
+    /// Bryde's dog (`dog.rs`).
+    Dog,
+    /// An hour in Osk's hut of hot stones.
+    Steam,
 }
 
 /// What they said last, and whether trade is being talked.
@@ -155,6 +159,16 @@ pub struct Acquaintance {
     friend: bool,
 }
 
+/// What a household has made of the ground it is on. It stays with the
+/// ground.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Yard {
+    /// The tiles trodden bare (`ground::lanes`).
+    pub(crate) lanes: BTreeSet<(i32, i32)>,
+    /// The day the looter last sat over the hot stones.
+    steamed: Option<u64>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HomeDef {
@@ -175,6 +189,16 @@ struct Chore {
     stamina: i32,
 }
 
+/// An hour over hot stones: the wood it burns, how long it is, and what it
+/// takes off dread.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Steam {
+    wood: u32,
+    turns: u32,
+    calm: i32,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HomeData {
@@ -183,6 +207,7 @@ struct HomeData {
     bed: u32,
     calm: i32,
     work: Chore,
+    steam: Steam,
     late: u64,
     seen_at: u32,
 }
@@ -230,6 +255,9 @@ struct HomeText {
     work: String,
     bed: String,
     bed_free: String,
+    steam: String,
+    steam_said: String,
+    steamed: String,
     news: String,
     need: String,
     give: String,
@@ -368,7 +396,7 @@ pub(crate) fn raise(world: &mut World, seed: u64, h: Hex) -> Option<(i32, i32)> 
                 '#' if dy == foot && left == Some(dx) => HomePart::House(home),
                 '#' => HomePart::Wall,
                 'H' => HomePart::Host(home),
-                'a'..='q' => HomePart::Thing(c as u8 - b'a'),
+                'a'..='r' => HomePart::Thing(c as u8 - b'a'),
                 _ => continue,
             };
             let id = world.spawn_structure(StructureKind::Home(part), at);
@@ -378,6 +406,7 @@ pub(crate) fn raise(world: &mut World, seed: u64, h: Hex) -> Option<(i32, i32)> 
         }
     }
     world.bush.patch.home = Some((home, host?, false));
+    ground::lanes(world, seed, h, mouth);
     Some(mouth)
 }
 
@@ -617,6 +646,13 @@ impl World {
             if !self.home_shut() && k.worked != Some(self.today()) {
                 add(w.work.clone(), act(HomeDeal::Work));
             }
+            // Osk's stones want wood, whoever it is that sits by them.
+            let wood = self.carried_count(ItemKind::Firewood) >= DATA.steam.wood;
+            if home == Home::Trapper && !self.home_shut() && self.yard.steamed != Some(self.today())
+            {
+                let words = w.steam.replace("{wood}", &DATA.steam.wood.to_string());
+                add(words, or_not(wood, HomeDeal::Steam));
+            }
             if k.friend {
                 add(w.bed_free.clone(), act(HomeDeal::Bed));
             } else {
@@ -628,6 +664,10 @@ impl World {
             }
             if let Some((question, _)) = self.home_question(home) {
                 add(question.to_string(), act(HomeDeal::Ask));
+            }
+            let dog = self.dog_offer(k.friend).filter(|_| home == Home::Shieling);
+            if let Some((words, price)) = dog.filter(|_| !self.home_shut()) {
+                add(words, or_not(funds >= price, HomeDeal::Dog));
             }
             add(w.leave.clone(), Next::Leave);
         }
@@ -745,6 +785,32 @@ impl World {
                 self.acquaintance(home).asked += 1;
                 events.push(topic(HomePage::Said(answer.into())));
                 cost::STEP
+            }
+            HomeDeal::Dog => {
+                let friend = self.neighbour(home).friend;
+                let price = self.dog_offer(friend).map_or(0, |(_, price)| price);
+                if price > 0 {
+                    self.pay(price, events);
+                    events.push(Event::Paid);
+                }
+                let line = self.take_dog(events);
+                events.push(topic(HomePage::Said(line.into())));
+                cost::STEP
+            }
+            HomeDeal::Steam => {
+                self.yard.steamed = Some(today);
+                self.spend(ItemKind::Firewood, DATA.steam.wood);
+                self.warm_up();
+                self.change_mood(1);
+                let watched = self.whisperer().is_some();
+                let p = self.player_mut();
+                p.stamina = p.stamina_max();
+                if !watched {
+                    p.dread = (p.dread - DATA.steam.calm).max(0);
+                }
+                say(events, &w.steam_said);
+                say(events, &w.steamed);
+                DATA.steam.turns * cost::STEP
             }
             HomeDeal::Give => {
                 let (kind, count) = def.wants;
@@ -916,6 +982,7 @@ mod tests {
     use crate::region::MemoryShelf;
     use crate::wild::{self, tests::abroad};
     use crate::world::Interaction;
+    use crate::Dir8;
 
     /// Before the door of one of them, in the morning.
     fn at(home: Home) -> World {
@@ -979,6 +1046,54 @@ mod tests {
             }
         }
         assert!(DATA.skins < 100);
+    }
+
+    #[test]
+    fn an_hour_over_the_stones_wants_wood_and_does_good_once_a_day() {
+        let mut w = at(Home::Trapper);
+        w.qa_home("door");
+        talk(&mut w);
+        assert!(does(&mut w, HomeDeal::Steam).0.contains(&Event::Blocked));
+        w.hand_some(ItemKind::Firewood, 5, &mut Vec::new());
+        w.player_mut().dread = 5;
+        w.player_mut().stamina = 1;
+        w.qa_cold(1);
+        let turn = w.turn();
+        does(&mut w, HomeDeal::Steam);
+        // An hour in the open country takes a little off by itself.
+        assert!((1..=5 - DATA.steam.calm).contains(&w.player().dread));
+        assert_eq!(w.player().stamina, w.player().stamina_max());
+        assert!(!w.is_cold());
+        assert_eq!(w.carried_count(ItemKind::Firewood), 5 - DATA.steam.wood);
+        assert!(w.turn() >= turn + u64::from(DATA.steam.turns));
+        w.hand_some(ItemKind::Firewood, 5, &mut Vec::new());
+        assert!(does(&mut w, HomeDeal::Steam).0.contains(&Event::Blocked));
+    }
+
+    #[test]
+    fn a_path_is_trodden_from_every_door() {
+        for home in Home::ALL {
+            let w = at(home);
+            let door = w
+                .structures()
+                .find(|(_, s)| s.kind == StructureKind::Home(HomePart::Door(home)))
+                .map(|(_, s)| s.pos.offset(0, 1))
+                .unwrap();
+            assert!(w.on_game_trail(door), "{home:?}");
+            let (mut trod, mut next) = (vec![door], 0);
+            while next < trod.len() {
+                for d in Dir8::ALL {
+                    let p = trod[next].offset(d.delta().0, d.delta().1);
+                    if w.yard.lanes.contains(&(p.x, p.y)) && !trod.contains(&p) {
+                        trod.push(p);
+                    }
+                }
+                next += 1;
+            }
+            assert!(trod.len() >= 40, "{home:?}: {} tiles", trod.len());
+            let open = |(x, y): &(i32, i32)| w.levels[SURFACE].tile(*x, *y).is_walkable();
+            assert!(w.yard.lanes.iter().all(open));
+        }
     }
 
     #[test]

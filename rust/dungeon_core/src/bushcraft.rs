@@ -26,6 +26,7 @@ use crate::entity::{ItemId, ItemKind, OpenState, StructureId, StructureKind};
 use crate::field::SURFACE;
 use crate::flora::Under;
 use crate::geom::{Dir8, GridPos};
+use crate::ground;
 use crate::light::{day_phase, DayPhase, DAY_TURNS, NIGHT_TURNS};
 use crate::loot::Find;
 use crate::noise::Sound;
@@ -95,6 +96,7 @@ struct ColdRules {
     water: i32,
     eases: i32,
     hide: i32,
+    blanket: i32,
     shelter: i32,
     fire: i32,
     cold: i32,
@@ -115,6 +117,20 @@ pub(crate) struct Snaring {
     pub crowded: u32,
 }
 
+/// Traps of willow for fish.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Trapping {
+    weave: u32,
+    turns: u32,
+    catches: u32,
+    deep: u32,
+    reeds: u32,
+    apart: u32,
+    crowded: u32,
+    holds: u32,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Rules {
@@ -129,6 +145,7 @@ struct Rules {
     fish: FishRules,
     smoke: SmokeRules,
     snare: Snaring,
+    trap: Trapping,
     cold: ColdRules,
     good_night: i32,
 }
@@ -230,7 +247,19 @@ pub struct Words {
     snare_look: String,
     sprung_name: String,
     sprung_look: String,
-    doing: [String; 8],
+    weave: Line,
+    woven: String,
+    set_trap: Line,
+    trap_set: String,
+    empty_trap: String,
+    trap_emptied: String,
+    trap_up: String,
+    trap_name: String,
+    trap_look: String,
+    full_name: String,
+    full_look: String,
+    doing: [String; 10],
+    willow_name: String,
     wood_name: String,
     log_name: String,
     tree_name: String,
@@ -265,16 +294,20 @@ pub enum Raised {
     /// `Open` while it is set; its `base_turns` is the day it was last
     /// looked at (`tracks.rs`).
     Snare,
+    /// A trap of willow in the shallows; its `base_turns` is the day it was
+    /// set or last emptied. What is in it is worked out from that.
+    Withy,
 }
 
 impl Raised {
-    pub const ALL: [Raised; 3] = [Raised::Fire, Raised::LeanTo, Raised::Snare];
+    pub const ALL: [Raised; 4] = [Raised::Fire, Raised::LeanTo, Raised::Snare, Raised::Withy];
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Fire => &WORDS.fire_name,
             Self::LeanTo => &WORDS.lean_to_name,
             Self::Snare => &WORDS.snare_name,
+            Self::Withy => &WORDS.trap_name,
         }
     }
 
@@ -283,6 +316,7 @@ impl Raised {
             Self::Fire => &WORDS.fire_look,
             Self::LeanTo => &WORDS.lean_to_look,
             Self::Snare => &WORDS.snare_look,
+            Self::Withy => &WORDS.trap_look,
         }
     }
 }
@@ -308,6 +342,10 @@ pub enum Work {
     Reset,
     /// From the brook, and the skins filled while the looter is at it.
     Drink,
+    /// A trap for fish out of the rods of a willow, and what becomes of it.
+    Weave,
+    SetTrap,
+    Empty,
 }
 
 impl Work {
@@ -327,6 +365,9 @@ impl Work {
             Self::SetSnare => &t.set_snare.0,
             Self::Reset => &t.reset_snare,
             Self::Drink => &t.drink,
+            Self::Weave => &t.weave.0,
+            Self::SetTrap => &t.set_trap.0,
+            Self::Empty => &t.empty_trap,
         }
     }
 
@@ -340,6 +381,8 @@ impl Work {
             Self::BuildShelter => 4,
             Self::Smoke => 5,
             Self::SetSnare | Self::Reset => 7,
+            Self::Weave => 8,
+            Self::SetTrap | Self::Empty => 9,
             _ => 6,
         };
         &WORDS.doing[n]
@@ -356,6 +399,8 @@ impl Work {
             Self::Smoke => r.smoke.turns,
             Self::Feed | Self::PutOut | Self::Sleep | Self::TakeDown | Self::Drink => 5,
             Self::SetSnare | Self::Reset => r.snare.turns,
+            Self::Weave => r.trap.weave,
+            Self::SetTrap | Self::Empty => r.trap.turns,
         }
     }
 }
@@ -532,6 +577,12 @@ impl World {
                     }
                     add(Work::TakeDown);
                 }
+                Raised::Withy => {
+                    if self.fish_in(s) > 0 {
+                        add(Work::Empty);
+                    }
+                    add(Work::TakeDown);
+                }
             }
             return out;
         }
@@ -552,6 +603,12 @@ impl World {
         let tile = self.levels[SURFACE].tile(at.x, at.y);
         if choppable(tile) && self.axe().is_some() {
             out.push((ground, Interaction::Outdoors(Work::Chop)));
+        }
+        if tile.growth() == Some(Growth::Willow) && !self.picked_bare(at) {
+            out.push((ground, Interaction::Outdoors(Work::Weave)));
+        }
+        if self.carried_count(ItemKind::WithyTrap) > 0 && self.trap_goes_in(at) {
+            out.push((ground, Interaction::Outdoors(Work::SetTrap)));
         }
         if matches!(tile, Tile::Water { .. }) && self.wants_water() {
             out.push((ground, Interaction::Outdoors(Work::Drink)));
@@ -578,6 +635,7 @@ impl World {
         match self.levels[at.level].tile(at.x, at.y) {
             Tile::Water { .. } => &t.water_name,
             tile if tile.growth() == Some(Growth::Log) => &t.log_name,
+            tile if tile.growth() == Some(Growth::Willow) => &t.willow_name,
             _ => &t.tree_name,
         }
     }
@@ -861,6 +919,25 @@ impl World {
                 }
                 say(events, &WORDS.snare_set);
             }
+            Work::Weave => {
+                let now = self.turn();
+                self.bush.patch.picked.insert((at.x, at.y), now);
+                self.hand_some(ItemKind::WithyTrap, 1, events);
+                say(events, &WORDS.woven);
+            }
+            Work::SetTrap => {
+                self.spend(ItemKind::WithyTrap, 1);
+                let s = self.spawn_structure(StructureKind::Raised(Raised::Withy), at);
+                let today = self.today() as u32;
+                let st = &mut self.structures[s.0 as usize];
+                (st.state, st.base_turns) = (OpenState::Open, today);
+                say(events, &WORDS.trap_set);
+            }
+            Work::Empty => {
+                if let Some((s, _)) = self.raised_at(at) {
+                    self.empty_trap(s, events);
+                }
+            }
             _ => {}
         }
         cost::WAIT
@@ -1008,6 +1085,13 @@ impl World {
         let Some((s, what)) = self.raised_at(at) else {
             return cost::FREE;
         };
+        if what == Raised::Withy {
+            self.empty_trap(s, events);
+            self.remove_structure(s);
+            self.hand_some(ItemKind::WithyTrap, 1, events);
+            say(events, &WORDS.trap_up);
+            return Work::TakeDown.turns() * cost::STEP;
+        }
         self.remove_structure(s);
         if what == Raised::Snare {
             self.hand_some(ItemKind::Snare, 1, events);
@@ -1020,6 +1104,69 @@ impl World {
     }
 
     // ---- fish and smoke ----------------------------------------------------
+
+    /// Whether a trap of willow can be set on a tile: in water that can be
+    /// waded, with nothing else in it.
+    fn trap_goes_in(&self, at: GridPos) -> bool {
+        self.levels[SURFACE].tile(at.x, at.y) == Tile::Water { deep: false }
+            && self.actor_at(at).is_none()
+            && self.levels[SURFACE]
+                .cell(at.x, at.y)
+                .is_some_and(|c| c.structures.iter().all(|s| self.structure(*s).gone))
+    }
+
+    /// How often in a hundred a trap on a tile takes a fish in a night:
+    /// best beside deep water and reeds, and worse the more of them stand
+    /// together.
+    pub fn trap_chance(&self, at: GridPos) -> u32 {
+        let r = &RULES.trap;
+        let near = |reach: i32, what: &dyn Fn(GridPos) -> bool| {
+            (-reach..=reach).any(|dy| (-reach..=reach).any(|dx| what(at.offset(dx, dy))))
+        };
+        let deep = near(2, &|p| {
+            self.levels[SURFACE].tile(p.x, p.y) == Tile::Water { deep: true }
+        });
+        let reeds = near(1, &|p| {
+            matches!(self.undergrowth(p), Some((Under::Reeds | Under::Lilies, _)))
+        });
+        let others = self
+            .structures()
+            .filter(|(_, s)| {
+                s.kind == StructureKind::Raised(Raised::Withy)
+                    && !s.gone
+                    && s.pos != at
+                    && s.pos.distance(at) <= r.apart
+            })
+            .count() as u32;
+        (r.catches + if deep { r.deep } else { 0 } + if reeds { r.reeds } else { 0 })
+            .saturating_sub(others * r.crowded)
+    }
+
+    /// The fish in a trap, one at the most for each night it has stood.
+    pub fn fish_in(&self, s: StructureId) -> u32 {
+        let st = self.structure(s);
+        if st.kind != StructureKind::Raised(Raised::Withy) || st.gone {
+            return 0;
+        }
+        let chance = self.trap_chance(st.pos) as f32 / 100.;
+        let seed = self.region.as_ref().map_or(0, |r| r.seed);
+        let place = self.hexagon().map_or((st.pos.x, st.pos.y), |h| {
+            ground::place_of(h, st.pos.x, st.pos.y)
+        });
+        (u64::from(st.base_turns) + 1..=self.today())
+            .filter(|day| ground::chance(seed ^ day << 32, 86, place.0, place.1) < chance)
+            .take(RULES.trap.holds as usize)
+            .count() as u32
+    }
+
+    fn empty_trap(&mut self, s: StructureId, events: &mut Vec<Event>) {
+        let n = self.fish_in(s);
+        self.structures[s.0 as usize].base_turns = self.today() as u32;
+        if n > 0 {
+            let got = self.hand_some(ItemKind::RawFish, n, events);
+            say(events, WORDS.trap_emptied.replace("{what}", &got));
+        }
+    }
 
     /// What the water of this hexagon has left to give today.
     fn fish_left(&self) -> u8 {
@@ -1316,8 +1463,13 @@ impl World {
         ]
         .iter()
         .any(|k| self.carried_count(*k) > 0);
-        if hide {
+        if self.carried_count(ItemKind::FurBlanket) > 0 {
+            n -= c.blanket;
+        } else if hide {
             n -= c.hide;
+        }
+        if night {
+            n -= self.dog_warms();
         }
         n.max(1)
     }
@@ -1397,7 +1549,7 @@ impl World {
                 let done = match what {
                     Raised::Fire => s.state == OpenState::Open && u64::from(s.base_turns) <= now,
                     Raised::LeanTo => u64::from(s.base_turns) <= today,
-                    Raised::Snare => false,
+                    Raised::Snare | Raised::Withy => false,
                 };
                 (!s.gone && done).then_some((id, what))
             })
@@ -1410,7 +1562,7 @@ impl World {
                         say(events, &WORDS.fire_dies);
                     }
                 }
-                Raised::LeanTo | Raised::Snare => self.remove_structure(id),
+                _ => self.remove_structure(id),
             }
         }
     }
@@ -1484,6 +1636,7 @@ impl World {
             "berries" => Some(ItemKind::Berries),
             "rod" => Some(ItemKind::FishingRod),
             "snare" => Some(ItemKind::Snare),
+            "trap" => Some(ItemKind::WithyTrap),
             _ => None,
         };
         if let Some(kind) = give {
@@ -1524,6 +1677,12 @@ impl World {
                         w.levels[SURFACE].tile(p.x, p.y).growth() == Some(Growth::Log)
                             && w.open_place(p).is_some()
                     }
+                    "willow" => {
+                        w.levels[SURFACE].tile(p.x, p.y).growth() == Some(Growth::Willow)
+                            && w.open_place(p).is_some()
+                    }
+                    "shallows" => w.open_place(p).is_some() && w.trap_goes_in(p),
+                    "logs" => w.on_the_logs(p),
                     "water" => {
                         matches!(w.levels[SURFACE].tile(p.x, p.y), Tile::Water { .. })
                             && w.open_place(p).is_some()
@@ -1604,6 +1763,11 @@ impl World {
                     &t.pick.1
                 })
             }
+            (Work::Weave, _) => turns(&t.weave.1),
+            (Work::SetTrap, InteractionTarget::Ground(at)) => t
+                .set_trap
+                .1
+                .replace("{n}", &self.trap_chance(at).to_string()),
             (Work::Chop, _) => turns(&t.chop.1)
                 .replace("{tool}", self.axe().map_or("axe", |k| k.name()))
                 .replace("{stamina}", &r.wood.chop_stamina.to_string()),
@@ -1661,6 +1825,9 @@ impl World {
                 if self.structure(s).state == OpenState::Closed =>
             {
                 Some((&WORDS.sprung_name, &WORDS.sprung_look))
+            }
+            StructureKind::Raised(Raised::Withy) if self.fish_in(s) > 0 => {
+                Some((&WORDS.full_name, &WORDS.full_look))
             }
             StructureKind::Raised(what) => Some((what.name(), what.examine())),
             _ => None,
@@ -1880,6 +2047,16 @@ pub(crate) mod tests {
             w.perform(Action::Wait);
         }
         assert!(!w.is_cold());
+        // Nor does a dry night touch whoever lies under fur.
+        let mut w = on("moor");
+        nights(&mut w, Weather::Clear);
+        let mut none = Vec::new();
+        w.hand_some(ItemKind::DeerHide, 1, &mut none);
+        let hide = w.chill();
+        w.hand_some(ItemKind::FurBlanket, 1, &mut none);
+        assert!(w.chill() < hide, "and the hide on top adds nothing");
+        assert_eq!(w.chill(), RULES.cold.night - RULES.cold.blanket);
+        assert!((w.chill() as u64 * NIGHT_TURNS) < RULES.cold.cold as u64);
         // Rain on top of the night does harm before it is over.
         let mut w = on("moor");
         nights(&mut w, Weather::Rain);
@@ -2060,5 +2237,86 @@ pub(crate) mod tests {
         wild::enter(&mut w, &mut shelf, &mut |_| {}).unwrap();
         assert!(w.is_cold());
         raised(&w, Raised::LeanTo);
+    }
+
+    #[test]
+    fn a_trap_of_willow_fills_by_the_night() {
+        let mut w = on("marsh");
+        for a in w.actors.iter_mut().skip(1) {
+            a.alive = false;
+        }
+        // Forty days in, with the meals of all of them out of the way.
+        w.larder.on_trail = true;
+        w.skip(40 * DAY, &mut Vec::new());
+        w.player_mut().health = Default::default();
+        let act = |w: &mut World, work| {
+            let here = w.player().pos;
+            let (target, _) = Dir8::ALL
+                .iter()
+                .flat_map(|d| w.outdoor_acts(here.offset(d.delta().0, d.delta().1)))
+                .find(|(_, i)| *i == Interaction::Outdoors(work))
+                .unwrap_or_else(|| panic!("no {work:?} here"));
+            assert!(!w.outdoor_label(target, work).is_empty());
+            let mut events = w.perform(Action::Interact(target, Interaction::Outdoors(work)));
+            while w.task.is_some() {
+                events.extend(w.perform(Action::Continue));
+            }
+            events
+        };
+        w.qa_bushcraft("willow");
+        act(&mut w, Work::Weave);
+        assert_eq!(w.carried_count(ItemKind::WithyTrap), 1);
+        let here = w.player().pos;
+        let again = Dir8::ALL
+            .iter()
+            .map(|d| here.offset(d.delta().0, d.delta().1))
+            .filter(|p| w.picked_bare(*p));
+        assert_eq!(again.count(), 1, "one willow, one trap");
+        w.qa_bushcraft("shallows");
+        act(&mut w, Work::SetTrap);
+        assert_eq!(w.carried_count(ItemKind::WithyTrap), 0);
+        let (id, at) = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::Raised(Raised::Withy))
+            .map(|(id, s)| (id, s.pos))
+            .unwrap();
+        let r = &RULES.trap;
+        assert!(w.trap_chance(at) >= r.catches);
+        assert_eq!(w.fish_in(id), 0, "nothing on the day it is set");
+        w.structures[id.0 as usize].base_turns -= 40;
+        assert_eq!(w.fish_in(id), r.holds, "no more than it holds");
+        let events = act(&mut w, Work::Empty);
+        assert_eq!(w.carried_count(ItemKind::RawFish), r.holds, "{events:?}");
+        assert_eq!(w.fish_in(id), 0);
+        act(&mut w, Work::TakeDown);
+        assert_eq!(w.carried_count(ItemKind::WithyTrap), 1);
+        assert!(w.structure(id).gone);
+    }
+
+    #[test]
+    fn traps_of_willow_take_as_often_as_the_menu_says() {
+        let mut w = on("marsh");
+        w.qa_bushcraft("shallows");
+        let here = w.player().pos;
+        let at = Dir8::ALL
+            .iter()
+            .map(|d| here.offset(d.delta().0, d.delta().1))
+            .find(|p| w.trap_goes_in(*p))
+            .unwrap();
+        let id = w.spawn_structure(StructureKind::Raised(Raised::Withy), at);
+        let chance = w.trap_chance(at);
+        let today = w.today() as u32;
+        let took = (0..today + 400)
+            .filter(|_| {
+                later(&mut w, DAY);
+                w.structures[id.0 as usize].base_turns = w.today() as u32 - 1;
+                w.fish_in(id) == 1
+            })
+            .count() as u32;
+        let often = took * 100 / (today + 400);
+        assert!(often.abs_diff(chance) <= 8, "{often} for {chance}");
+        // A second one close by makes both of them worse.
+        w.spawn_structure(StructureKind::Raised(Raised::Withy), at.offset(2, 0));
+        assert_eq!(w.trap_chance(at), chance - RULES.trap.crowded);
     }
 }

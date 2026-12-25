@@ -700,6 +700,8 @@ fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
                 Color::from_rgba8(r, g, b, 255)
             } else if matches!(tile, dungeon_core::Tile::Bog { .. }) {
                 Color::from_rgba8(30, 40, 38, 255)
+            } else if matches!(tile, dungeon_core::Tile::Boards { .. }) {
+                Color::from_rgba8(142, 122, 86, 255)
             } else if let dungeon_core::Tile::Water { deep } = tile {
                 if deep {
                     Color::from_rgba8(34, 60, 96, 255)

@@ -152,6 +152,8 @@ pub enum Action {
     Learn(crate::trainer::Teacher, crate::Rating),
     /// Settle something with one of the households out in the country.
     Home(crate::homes::HomeDeal),
+    /// Make a fuss of the dog.
+    Scratch,
 }
 
 /// Costs in hundredths of a turn.
@@ -382,6 +384,7 @@ impl World {
         self.hire_settle(&mut events);
         self.wild_settle(spent, &mut events);
         self.bush_settle(spent, &mut events);
+        self.dog_settle(spent, &mut events);
         self.notice_prints(&mut events);
         self.notice_spots(&mut events);
         self.note_beasts_in_sight();
@@ -503,6 +506,7 @@ impl World {
             Action::TrainSchool(_) => 0,
             Action::Learn(who, rating) => self.learn(who, rating, events),
             Action::Home(deal) => self.home_deal(deal, events),
+            Action::Scratch => self.scratch_dog(events),
             Action::Liquid(a) => self.resolve_liquid(a, events),
             Action::Blade(a) => self.blade_act(a, events),
             Action::Undead(cmd) => self.resolve_undead(cmd, events),

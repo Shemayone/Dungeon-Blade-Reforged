@@ -1020,6 +1020,9 @@ impl World {
         if pack.is_empty() || !self.play_rng.percent(RULES.wolf.to_a_sleeper) {
             return false;
         }
+        if self.dog_wakes(events) {
+            return false;
+        }
         let from = self.player().pos;
         for (n, id) in pack.into_iter().enumerate() {
             let (dx, dy) = Dir8::ALL[(n * 3) % 8].delta();
@@ -1120,6 +1123,7 @@ impl World {
         };
         let today = self.today();
         self.wildlife.killed.push((kind, today));
+        let at = self.dog_fetches(carcass, at);
         let lying = self.spawn_structure(StructureKind::Carcass(carcass), at);
         // The day it fell: it is gone the day after.
         self.structures[lying.0 as usize].base_turns = today as u32;

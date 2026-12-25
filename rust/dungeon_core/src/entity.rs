@@ -822,6 +822,8 @@ pub enum ItemKind {
     Feathers,
     Snare,
     Honeycomb,
+    WithyTrap,
+    FurBlanket,
 }
 
 impl ItemKind {
@@ -1002,6 +1004,8 @@ impl ItemKind {
         ItemKind::Feathers,
         ItemKind::Snare,
         ItemKind::Honeycomb,
+        ItemKind::WithyTrap,
+        ItemKind::FurBlanket,
     ];
 
     /// The kind's row in the item file.

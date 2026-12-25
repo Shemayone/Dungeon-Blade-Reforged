@@ -4379,6 +4379,48 @@
             see_also: ["hunting", "living_out"],
         ),
         (
+            id: "fur_blanket",
+            kind: Item,
+            lead: [
+                "Skins sewn edge to edge. Whoever knows [[crafting|Crafting]] makes one in 150 turns from three [[rabbit_skin|rabbit skins]] and a [[deer_hide]] or a [[fox_pelt]].",
+            ],
+            sections: [
+                (
+                    heading: "The use of it",
+                    list: [
+                        "Carried in the pack it takes 8 off the 10 that a night in the open lays on the looter each turn. A single hide takes 3, and the two do not add up.",
+                        "With it a dry night is slept through without a fire, and the looter wakes stiff and no worse.",
+                    ],
+                ),
+            ],
+            see_also: ["living_out", "hunting", "brewing"],
+        ),
+        (
+            id: "withy_trap",
+            kind: Item,
+            lead: [
+                "A basket of willow rods that takes fish while nobody is there. It is woven at a willow in 150 turns, with bare hands, and Merrin Sluice in the marsh sells them.",
+            ],
+            sections: [
+                (
+                    heading: "Setting one",
+                    list: [
+                        "It goes into water that can be waded, from the menu over a tile of it, in 30 turns.",
+                        "A fish goes in 35 times in 100 each night. Deep water within two tiles is 20 more, and reeds or lilies beside it 15 more. Every other trap within 8 tiles takes off 15.",
+                        "The menu gives the chance for the place.",
+                    ],
+                ),
+                (
+                    heading: "Coming back",
+                    list: [
+                        "It holds three [[raw_fish|fish]], and they keep alive in it. They do not count against the five a day that a hexagon gives to a [[fishing_rod|rod]].",
+                        "The same willow gives rods for another trap after eight days.",
+                    ],
+                ),
+            ],
+            see_also: ["living_out", "fishing_rod", "snare"],
+        ),
+        (
             id: "raw_meat",
             kind: Item,
             lead: [
@@ -5517,7 +5559,9 @@
                     list: [
                         "It is 480 paces across and 360 from top to bottom. Walking from the middle of one to the middle of the next takes as long as the map says, whichever way the looter does it.",
                         "Past the edge lies the next hexagon. A step over it goes there, just where the last one ended.",
+                        "Where a household lives, a path is trodden from the door to the water and another toward the road. See [[households]].",
                         "Trees, hedges and rock are walked round. Oaks, pines, hedges and rock hide what is behind them. Rivers have fords.",
+                        "Split logs lie over the mire of the marsh, one tile wide, and go on as a path where it is dry. On them the marsh is no slower than the open moor.",
                         "Deer, rabbits, foxes and boar live in the woods and on the hexagons beside them. See [[hunting]].",
                         "On the road south of the camp is a village with a smith and an alehouse. See [[ashlode]].",
                         "The chance of a meeting is the same as on the map, once for every hexagon's worth of walking.",
@@ -5893,7 +5937,7 @@
                         "By night the cold comes on, slowly on a dry night and faster in rain, in wind or in water. Rain does it by day as well.",
                         "Four hours of a dry night make a looter cold: -1 to every check. Most of a night, or half a wet one, makes them freezing, and that is a light wound, with more to follow.",
                         "A fire drives it out in a few minutes. A dry day does it in about as long as it took to come on.",
-                        "A hide or a pelt in the pack slows it, and so does a lean-to.",
+                        "A hide or a pelt in the pack slows it, a [[fur_blanket]] more, and so does a lean-to.",
                     ],
                 ),
                 (
@@ -5911,7 +5955,7 @@
                     list: [
                         "[[berries|Berries]] and [[mushrooms]] are picked from the undergrowth.",
                         "The water of a hexagon gives five fish a day, to a [[fishing_rod|rod and line]] or a [[spear]].",
-                        "A [[snare]] catches small game while nobody is there.",
+                        "A [[snare]] catches small game while nobody is there, and a [[withy_trap|withy trap]] fish.",
                         "[[hunting|Hunting]] brings in the most.",
                     ],
                 ),
@@ -5982,8 +6026,8 @@
                     list: [
                         "Idony Fallow has a farm, and sells bread, smoked meat and a [[waterskin]].",
                         "Osk traps in the pinewood, and sells smoked meat, a [[snare]] and arrows.",
-                        "Merrin Sluice fishes in the marsh, and sells fish and a [[fishing_rod|rod]].",
-                        "Three more keep goats in the heights, bees at the edge of a wood, and a peat bank on the moor.",
+                        "Merrin Sluice fishes in the marsh, and sells fish, a [[withy_trap|withy trap]] and a [[fishing_rod|rod]].",
+                        "Three more keep goats in the heights, and a [[the_dog|dog]] that does not help, bees at the edge of a wood, and a peat bank on the moor.",
                     ],
                 ),
                 (
@@ -5992,6 +6036,7 @@
                         "They buy skins and feathers for 70 in 100 of the price, which saves the walk to the outfitter.",
                         "An odd job, once a day at each: 480 turns and 6 stamina, and a hot meal at the end of it.",
                         "A night on the floor, warm and dry, for 1.5 silver. It takes 2 points off [[dread]], and the looter sleeps till morning.",
+                        "Osk has a hut of hot stones. For 3 pieces of [[firewood]] the looter sits in it for an hour, once a day, by daylight. It drives out the cold, fills the stamina, takes 3 points off [[dread]] and lifts the mood.",
                         "News, once a day: another house, an old place or a cairn that is not on the map yet.",
                     ],
                 ),
@@ -6002,6 +6047,36 @@
             ],
             notes: ["Nobody opens a door while something is hunting the looter."],
             see_also: ["the_country", "small_places", "living_out", "hunting"],
+        ),
+        (
+            id: "the_dog",
+            kind: Page,
+            title: "The dog",
+            group: "The camp and the road",
+            lead: [
+                "Bryde Tarn, who keeps goats in the heights, has a dog that is no use with them. She sells him for 8 silver, and gives him to whoever has done her a good turn. His name is Burr.",
+                "He walks at heel under the open sky, and lies down to wait wherever the looter goes underground. Nothing hunts him, and he cannot be killed.",
+            ],
+            sections: [
+                (
+                    heading: "What he does",
+                    list: [
+                        "He smells what nobody has seen yet, up to 20 tiles off, or 12 in rain and wind. For game he stands and points. For [[wolf|wolves]], a [[bear]], a [[boar]] or anything on the hunt he growls. The log gives the direction.",
+                        "A [[rabbit]], [[grouse]] or [[duck]] that falls within 18 tiles is brought to the looter's feet.",
+                        "A beast that attacks the looter does it with -2 while he is within three tiles. When it misses, it turns on him 12 times in 100, and then he goes lame for three days and does none of this but smell.",
+                        "Asleep in the open, the looter is woken by him 60 times in 100 before the wolves arrive, and they keep off. He also takes some of the cold off a night.",
+                    ],
+                ),
+                (
+                    heading: "What he wants",
+                    list: [
+                        "Food, once each dawn: raw meat or fish first, then roast, then smoked meat, then a [[rations|ration]]. In camp he finds his own.",
+                        "After three days with nothing he goes home. Bryde gives him back, and says what she thinks.",
+                        "Scratching him behind the ears lifts the mood by one, once a day.",
+                    ],
+                ),
+            ],
+            see_also: ["households", "hunting", "living_out"],
         ),
         (
             id: "going_down",

@@ -178,6 +178,11 @@ pub enum Tile {
     Crag {
         variant: u8,
     },
+    /// Split logs laid side by side over the mire, or over the `water` of
+    /// the marsh.
+    Boards {
+        water: bool,
+    },
 }
 
 impl Tile {
@@ -209,6 +214,7 @@ impl Tile {
             | Tile::StairsDown
             | Tile::StairsUp
             | Tile::Doorway
+            | Tile::Boards { .. }
             | Tile::Water { deep: false } => true,
             Tile::Mound(piece) => piece == MOUND_ENTRANCE,
             Tile::Void
@@ -248,6 +254,7 @@ impl Tile {
             | Tile::Path
             | Tile::Bog { .. }
             | Tile::Tree { .. }
+            | Tile::Boards { .. }
             | Tile::Crag { .. } => 1,
             Tile::EarthFloor | Tile::Water { .. } => 10,
             Tile::Pillar => 14,

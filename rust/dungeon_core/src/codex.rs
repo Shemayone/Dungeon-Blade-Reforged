@@ -1096,6 +1096,8 @@ fn item_group(kind: ItemKind) -> &'static str {
             | K::BearPelt
             | K::Feathers
             | K::Snare
+            | K::WithyTrap
+            | K::FurBlanket
             | K::Firewood
             | K::Berries
             | K::Mushrooms
