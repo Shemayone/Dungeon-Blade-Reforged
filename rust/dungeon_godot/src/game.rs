@@ -7382,7 +7382,8 @@ impl Game {
     }
 
     pub(crate) fn log(&mut self, text: &str) {
-        let text = self.name_keys(text);
+        // Food eaten when nothing is wanting gives nothing back.
+        let text = self.name_keys(text).replace(" (0 stamina)", "");
         if let Some(map) = self.region_map.as_mut().filter(|m| m.is_visible()) {
             map.bind_mut().note(&text);
         }
