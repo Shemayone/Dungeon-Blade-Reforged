@@ -1822,6 +1822,8 @@ mod tests {
         w.stable.beasts[1].at = w.free_near_where(back, 2, |p| p.distance(back) == 2);
         assert_eq!(w.mount_key(), Action::Beast(BeastAct::Ride(0)));
         assert_eq!(w.bags_at_hand(), Some(Action::Beast(BeastAct::Bags(1))));
+        let off = w.beast_at(1).unwrap();
+        assert_eq!(w.beast_lines(off).len(), 3, "and so is the menu over it");
         w.perform(Action::Beast(BeastAct::Bags(1)));
         let up = w.beast_at(1).unwrap();
         assert!(w.beast_within(1, 1) && w.beast_at(0) != Some(up));
