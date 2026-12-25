@@ -43,4 +43,7 @@
     night_base: 8,
     // Silver a drover gives whoever turns his beasts.
     drover: 6,
+    // Turns a ewe costs that is not found, and waiting for two stags.
+    ewe: 180,
+    stags: 120,
 )

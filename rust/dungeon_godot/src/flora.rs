@@ -3,12 +3,52 @@
 //! asked of `dungeon_core::flora`; the pictures come from
 //! `tools/art/undergrowth.py`.
 
-use dungeon_core::{ground::Crop, GridPos, Level, World};
+use dungeon_core::{ground::Crop, Cover, GridPos, Level, Tile, World};
 use godot::classes::CanvasItem;
 use godot::prelude::*;
 
 use crate::art::Art;
 use crate::paint::TILE;
+
+/// A frame of `surface/worn.png` lies over two tiles each way.
+const WORN: i32 = 2;
+
+/// The rows of `surface/worn.png`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Worn {
+    Rock,
+    HighRock,
+    Road,
+    Turf,
+    Litter,
+}
+
+impl Worn {
+    /// Of a hundred squares, how many have one of its pictures.
+    fn share(self) -> u32 {
+        match self {
+            Worn::Rock | Worn::HighRock | Worn::Road => 58,
+            Worn::Turf => 13,
+            Worn::Litter => 22,
+        }
+    }
+}
+
+/// Which of the twelve frames of a row lies on the square of tiles that this
+/// one belongs to, if any does.
+pub(crate) fn worn_look(row: Worn, x: i32, y: i32) -> Option<i32> {
+    let (u, v) = (x.div_euclid(WORN) as u32, y.div_euclid(WORN) as u32);
+    let mut n = u.wrapping_mul(0x9E37_79B1) ^ v.wrapping_mul(0x85EB_CA77);
+    n = (n ^ (n >> 15)).wrapping_mul(0xC2B2_AE3D);
+    n ^= n >> 13;
+    (n % 100 < row.share()).then_some((n / 100 % 12) as i32)
+}
+
+/// The tiles of the square that this one belongs to.
+pub(crate) fn worn_square(x: i32, y: i32) -> [(i32, i32); 4] {
+    let (u, v) = (x - x.rem_euclid(WORN), y - y.rem_euclid(WORN));
+    [(u, v), (u + 1, v), (u, v + 1), (u + 1, v + 1)]
+}
 
 /// A dab of trodden earth. Each lies over the next.
 const DAB: Vector2 = Vector2::new(48., 48.);
@@ -59,6 +99,31 @@ impl Art {
         let at = corner(pos.x, pos.y);
         let tint = Color::from_rgba(1., 1., 1., (1. - old / 11_000.).clamp(0.3, 1.));
         self.part_of(c, "surface/tracks", source, at, Rect2::new(at, tile), tint);
+    }
+
+    /// A tile's share of what the weather has left on rock or road. The
+    /// corner is that of the tile, or of the top of the rock on it.
+    pub(crate) fn worn(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        row: Worn,
+        (x, y): (i32, i32),
+        corner: Vector2,
+        within: Rect2,
+        tint: Color,
+    ) {
+        let Some(look) = worn_look(row, x, y) else {
+            return;
+        };
+        let (col, line) = (
+            look * WORN + x.rem_euclid(WORN),
+            row as i32 * WORN + y.rem_euclid(WORN),
+        );
+        let source = Rect2::new(
+            Vector2::new(col as f32, line as f32) * TILE,
+            Vector2::splat(TILE),
+        );
+        self.part_of(c, "surface/worn", source, corner, within, tint);
     }
 
     /// Rounds off the corners where one kind of ground gives way to
@@ -133,6 +198,38 @@ impl Art {
                 }
             }
         }
+        let level = world.current_level();
+        let road = |x, y| level.in_bounds(x, y) && level.tile(x, y) == Tile::Path;
+        // Bare turf or the floor of a wood, with nothing on it.
+        let floor = |x, y| {
+            let p = GridPos::new(0, x, y);
+            let cell = level.cell(x, y).filter(|c| c.structures.is_empty())?;
+            let row = match (cell.tile, cell.tile.cover()) {
+                (Tile::Grass { .. }, None | Some(Cover::HighTurf)) => Worn::Turf,
+                (_, Some(Cover::Bracken)) => Worn::Litter,
+                _ => return None,
+            };
+            let wild =
+                world.on_open_land(p) && world.village_tile(p).is_none() && !world.on_game_trail(p);
+            wild.then_some(row)
+        };
+        for y in area.position.y..area.end().y {
+            for x in area.position.x..area.end().x {
+                let square = worn_square(x, y);
+                let row = if square.iter().all(|&(x, y)| road(x, y)) {
+                    Some(Worn::Road)
+                } else {
+                    // The quick question first.
+                    [Worn::Turf, Worn::Litter].into_iter().find(|row| {
+                        worn_look(*row, x, y).is_some()
+                            && square.iter().all(|&(x, y)| floor(x, y) == Some(*row))
+                    })
+                };
+                if let Some(row) = row {
+                    self.worn(c, row, (x, y), corner(x, y), within, Color::WHITE);
+                }
+            }
+        }
         // The logs over the marsh go on to more of them, and to the path at
         // the end.
         let ways = |x, y| {
@@ -179,6 +276,32 @@ impl Art {
                 let source = Rect2::new(Vector2::new(col, row) * TILE, tile);
                 self.part_of(c, sheet, source, corner(x, y), within, Color::WHITE);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_square_of_worn_ground_is_one_picture() {
+        for row in [Worn::Rock, Worn::Road, Worn::Turf, Worn::Litter] {
+            let mut worn = 0;
+            for (x, y) in (0..1600).map(|n| (n % 40 - 20, n / 40 - 20)) {
+                let square = worn_square(x, y);
+                assert!(square.contains(&(x, y)));
+                for (u, v) in square {
+                    assert_eq!(worn_look(row, u, v), worn_look(row, x, y));
+                    assert_eq!(worn_square(u, v), square);
+                }
+                worn += i32::from(worn_look(row, x, y).is_some());
+            }
+            let share = row.share() as i32 * 16;
+            assert!(
+                (share / 2..share * 2).contains(&worn),
+                "{row:?}: {worn} of 1600"
+            );
         }
     }
 }

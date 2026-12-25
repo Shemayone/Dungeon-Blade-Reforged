@@ -497,6 +497,9 @@ impl Trouble {
             Self::Drover => "drover",
             Self::Fisher => "fisher",
             Self::Pack => "pack",
+            Self::Shepherd => "shepherd",
+            Self::Stags => "stags",
+            Self::Gatherer => "gatherer",
         }
     }
 
@@ -519,6 +522,9 @@ impl Trouble {
             Self::Burners => &[("sit", Some(Skill::Empathy)), ("pass", None)],
             Self::Drover => &[("turn", Some(Skill::Might)), ("pass", None)],
             Self::Fisher => &[("water", Some(Skill::Lore)), ("pass", None)],
+            Self::Shepherd => &[("ewe", Some(Skill::Detection)), ("pass", None)],
+            Self::Stags => &[("watch", Some(Skill::Stealth)), ("wait", None)],
+            Self::Gatherer => &[("plants", Some(Skill::Healing)), ("pass", None)],
             Self::Pack => &[
                 ("shout", Some(Skill::Guts)),
                 ("torch", Some(Skill::Guts)),
@@ -541,9 +547,14 @@ impl Trouble {
         match self {
             Self::CorpseLight if answer == "follow" => Difficulty::Hard,
             Self::Pack if answer == "torch" => Difficulty::Easy,
-            Self::Fellow | Self::CorpseLight | Self::Burners | Self::Drover | Self::Fisher => {
-                Difficulty::Standard
-            }
+            Self::Fellow
+            | Self::CorpseLight
+            | Self::Burners
+            | Self::Drover
+            | Self::Fisher
+            | Self::Shepherd
+            | Self::Stags
+            | Self::Gatherer => Difficulty::Standard,
             _ if night => Difficulty::Hard,
             _ => Difficulty::Standard,
         }
@@ -974,9 +985,12 @@ impl World {
                 14 => Some(Trouble::Drover),
                 15 => Some(Trouble::Fisher),
                 16 => Some(Trouble::Pack),
+                17 => Some(Trouble::Shepherd),
+                18 => Some(Trouble::Stags),
+                19 => Some(Trouble::Gatherer),
                 _ => None,
             };
-            let night = n > 6 && !(13..=15).contains(&n);
+            let night = n > 6 && (n < 13 || n == 16);
             let trouble =
                 own.unwrap_or_else(|| Trouble::from_d6(if night { n - 6 } else { n }, night));
             if self.country.at.is_some() || self.on_open_land(self.player().pos) {
@@ -1097,6 +1111,9 @@ mod tests {
             Trouble::Drover,
             Trouble::Fisher,
             Trouble::Pack,
+            Trouble::Shepherd,
+            Trouble::Stags,
+            Trouble::Gatherer,
         ] {
             assert!(t.met.contains_key(trouble.key()));
             assert!(trouble.asks().len() >= 2);
@@ -1209,6 +1226,9 @@ mod tests {
             Trouble::Drover,
             Trouble::Fisher,
             Trouble::Pack,
+            Trouble::Shepherd,
+            Trouble::Stags,
+            Trouble::Gatherer,
         ]
         .into_iter()
         .enumerate()

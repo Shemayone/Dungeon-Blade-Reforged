@@ -86,6 +86,9 @@ pub struct RoadRules {
     pub light_dread: i32,
     pub night_base: u32,
     pub drover: u32,
+    /// Turns lost over a ewe that is not found, and in waiting for stags.
+    pub ewe: u64,
+    pub stags: u64,
 }
 
 impl RoadRules {
@@ -163,6 +166,9 @@ pub struct TrailWords {
     pub drover: Meeting,
     pub fisher: Meeting,
     pub pack: Meeting,
+    pub shepherd: Meeting,
+    pub stags: Meeting,
+    pub gatherer: Meeting,
 }
 
 /// The words of `data/text/road.ron`.
@@ -204,7 +210,17 @@ impl RoadText {
         }
         let m = &t.trail;
         let fails = [
-            &m.lost, &m.fellow, &m.dogs, &m.dead, &m.light, &m.burners, &m.drover, &m.fisher,
+            &m.lost,
+            &m.fellow,
+            &m.dogs,
+            &m.dead,
+            &m.light,
+            &m.burners,
+            &m.drover,
+            &m.fisher,
+            &m.shepherd,
+            &m.stags,
+            &m.gatherer,
             &m.pack,
         ];
         if fails.iter().any(|m| m.pass.is_empty() || m.fail.is_empty())
@@ -308,6 +324,9 @@ pub enum Trouble {
     Drover,
     Fisher,
     Pack,
+    Shepherd,
+    Stags,
+    Gatherer,
 }
 
 impl Trouble {
@@ -342,6 +361,9 @@ impl Trouble {
             Self::Drover => &t.drover.meet,
             Self::Fisher => &t.fisher.meet,
             Self::Pack => &t.pack.meet,
+            Self::Shepherd => &t.shepherd.meet,
+            Self::Stags => &t.stags.meet,
+            Self::Gatherer => &t.gatherer.meet,
         }
     }
 }
@@ -536,8 +558,54 @@ impl World {
                 *turns += more;
                 say(events, &line.replace("{duration}", &duration(more)));
             }
-            (Trouble::Fellow | Trouble::Burners | Trouble::Drover | Trouble::Fisher, "pass") => {
-                say(events, &ends["pass"])
+            (
+                Trouble::Fellow
+                | Trouble::Burners
+                | Trouble::Drover
+                | Trouble::Fisher
+                | Trouble::Shepherd
+                | Trouble::Gatherer,
+                "pass",
+            ) => say(events, &ends["pass"]),
+            (Trouble::Shepherd, _) => {
+                if self.trail_check(Skill::Detection, hard, events) {
+                    say(events, &t.shepherd.pass);
+                    self.hand_some(ItemKind::Fleece, 1, events);
+                    self.village_thinks(1, events);
+                } else {
+                    *turns += r.ewe;
+                    say(
+                        events,
+                        &t.shepherd.fail.replace("{duration}", &duration(r.ewe)),
+                    );
+                }
+            }
+            (Trouble::Stags, "wait") => {
+                *turns += r.stags;
+                say(
+                    events,
+                    &ends["waited"].replace("{duration}", &duration(r.stags)),
+                );
+            }
+            (Trouble::Stags, _) => {
+                if self.trail_check(Skill::Stealth, hard, events) {
+                    say(events, &t.stags.pass);
+                    self.change_mood(1);
+                } else {
+                    say(events, &t.stags.fail);
+                    self.last_harm = "a stag".into();
+                    self.add_wound(Location::Body, Severity::Light, events);
+                }
+            }
+            (Trouble::Gatherer, _) => {
+                if self.trail_check(Skill::Healing, hard, events) {
+                    say(events, &t.gatherer.pass);
+                    self.hand_some(ItemKind::Bandage, 1, events);
+                    self.hand_some(ItemKind::BogHerbs, 1, events);
+                    self.told_on_the_way(events);
+                } else {
+                    say(events, &t.gatherer.fail);
+                }
             }
             (Trouble::Burners, _) => {
                 if self.trail_check(Skill::Empathy, hard, events) {

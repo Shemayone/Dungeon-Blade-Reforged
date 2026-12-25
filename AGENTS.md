@@ -57,8 +57,8 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 86.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1399 passing core library tests (9 ignored), the integration tests in `rust/dungeon_core/tests`, 52 front-end tests, 106 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Save version 87.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** 1400 passing core library tests (9 ignored), the integration tests in `rust/dungeon_core/tests`, 53 front-end tests, 106 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -336,7 +336,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `game.rs` (7,500) | The `Game` node: owns the world, input (`on_key`, `play_key` translates bound keys), event playback, drawing the map, the log, `KEY_HELP`, and every `#[func]` test hook the smoke script calls (`state_line`, `*_line` per system, `stand_in_chamber`, `use_lone_field`, `deal_with` and many more) |
 | `art.rs` | Sprites: the original GameMaker strips and the generated sheets; `tile`, `structure`, `dress_wall`, `chamber_cell`, item and creature pictures. Test `every_kind_has_a_picture` |
 | `crypt.rs` | Selects matching surface gates and depth-one stonework by mound size, draws octagons, furniture and burial emblems, and masks secret passages for wall shading. Tests hidden recesses and doors on maps and under the pointer. |
-| `flora.rs` | Draws undergrowth, crops and deer paths |
+| `flora.rs` | Draws undergrowth, crops and deer paths, and what weather and beasts leave on rock, road, turf and litter (`worn`) |
 | `paint.rs` | Fallback shapes, for anything without a sprite. Nothing should reach them now |
 | `audio.rs` | Effects through a pool of positional players, ambient beds with crossfade, the torch, heartbeat and chant loops, `sound_id` for every `Sound`. Test `every_sound_is_heard` |
 | `midi.rs` | The MIDI sequencer; `Cue`s for places, stings and endings |
@@ -640,7 +640,7 @@ The Linux opening runs under Xvfb with Openbox. Wait for `wmctrl -m` before star
 
 ## 17. What is left to do
 
-- **The Should rows** of the owed backlog in `docs/HANDOUT.md` section 8: buried mounds found by Detection, deep water as a crossing, bone-walkers standing again unless the skull was smashed, the ghoul dragging its prey, spider webs, rats distracted by rations, false shapes for the haunted, gangs that follow or split a tomb, a dead hand raised by the cult, the fourth-tier false clues of three vault kinds, whispers as a source of a lord's name, and others. Each is small; pick one, build it by section 12, record it, and strike it out in the table.
+- **The Should rows** of the owed backlog in `docs/HANDOUT.md` section 8: buried mounds found by Detection, bone-walkers standing again unless the skull was smashed, the ghoul dragging its prey, spider webs, rats distracted by rations, false shapes for the haunted, gangs that follow or split a tomb, a dead hand raised by the cult, the fourth-tier false clues of three vault kinds, whispers as a source of a lord's name, and others. Each is small; pick one, build it by section 12, record it, and strike it out in the table.
 - **Balance from players.** Barrow lords cause about half of the greedy campaign looter's deaths (left as designed, see the 14f entry). The economy holds to the first row of the table for a greedy looter; the deeper rows are held by the district bands. Real players' numbers should drive the next pass.
 - **Definition of done** (`docs/HANDOUT.md` section 10): the items that need outside people (a first-time player finishing an expedition unaided, a Windows run by a person).
 - **Only Petr can:** find outside players, run the Windows build on his machine, and send a setting file if he wants his own names in place of the working ones (one edit to `names.ron`).

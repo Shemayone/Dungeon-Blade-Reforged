@@ -4365,6 +4365,7 @@
             lead: [
                 "Cabbages, onions and turnips out of the strips of the farmland. An armful is pulled up in 6 turns, and the row is bare for 8 days.",
                 "They are eaten raw and count as two handfuls of [[berries]] toward a day's food. They keep for 5 days.",
+                "Over a fire, with a piece of meat or fish, an armful makes a stew. That is a day's food and lifts the mood.",
                 "They belong to somebody. By day it is seen, and costs 1 of the village's opinion, once a day. After dark nobody sees it.",
             ],
             see_also: ["living_out", "berries"],
@@ -5831,6 +5832,9 @@
                         "Charcoal burners, in the woods by day: [[empathy|Empathy]] at Standard and there is room at their fire. Two pieces of [[firewood]], 1 [[dread]] less, and sometimes word of a place.",
                         "A drover, on hills, moor and pasture by day: [[might|Might]] at Standard turns his beasts and earns 6 silver. Failed, a light wound to the body.",
                         "A fisher, in the marsh by day: [[lore|Lore]] at Standard and two [[raw_fish|fish]].",
+                        "A shepherd, on hills, mountains and meadow by day: [[detection|Detection]] at Standard finds her ewe. That gives a [[fleece]], and the village thinks better of the finder. Failed, it takes 30 minutes.",
+                        "Two stags, in the woods by day: [[stealth|Stealth]] at Standard to watch them, which lifts the [[ailments|mood]]. Failed, a light wound to the body. Waiting costs 20 minutes and nothing else.",
+                        "A gatherer of plants, in marsh, moor, meadow and farmland by day: [[healing|Healing]] at Standard gives a [[bandage]] and [[bog_herbs]], and sometimes word of a place.",
                         "[[wolf|Wolves]], in woods, hills and mountains by night: [[guts|Guts]] at Hard, or at Easy with a torch or a light, or a light wound to the legs. A piece of meat or a fish dropped for them settles it.",
                     ],
                 ),

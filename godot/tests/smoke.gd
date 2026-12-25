@@ -3177,7 +3177,7 @@ func _run_country() -> void:
 	await _shot("country_close")
 	await _keys(KEY_MINUS, 3)
 	# Everything that can stand in the way, by day and by night.
-	for n in [1, 2, 3, 4, 11, 12, 13, 14, 15, 16]:
+	for n in [1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 17, 18, 19]:
 		game.region_line("meet %d" % n)
 		await get_tree().create_timer(0.5).timeout
 		if game.screen_line() != "dialogue" or not game.dialogue_line().contains("AnswerRoad(1)"):

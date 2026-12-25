@@ -411,6 +411,157 @@ def pack():
     return image
 
 
+def ewe(d, x, y, s, lit=(226, 218, 200), flip=1):
+    def at(a, b):
+        return (x + a * s * flip, y + b * s)
+
+    def box(a, b, u, v):
+        (x0, y0), (x1, y1) = at(a, b), at(u, v)
+        return [min(x0, x1), y0, max(x0, x1), y1]
+
+    for a in (-6, -3, 4, 7):
+        d.line([at(a, -6), at(a, 0)], fill=INK, width=max(2, round(s * 2)))
+    d.ellipse(box(-10, -18, 10, -4), fill=(172, 164, 150), outline=INK)
+    for a, b in ((-7, -15), (-2, -17), (3, -16), (-4, -12), (1, -12), (6, -13)):
+        d.arc(box(a - 3, b - 2, a + 3, b + 3), 180, 340, fill=lit)
+    d.polygon([at(8, -18), at(13, -19), at(17, -12), at(14, -10), at(9, -12)], fill=(52, 44, 44), outline=INK)
+    d.line([at(9, -17), at(6, -14)], fill=(52, 44, 44), width=max(1, round(s * 1.5)))
+    d.point([at(13, -16)], fill=(236, 214, 150))
+
+
+def shepherd():
+    image = sky((112, 132, 150), (214, 204, 172), 51)
+    d = ImageDraw.Draw(image)
+    ridge(d, 40, 9, (118, 130, 124), 52)
+    ridge(d, 54, 8, (92, 108, 76), 53)
+    ridge(d, 68, 5, (72, 90, 54), 54)
+    grass(d, 58, 98, [(98, 116, 66), (58, 74, 44), (132, 138, 84)], 190, 55)
+    for x, y, s, f in ((60, 52, 0.4, 1), (72, 55, 0.45, -1), (84, 53, 0.4, 1), (50, 58, 0.45, -1)):
+        ewe(d, x, y, s, flip=f)
+    ewe(d, 78, 76, 0.95, flip=-1)
+    # The girl, her plaid, her hair in the wind and the crook.
+    d.line([(47, 90), (45, 36)], fill=INK, width=4)
+    d.line([(47, 90), (45, 36)], fill=(158, 118, 72), width=2)
+    d.arc([38, 27, 47, 40], 170, 20, fill=INK, width=4)
+    d.arc([39, 28, 46, 39], 170, 20, fill=(158, 118, 72), width=2)
+    d.line([(24, 84), (23, 94)], fill=INK, width=5)
+    d.line([(33, 84), (35, 94)], fill=INK, width=5)
+    d.polygon([(21, 52), (36, 52), (41, 86), (16, 86)], fill=(86, 92, 116), outline=INK)
+    d.line([(22, 58), (18, 84)], fill=(136, 146, 168), width=2)
+    d.polygon([(19, 50), (37, 50), (40, 64), (30, 70), (17, 63)], fill=(140, 62, 48), outline=INK)
+    for y in (54, 59, 64):
+        d.line([(19, y), (38, y)], fill=(188, 108, 74))
+    d.line([(29, 51), (29, 69)], fill=(188, 108, 74))
+    d.rectangle([26, 45, 32, 52], fill=(190, 138, 104), outline=INK)
+    d.line([(37, 57), (46, 58)], fill=INK, width=5)
+    d.line([(37, 57), (46, 58)], fill=(206, 154, 116), width=3)
+    d.polygon([(21, 36), (27, 31), (35, 34), (35, 41), (25, 45), (12, 47), (18, 42)], fill=(124, 72, 38), outline=INK)
+    d.ellipse([24, 34, 35, 48], fill=(214, 162, 124), outline=INK)
+    d.arc([22, 31, 36, 46], 180, 320, fill=(168, 104, 54), width=3)
+    d.point([(29, 41), (33, 41)], fill=INK)
+    d.line([(30, 45), (33, 45)], fill=(142, 84, 70))
+    ewe(d, 74, 97, 1.35)
+    grass(d, 90, 99, [(62, 80, 46), (108, 124, 70)], 60, 56)
+    return image
+
+
+def stag(d, x, y, s, hide, lit, flip=1):
+    """Head down and pushing."""
+    def at(a, b):
+        return (x + a * s * flip, y + b * s)
+
+    for a, b in ((-15, -19), (-10, -3), (6, 9), (11, 4)):
+        d.line([at(a, -14), at(b, 0)], fill=INK, width=max(3, round(s * 3.4)))
+        d.line([at(a, -14), at(b, -1)], fill=hide, width=max(1, round(s * 1.8)))
+    d.polygon([at(-19, -25), at(-6, -26), at(8, -29), at(15, -22), at(12, -12), at(-4, -11), at(-18, -13)], fill=hide, outline=INK)
+    d.line([at(-18, -24), at(-6, -25), at(8, -28)], fill=lit, width=max(1, round(s * 1.4)))
+    d.polygon([at(6, -28), at(14, -26), at(24, -14), at(20, -7), at(10, -13)], fill=tuple(c - 14 for c in hide), outline=INK)
+    d.polygon([at(20, -15), at(25, -14), at(24, -3), at(20, -2), at(18, -8)], fill=hide, outline=INK)
+    d.point([at(22, -11)], fill=(240, 220, 170))
+    for path_ in (((22, -15), (28, -22), (36, -22), (41, -28)), ((24, -14), (31, -15), (38, -12), (43, -15))):
+        d.line([at(*p) for p in path_], fill=INK, width=max(3, round(s * 3)))
+        d.line([at(*p) for p in path_], fill=(216, 200, 162), width=max(1, round(s * 1.3)))
+    for a, b, u, v in ((28, -22, 27, -30), (36, -22, 34, -30), (31, -15, 35, -8), (38, -12, 42, -7)):
+        d.line([at(a, b), at(u, v)], fill=INK, width=max(2, round(s * 2.4)))
+        d.line([at(a, b), at(u, v)], fill=(216, 200, 162))
+
+
+def stags():
+    image = sky((116, 112, 104), (204, 178, 128), 57)
+    d = ImageDraw.Draw(image)
+    trunks(d, 58, 13, 60, ((112, 100, 82), (150, 132, 100)))
+    d.rectangle([0, 58, SIZE, SIZE], fill=(84, 64, 40))
+    trunks(d, 59, 5, 63, ((58, 46, 40), (104, 80, 56)), (5, 9))
+    g = random.Random(60)
+    for _ in range(260):
+        x, y = g.randrange(SIZE), g.randrange(58, SIZE)
+        d.line([(x, y), (x + g.randrange(1, 4), y)], fill=g.choice([(150, 88, 40), (184, 122, 54), (62, 48, 32), (112, 76, 42)]))
+    d.ellipse([26, 76, 72, 88], fill=(50, 38, 28))
+    # Their breath, and what flies up between them.
+    for x, y, r in ((42, 63, 5), (47, 57, 4), (54, 61, 5), (51, 53, 3)):
+        d.ellipse([x - r, y - r * 0.6, x + r, y + r * 0.6], fill=(190, 172, 140))
+    stag(d, 21, 86, 0.74, (118, 74, 46), (188, 132, 82))
+    stag(d, 75, 87, 0.74, (92, 60, 42), (158, 110, 72), -1)
+    for _ in range(26):
+        x, y = g.randrange(24, 74), g.randrange(70, 86)
+        d.rectangle([x, y, x + 1, y + 1], fill=g.choice([(40, 30, 24), (184, 122, 54), (128, 84, 44)]))
+    # Holly, close, where somebody might lie.
+    for _ in range(70):
+        x, y = g.randrange(SIZE), g.randrange(89, 99)
+        d.polygon([(x - 3, y), (x, y - 3), (x + 3, y), (x, y + 2)], fill=g.choice([(26, 48, 34), (44, 74, 44), (18, 34, 28)]))
+    for x, y in ((9, 91), (13, 94), (70, 93), (88, 91), (45, 95)):
+        d.rectangle([x, y, x + 1, y + 1], fill=(196, 52, 40))
+    return image
+
+
+def gatherer():
+    image = sky((132, 146, 138), (208, 210, 172), 61, horizon=48)
+    d = ImageDraw.Draw(image)
+    ridge(d, 42, 5, (128, 144, 118), 62)
+    trunks(d, 63, 4, 50, ((92, 100, 80), (122, 130, 100)), (2, 5))
+    ridge(d, 52, 5, (92, 112, 68), 64)
+    ridge(d, 72, 4, (66, 86, 48), 65)
+    grass(d, 56, 98, [(108, 128, 70), (60, 80, 44), (144, 150, 86)], 210, 66)
+    g = random.Random(67)
+    for _ in range(26):
+        x, y = g.randrange(SIZE), g.randrange(58, 80)
+        d.rectangle([x, y, x + 1, y + 1], fill=g.choice([(226, 214, 120), (214, 206, 220), (168, 116, 170)]))
+    # On their knees, back bent, the shawl over the head.
+    d.polygon([(18, 92), (22, 66), (36, 54), (52, 56), (58, 70), (54, 92)], fill=(78, 70, 88), outline=INK)
+    d.polygon([(22, 68), (34, 48), (50, 46), (60, 60), (56, 72), (38, 66)], fill=(104, 96, 62), outline=INK)
+    d.line([(25, 66), (35, 51), (48, 49)], fill=(164, 154, 100), width=2)
+    for a, b in (((30, 60), (52, 70)), ((36, 53), (57, 64))):
+        d.line([a, b], fill=(78, 70, 46))
+    d.ellipse([47, 42, 65, 62], fill=(104, 96, 62), outline=INK)
+    d.arc([48, 43, 64, 60], 170, 300, fill=(164, 154, 100), width=2)
+    d.polygon([(56, 49), (63, 50), (66, 56), (62, 61), (55, 60)], fill=(196, 150, 118), outline=INK)
+    d.line([(57, 50), (62, 51)], fill=(222, 218, 206), width=2)
+    d.point([(62, 54)], fill=INK)
+    d.line([(58, 57), (61, 58)], fill=(134, 88, 74))
+    d.line([(50, 70), (66, 80), (74, 80)], fill=INK, width=7)
+    d.line([(50, 70), (66, 80)], fill=(78, 70, 88), width=5)
+    d.line([(66, 80), (74, 80)], fill=(196, 150, 118), width=4)
+    d.arc([70, 72, 84, 86], 300, 90, fill=(206, 212, 212), width=2)
+    # The plant that is being told, and the basket.
+    for x, tall, bend in ((80, 26, -5), (84, 32, 3), (88, 24, 7), (77, 18, -8)):
+        d.line([(84, 92), (x + bend * 0.4, 92 - tall * 0.6), (x + bend, 92 - tall)], fill=(52, 82, 40), width=2)
+        for k in range(4):
+            a, b = x + bend + (k - 1.5) * 3, 92 - tall - (k % 2) * 2
+            d.rectangle([a, b, a + 1, b + 1], fill=(232, 228, 206))
+    d.arc([5, 62, 31, 98], 180, 360, fill=INK, width=4)
+    d.arc([6, 63, 30, 97], 180, 360, fill=(166, 122, 70), width=2)
+    for x, tall in ((9, 12), (14, 16), (19, 14), (24, 17), (27, 11)):
+        d.line([(x, 82), (x + 1, 82 - tall)], fill=(84, 118, 58), width=2)
+        d.rectangle([x, 80 - tall, x + 2, 82 - tall], fill=(210, 188, 92))
+    d.polygon([(4, 80), (32, 80), (28, 96), (8, 96)], fill=(142, 100, 56), outline=INK)
+    for y in (84, 88, 92):
+        d.line([(6, y), (30, y)], fill=(94, 64, 38))
+    for x in (11, 17, 23):
+        d.line([(x, 81), (x, 95)], fill=(188, 142, 84))
+    grass(d, 91, 99, [(62, 82, 44), (112, 130, 70)], 60, 68)
+    return image
+
+
 def build():
-    pieces = (footpads, lost, fellow, dogs, dead, light, burners, drover, fisher, pack)
+    pieces = (footpads, lost, fellow, dogs, dead, light, burners, drover, fisher, pack, shepherd, stags, gatherer)
     return {f"portraits/road_{p.__name__}.png": p() for p in pieces}
