@@ -43,7 +43,7 @@
                 ".#D##...f...",
                 "...H........",
                 ".a.....g....",
-                ".....h......",
+                ".....h....r.",
             ],
             sells: [(SmokedMeat, 2, 26), (Snare, 1, 25), (Arrows, 10, 60)],
             wants: (Honeycomb, 1),
@@ -63,7 +63,7 @@
                 ".j......k...",
                 "............",
             ],
-            sells: [(RoastFish, 2, 24), (FishingRod, 1, 45), (Waterskin, 1, 25)],
+            sells: [(RoastFish, 2, 24), (WithyTrap, 1, 20), (FishingRod, 1, 45), (Waterskin, 1, 25)],
             wants: (Rope, 1),
             gives: [(FishingRod, 1), (RoastFish, 3)],
             silver: 6,
@@ -131,6 +131,9 @@
     calm: 2,
     // A day's odd job: how long it takes, in turns, and the stamina.
     work: (turns: 480, stamina: 6),
+    // An hour over Osk's hot stones: the firewood it burns, how long it
+    // is, and what it takes off dread.
+    steam: (wood: 3, turns: 360, calm: 3),
     // How long after dark somebody is still out of doors, in turns.
     late: 240,
     // How near one is before the place is told of.

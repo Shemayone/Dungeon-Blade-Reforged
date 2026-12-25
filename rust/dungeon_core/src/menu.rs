@@ -384,6 +384,9 @@ impl World {
             // Lighting what lies here is already among the interactions.
             .filter(|l| !matches!(l.act, Action::Interact(..)))
             .collect();
+        if let Some(label) = self.dog_line(pos) {
+            lines.push(MenuLine::new(label, self.dog_look(), true, Action::Scratch));
+        }
         let mut well = false;
         for &s in &cell.structures {
             let st = self.structure(s);

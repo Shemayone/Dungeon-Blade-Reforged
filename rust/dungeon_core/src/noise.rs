@@ -152,6 +152,10 @@ pub enum Sound {
     BearRoar,
     /// A heavy bird getting up.
     WingBeat,
+    /// The looter's own dog.
+    DogGrowl,
+    DogBark,
+    DogWhine,
 }
 
 impl Sound {
@@ -221,6 +225,7 @@ impl Sound {
             Self::WolfSnarl => "a snarl",
             Self::BearRoar => "a roar",
             Self::WingBeat => "a clatter of wings",
+            Self::DogGrowl | Self::DogBark | Self::DogWhine => "a dog",
             Self::EmberHiss => "a hiss of embers",
         }
     }

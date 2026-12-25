@@ -112,6 +112,7 @@ pub struct Game {
     mist: Option<crate::mist::Mist>,
     sky: Option<crate::sky::Sky>,
     airs: crate::airs::Airs,
+    pub(crate) dog: crate::dog::DogView,
     foreground: Option<Gd<Node2D>>,
     /// New looters wake in the field, not in camp: for the test scripts
     /// that go straight to a barrow.
@@ -280,6 +281,7 @@ impl INode2D for Game {
             mist: None,
             sky: None,
             airs: Default::default(),
+            dog: Default::default(),
             foreground: None,
             in_menu: true,
             save_dir: std::path::PathBuf::new(),
@@ -640,6 +642,7 @@ impl INode2D for Game {
     fn process(&mut self, delta: f64) {
         self.anim_time += delta;
         self.feedback.tick(delta as f32);
+        self.dog.follow(self.world.dog_at(), self.anim_time);
         // The film carries its own score, including when replayed from the title.
         if self.in_menu {
             let intro = self
@@ -880,6 +883,7 @@ impl INode2D for Game {
                     if let StructureKind::Raised(what) = st.kind {
                         let live = match what {
                             dungeon_core::bushcraft::Raised::Fire => self.world.fire_burns(*s),
+                            dungeon_core::bushcraft::Raised::Withy => self.world.fish_in(*s) == 0,
                             _ => st.state == OpenState::Open,
                         };
                         if !self.art.raised(&mut canvas, what, live, hovered, beat, at) {
@@ -1342,6 +1346,7 @@ impl INode2D for Game {
             }
         }
 
+        self.draw_dog(&mut canvas, open_country);
         // The Wyrm first: it is larger than its tile, and whoever stands
         // by it stays in view.
         let huge = |id: ActorId| self.world.actor(id).kind == ActorKind::LichDragon;
@@ -2738,6 +2743,25 @@ impl Game {
             }
         }
         GString::from(self.world.landmark_line().as_str())
+    }
+
+    /// The looter's dog, for the test scripts: does what is asked
+    /// (`World::qa_dog`) and says how it is.
+    #[func]
+    fn dog_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            self.world.qa_dog(&what.to_string());
+        }
+        GString::from(self.world.dog_state().as_str())
+    }
+
+    /// How many tiles the dog is from the looter, for the test scripts.
+    #[func]
+    fn dog_beside(&self) -> Vector2 {
+        let here = self.world.player().pos;
+        self.world.dog_at().map_or(Vector2::ZERO, |at| {
+            Vector2::new((at.x - here.x) as f32, (at.y - here.y) as f32)
+        })
     }
 
     /// The households out in the country, for the test scripts: a name puts
@@ -5930,6 +5954,7 @@ impl Game {
             Some((InteractionTarget::Item(i), _)) => self.world.item(*i).display_name(),
             Some((InteractionTarget::Actor(a), _)) => self.world.actor_name(*a).to_string(),
             Some((target, _)) => self.target_name(*target).to_string(),
+            None if self.world.dog_at() == Some(pos) => dungeon_core::dog::words().name.clone(),
             None if pos == self.world.player().pos => words.yourself.clone(),
             None if dig.is_some() => words.ground.clone(),
             None => words.water.clone(),
@@ -6052,6 +6077,7 @@ impl Game {
                             | dungeon_core::Tile::Water { .. }
                             | dungeon_core::Tile::Mound(_)
                             | dungeon_core::Tile::Tree { .. }
+                            | dungeon_core::Tile::Boards { .. }
                             | dungeon_core::Tile::Crag { .. }
                     ) || self.world.on_old_road(pos))
                     && self.art.field_tile(
@@ -6164,6 +6190,7 @@ impl Game {
             chunk.position.to_vector2() * TILE,
             chunk.size.to_vector2() * TILE,
         );
+        self.art.round_corners(canvas, map, chunk, within);
         let village = self.world.village_ground();
         if village {
             for y in chunk.position.y..chunk.end().y {
@@ -6255,7 +6282,7 @@ impl Game {
     }
 
     /// Whoever stands behind a tree or a bush is seen through its leaves.
-    fn draw_leaves_over(&self, canvas: &mut Gd<CanvasItem>, tile: GridPos, at: Vector2) {
+    pub(crate) fn draw_leaves_over(&self, canvas: &mut Gd<CanvasItem>, tile: GridPos, at: Vector2) {
         if self.world.village_ground() {
             let over = Rect2::new(at, Vector2::splat(TILE));
             self.art.village_front(canvas, tile, over);
@@ -6362,8 +6389,9 @@ impl Game {
             return 0;
         };
         let (x0, y0, x1, y1) = self.chunk_cells(level, cx, cy);
-        // Crypt bevels depend on the remembered neighbour across a chunk edge.
-        let margin = i32::from(level == 1);
+        // Crypt bevels, and the corners of the ground, depend on the
+        // remembered neighbour across a chunk edge.
+        let margin = i32::from(level <= 1);
         for y in (y0 - margin).max(0)..(y1 + margin).min(map.height) {
             for x in (x0 - margin).max(0)..(x1 + margin).min(map.width) {
                 let pos = GridPos::new(level, x, y);
@@ -8641,6 +8669,10 @@ impl Game {
                         );
                     let id = if wading {
                         "step_water"
+                    } else if matches!(sound, Sound::Step | Sound::SneakStep)
+                        && self.world.on_the_logs(at)
+                    {
+                        "step_logs"
                     } else {
                         sound_id(sound, underground)
                     };
@@ -9934,7 +9966,7 @@ impl Game {
                 });
         let rgb: [u8; 3] = thing.unwrap_or(match crate::crypt::visible_tile(&self.world, cell) {
             Tile::Grass { .. } => crate::hud_ui::moor_colour(&self.world, pos),
-            Tile::Path => [132, 112, 78],
+            Tile::Path | Tile::Boards { .. } => [132, 112, 78],
             Tile::Bog { .. } => [52, 66, 52],
             Tile::Water { deep: false } => [58, 96, 122],
             Tile::Water { deep: true } => [34, 60, 96],

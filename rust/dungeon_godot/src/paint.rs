@@ -77,6 +77,15 @@ pub fn tile(c: &mut Gd<CanvasItem>, t: Tile, at: Vector2) {
             c.draw_rect(part(at, s, 0.2, 0.3, 0.12, 0.08), rgb(98, 78, 52));
             c.draw_rect(part(at, s, 0.6, 0.62, 0.14, 0.08), rgb(98, 78, 52));
         }
+        Tile::Boards { .. } => {
+            c.draw_rect(full, rgb(36, 52, 50));
+            for n in 0..4 {
+                c.draw_rect(
+                    part(at, s, 0.05 + 0.24 * n as f32, 0.15, 0.18, 0.7),
+                    rgb(112, 97, 78),
+                );
+            }
+        }
         Tile::Grass { variant } => {
             let v = (variant % 7) as i32;
             c.draw_rect(
@@ -1004,6 +1013,8 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::BearPelt
         | K::Feathers
         | K::Snare
+        | K::WithyTrap
+        | K::FurBlanket
         | K::BladePiece
         | K::Salt
         | K::Wax

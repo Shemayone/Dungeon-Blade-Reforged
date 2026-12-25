@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 86;
+pub const VERSION: u32 = 87;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -126,7 +126,15 @@ const MIGRATIONS: &[Migration] = &[
     before_the_kept_houses,
     before_the_master,
     before_the_campfires,
+    before_the_dog,
 ];
+
+// The looter's dog is appended, and the paths a household treads: nobody
+// has one yet, and ground walked before keeps its turf. New kinds stand at the
+// end of their lists.
+fn before_the_dog(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Living out in the open country is appended: nobody has picked or lit
 // anything yet. New kinds stand at the end of their lists.
@@ -1199,6 +1207,8 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1255,6 +1265,8 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(84, crate::delves::Delves);
     field!(85, crate::odrun::Odrun);
     field!(86, crate::bushcraft::Bush);
+    field!(87, crate::dog::Kennel);
+    field!(87, crate::homes::Yard);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1509,6 +1521,10 @@ mod tests {
         if version < 86 {
             tail.extend(postcard::to_allocvec(&w.bush).unwrap());
         }
+        if version < 87 {
+            tail.extend(postcard::to_allocvec(&w.kennel).unwrap());
+            tail.extend(postcard::to_allocvec(&w.yard).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1745,6 +1761,18 @@ mod tests {
         assert_eq!(w.bush, crate::bushcraft::Bush::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 85, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_86_has_no_dog() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 86, None)).unwrap();
+        assert_eq!(w, old);
+        assert!(!w.has_dog());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 86, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

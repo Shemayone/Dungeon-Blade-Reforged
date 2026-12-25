@@ -274,8 +274,8 @@ impl World {
         let road = m.on_road(h) && self.levels[SURFACE].tile(at.x, at.y) == crate::Tile::Path;
         let turns = if road {
             m.road_turns
-        } else if self.on_game_trail(at) {
-            // Where the deer go, it is no harder than the open moor.
+        } else if self.on_game_trail(at) || self.on_the_logs(at) {
+            // Where the deer go, and on the logs over the marsh, it is no harder than the open moor.
             m.ground(h).turns.min(ground::APART as u64)
         } else {
             m.ground(h).turns

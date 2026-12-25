@@ -561,6 +561,59 @@ def ground():
     return sheet
 
 
+def ground_corners():
+    """What rounds a corner off from the other side: where the same ground
+    lies on two sides of a tile that meet, it spills over into the corner
+    between them. One row of the sheet for each kind but the rock, four
+    corners in it (north-east, south-east, south-west, north-west), and to
+    each the sixteen tiles of the patch. A frame is a tile with eight more
+    pixels all round, for what it takes up of the ragged sides beside it."""
+    side, frame, over, bend = 128, 48, 8, 17
+    kinds = GROUND[:-1]
+    sheet = Image.new("RGBA", (frame*16, frame*4*len(kinds)))
+    for row, kind in enumerate(kinds):
+        patch = ground_patch(kind)
+        wet = kind in ('bog', 'shallow', 'deep')
+        for corner in range(4):
+            r = Random(977*row+16+corner)
+            rag = [noise(r, (side, side), step) for step in (13, 5)]
+            for n in range(16):
+                tile = Image.new("RGBA", (frame, frame))
+                px = tile.load()
+                for y in range(frame):
+                    for x in range(frame):
+                        u, v = x-over, y-over
+                        away = [v, 31-u, 31-v, u]
+                        a, b = away[corner], away[(corner+1) % 4]
+                        if a < 0 and b < 0:
+                            continue
+                        if a >= 0 and b >= 0:
+                            if a >= bend or b >= bend:
+                                continue
+                            depth = ((bend-a)**2+(bend-b)**2)**.5-bend
+                        else:
+                            # Along the side of the neighbour, and out.
+                            out, along = -min(a, b), max(a, b)
+                            if along < bend:
+                                depth = out+(bend**2+(bend-along)**2)**.5-bend
+                            else:
+                                depth = out-(along-bend)*.7
+                        p = (n % 4*32+u) % side, (n//4*32+v) % side
+                        reach = 2.*rag[0](*p)+1.4*rag[1](*p)
+                        if not wet:
+                            reach += r.uniform(-1.8, 1.8)
+                        if depth < reach:
+                            continue
+                        tone = patch.getpixel(p)
+                        if wet and kind != 'deep' and depth < reach+1.6:
+                            tone = tuple(bytes.fromhex(SOIL[1 if kind == 'bog' else 0][1:]))
+                        elif kind == 'shallow' and depth < reach+2.8:
+                            tone = tuple(bytes.fromhex(WATER[5][1:]))
+                        px[x, y] = tone+(255,)
+                sheet.paste(tile, (n*frame, (row*4+corner)*frame))
+    return sheet
+
+
 def pair(w, h, style):
     out = Image.new("RGBA", (w*2, h))
     for variant in (0, 1):
@@ -573,6 +626,7 @@ def build():
             'surface/crown.png': crown(),
             'surface/old_road.png': old_road(),
             'surface/ground.png': ground(),
+            'surface/ground_corners.png': ground_corners(),
             'surface/landmarks.png': scenery(),
             'surface/cairn.png': pair(192, 192, 0),
             'surface/barrow.png': pair(320, 288, 1),

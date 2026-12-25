@@ -3,7 +3,7 @@
 //! asked of `dungeon_core::flora`; the pictures come from
 //! `tools/art/undergrowth.py`.
 
-use dungeon_core::{ground::Crop, GridPos, World};
+use dungeon_core::{ground::Crop, GridPos, Level, World};
 use godot::classes::CanvasItem;
 use godot::prelude::*;
 
@@ -61,6 +61,39 @@ impl Art {
         self.part_of(c, "surface/tracks", source, at, Rect2::new(at, tile), tint);
     }
 
+    /// Rounds off the corners where one kind of ground gives way to
+    /// another. What reaches over from the next chunk is drawn here too.
+    pub(crate) fn round_corners(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        level: &Level,
+        area: Rect2i,
+        within: Rect2,
+    ) {
+        /// A tile, and as much all round as the ragged edges take up.
+        const FRAME: Vector2 = Vector2::new(48., 48.);
+        for y in area.position.y - 1..=area.end().y {
+            for x in area.position.x - 1..=area.end().x {
+                if !level.in_bounds(x, y) {
+                    continue;
+                }
+                let look = x.rem_euclid(4) + 4 * y.rem_euclid(4);
+                for row in crate::art::ground_corners(level, x, y) {
+                    let source = Vector2::new(look as f32, row as f32) * FRAME;
+                    let at = corner(x, y) - (FRAME - Vector2::splat(TILE)) / 2.;
+                    self.part_of(
+                        c,
+                        "surface/ground_corners",
+                        Rect2::new(source, FRAME),
+                        at,
+                        within,
+                        Color::WHITE,
+                    );
+                }
+            }
+        }
+    }
+
     /// All that lies low within a part of the ground, in tiles.
     pub(crate) fn low_growth(&self, c: &mut Gd<CanvasItem>, world: &World, area: Rect2i) {
         let within = Rect2::new(
@@ -92,8 +125,33 @@ impl Art {
                     let source = Rect2::new(Vector2::new(look * DAB.x, 0.), DAB);
                     let half = Vector2::new(dx as f32, dy as f32) * tile / 2.;
                     let at = corner(x, y) + half - (DAB - tile) / 2.;
-                    self.part_of(c, "surface/trail", source, at, within, Color::WHITE);
+                    // People wear the ground barer than deer do.
+                    let coats = 1 + i32::from(world.on_a_lane(GridPos::new(0, x, y)));
+                    for _ in 0..coats {
+                        self.part_of(c, "surface/trail", source, at, within, Color::WHITE);
+                    }
                 }
+            }
+        }
+        // The logs over the marsh go on to more of them, and to the path at
+        // the end.
+        let ways = |x, y| {
+            let p = GridPos::new(0, x, y);
+            world.on_the_logs(p) || world.on_game_trail(p)
+        };
+        for y in area.position.y - 1..=area.end().y {
+            for x in area.position.x - 1..=area.end().x {
+                if !world.on_the_logs(GridPos::new(0, x, y)) {
+                    continue;
+                }
+                let sides = [(0, -1), (1, 0), (0, 1), (-1, 0)];
+                let mask = (0..4)
+                    .filter(|&i| ways(x + sides[i].0, y + sides[i].1))
+                    .fold(0, |m, i| m | 1 << i);
+                let look = (x * 5 + y * 11 + x * y).rem_euclid(4);
+                let source = Rect2::new(Vector2::new(mask as f32, look as f32) * DAB, DAB);
+                let at = corner(x, y) - (DAB - tile) / 2.;
+                self.part_of(c, "surface/boards", source, at, within, Color::WHITE);
             }
         }
         for y in area.position.y..area.end().y {

@@ -54,6 +54,21 @@
    "use": "Step through a flooded stretch"
   },
   {
+   "id": "step_logs",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -9,
+   "files": [
+    "res://audio/sfx/step_logs_1.wav",
+    "res://audio/sfx/step_logs_2.wav",
+    "res://audio/sfx/step_logs_3.wav",
+    "res://audio/sfx/step_logs_4.wav"
+   ],
+   "use": "Step on the split logs over the marsh"
+  },
+  {
    "id": "mail_jingle",
    "kind": "sfx",
    "bus": "SFX",
@@ -895,6 +910,45 @@
     "res://audio/sfx/wolf_snarl_2.wav"
    ],
    "use": "Wolf: a snarl through the teeth as it comes in"
+  },
+  {
+   "id": "dog_bark",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -7,
+   "files": [
+    "res://audio/sfx/dog_bark_1.wav",
+    "res://audio/sfx/dog_bark_2.wav"
+   ],
+   "use": "The looter's dog: three barks at the dark"
+  },
+  {
+   "id": "dog_growl",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -9,
+   "files": [
+    "res://audio/sfx/dog_growl_1.wav",
+    "res://audio/sfx/dog_growl_2.wav"
+   ],
+   "use": "The looter's dog growls at what it smells"
+  },
+  {
+   "id": "dog_whine",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -13,
+   "files": [
+    "res://audio/sfx/dog_whine_1.wav",
+    "res://audio/sfx/dog_whine_2.wav"
+   ],
+   "use": "The looter's dog whines through its nose: something there"
   },
   {
    "id": "bear_roar",

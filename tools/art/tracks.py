@@ -6,6 +6,9 @@ surface/tracks.png  32 by 32 a frame, five prints across and the eight
                     pad of a fox, of a wolf, and of a bear.
 surface/snare.png   32 by 32 a frame: a snare set, one sprung, and the same
                     two under the cursor.
+surface/withy.png   32 by 32 a frame: a willow trap in the water with nothing
+                    in it, twice with a fish in it, and the same three under
+                    the cursor.
 
 Rebuild with `ONLY=tracks python3 tools/art/build.py --extra`.
 """
@@ -86,8 +89,45 @@ def snare(sprung, bright):
     return im
 
 
+def withy(stir, bright):
+    im = Image.new("RGBA", (64, 64))
+    d = ImageDraw.Draw(im)
+    wood, dark = ((150, 118, 74), (74, 56, 38)) if not bright else ((214, 178, 116), (110, 84, 54))
+    under = lambda c, a=200: tuple(int(v * .72 + w * .28) for v, w in zip(c, (40, 78, 92))) + (a,)
+    lean = (0, 0, 1, -1)[stir] if stir else 0
+    # The body of it lies under the water, mouth to the left.
+    d.ellipse((6, 27, 60, 57), fill=(14, 26, 34, 90))
+    ribs = [(10, 13), (17, 10), (24, 9), (31, 9), (38, 8), (45, 6), (51, 4)]
+    for y in range(-2, 3):
+        d.line([(x, 42 + y * h / 2.2 + lean) for x, h in ribs] + [(56, 42 + lean)], fill=under(dark), width=3)
+        d.line([(x, 41 + y * h / 2.2 + lean) for x, h in ribs] + [(56, 41 + lean)], fill=under(wood), width=1)
+    for x, h in ribs:
+        d.arc((x - 3, 42 - h + lean, x + 3, 42 + h + lean), 90, 270, fill=under(wood, 230), width=2)
+    d.ellipse((6, 30 + lean, 14, 54 + lean), outline=under(wood, 240), width=2)
+    if stir:                                                   # silver through the rods
+        at = 28 if stir == 1 else 33
+        d.ellipse((at - 9, 38, at + 9, 46), fill=(158, 178, 180, 235))
+        d.polygon([(at + 8, 42), (at + 14, 37), (at + 14, 47)], fill=(130, 152, 158, 235))
+        d.point((at - 6, 41), fill=(20, 24, 28))
+    # The peg and the cord stand out of it.
+    d.line((52, 40, 52, 12), fill="#1a1412", width=6)
+    d.line((52, 39, 52, 13), fill=wood, width=3)
+    d.line((53, 38, 53, 14), fill=dark, width=1)
+    d.line([(51, 24), (44, 31), (40, 36)], fill=(196, 176, 130), width=2)
+    ring = (176, 206, 212, 150)
+    d.arc((44, 35, 60, 43), 20, 200, fill=ring, width=1)
+    if stir:
+        d.arc((10 - stir, 26, 50 + stir, 56), 200, 330, fill=ring, width=2)
+        d.arc((16, 31, 44, 52), 210 + 20 * stir, 320, fill=ring, width=1)
+    return im.resize((32, 32), Image.BOX)
+
+
 def build():
+    fish = Image.new("RGBA", (192, 32))
+    for n in range(6):
+        fish.paste(withy(n % 3, n > 2), (32 * n, 0))
     traps = Image.new("RGBA", (128, 32))
     for n in range(4):
         traps.paste(snare(n % 2 == 1, n > 1), (32 * n, 0))
-    return {"surface/tracks.png": turned(), "surface/snare.png": traps}
+    return {"surface/tracks.png": turned(), "surface/snare.png": traps,
+            "surface/withy.png": fish}

@@ -268,6 +268,16 @@ pub(crate) fn trodden(seed: u64, (x, y): Place) -> bool {
     swell(seed, 71, 150, x, y) > 0.4 && off_the_line(seed, 70, 104, x, y) < 0.75
 }
 
+/// Whether the old way of split logs over the marsh runs over a place. It
+/// is the edge of a swell, one tile wide, and every tile of it has the next
+/// at its side. Where the marsh is dry it is no more than a beaten path.
+pub(crate) fn log_way(seed: u64, (x, y): Place) -> bool {
+    let up = |x, y| swell(seed, 84, 110, x, y) > 0.5;
+    swell(seed, 85, 170, x, y) > 0.24
+        && up(x, y)
+        && (-1..=1).any(|dy| (-1..=1).any(|dx| !up(x + dx, y + dy)))
+}
+
 /// What a plot of farmland is under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Crop {
@@ -693,7 +703,9 @@ impl Sheet {
             },
             b'F' => (broad > 0.48).then_some(Cover::Bracken),
             b'M' => match () {
-                _ if broad > 0.42 => Some(Cover::Scree),
+                // The rubble lies in tongues, with turf and ling between.
+                _ if broad > 0.42 && fine > 0.36 => Some(Cover::Scree),
+                _ if other > 0.6 => Some(Cover::Heather),
                 _ => Some(Cover::HighTurf),
             },
             b'H' => match () {
@@ -729,12 +741,15 @@ impl Sheet {
         let mut wet = self.water.clone();
         let mut mire = vec![false; n];
         let mut crag = vec![false; n];
+        let mut logs = vec![false; n];
         for y in 0..self.h {
             for x in 0..self.w {
                 let i = self.i(x, y);
                 if self.water[i] || self.road[i].off <= 1.5 {
                     continue;
                 }
+                logs[i] = self.letter[i] == b'm'
+                    && log_way(self.seed, (self.from.0 + x, self.from.1 + y));
                 mire[i] = self.mire(x, y);
                 wet[i] |= mire[i];
                 crag[i] = self.river[i].off > 3. && self.road[i].off > 3. && self.crag(x, y);
@@ -746,6 +761,7 @@ impl Sheet {
             for x in 0..self.w {
                 let i = self.i(x, y);
                 if wet[i]
+                    || logs[i]
                     || crag[i]
                     || shore[i] < 2
                     || self.road[i].off < 2.5
@@ -769,6 +785,12 @@ impl Sheet {
                 let look = roll(self.seed, 40, self.from.0 + x, self.from.1 + y);
                 if self.road[i].off <= 0. {
                     out.push(Tile::Path);
+                    continue;
+                }
+                if logs[i] && wet[i] {
+                    out.push(Tile::Boards {
+                        water: self.water[i],
+                    });
                     continue;
                 }
                 if self.water[i] {
@@ -1088,6 +1110,96 @@ pub(crate) fn open_ways_from(
         }
     }
     GridPos::new(SURFACE, mid.0, mid.1)
+}
+
+/// What the feet of a household wear into the ground (`Yard::lanes`): a path from its door
+/// down to the nearest water, and one the way they go to the road, which is
+/// lost in the grass where they no longer all walk the same line.
+pub(crate) fn lanes(world: &mut World, seed: u64, h: Hex, door: (i32, i32)) {
+    const TO_WATER: usize = 60;
+    const TROD: usize = 50;
+    const LOST: usize = 130;
+    let at = |x: i32, y: i32| (y * WIDTH + x) as usize;
+    let from = corner(h);
+    let n = (WIDTH * HEIGHT) as usize;
+    let (mut least, mut came) = (vec![u32::MAX; n], vec![usize::MAX; n]);
+    let mut queue = BinaryHeap::from([(Reverse(0u32), door)]);
+    least[at(door.0, door.1)] = 0;
+    while let Some((Reverse(gone), (x, y))) = queue.pop() {
+        if gone > least[at(x, y)] {
+            continue;
+        }
+        for d in Dir8::ALL {
+            let (dx, dy) = d.delta();
+            let (a, b) = (x + dx, y + dy);
+            if !inside(a, b) {
+                continue;
+            }
+            let surface = &world.levels[SURFACE];
+            let taken = surface.cell(a, b).is_none_or(|c| !c.structures.is_empty());
+            let cost = match surface.tile(a, b) {
+                _ if taken => continue,
+                Tile::Path | Tile::Boards { .. } => 6,
+                Tile::Grass { .. } => 10,
+                Tile::Water { deep: false } => 40,
+                _ => continue,
+            };
+            // Nobody walks a straight line over open ground.
+            let sway = swell(seed, 87, 9, from.0 + a, from.1 + b) * 14.;
+            let cost = gone + (cost + sway as u32) * if dx != 0 && dy != 0 { 7 } else { 5 };
+            if cost < least[at(a, b)] {
+                least[at(a, b)] = cost;
+                came[at(a, b)] = at(x, y);
+                queue.push((Reverse(cost), (a, b)));
+            }
+        }
+    }
+    let nearest = |goals: &mut dyn Iterator<Item = (i32, i32)>| {
+        goals
+            .filter(|(x, y)| least[at(*x, *y)] != u32::MAX)
+            .min_by_key(|(x, y)| (least[at(*x, *y)], *y, *x))
+    };
+    let whole = |want: fn(Tile) -> bool| {
+        let surface = &world.levels[SURFACE];
+        (0..HEIGHT)
+            .flat_map(|y| (0..WIDTH).map(move |x| (x, y)))
+            .filter(move |(x, y)| inside(*x, *y) && want(surface.tile(*x, *y)))
+    };
+    let water = nearest(&mut whole(|t| matches!(t, Tile::Water { .. })));
+    let road = map()
+        .on_road(h)
+        .then(|| nearest(&mut whole(|t| t == Tile::Path)));
+    let out = road.flatten().or_else(|| {
+        let near = |next: Hex| match map().on_road(next) {
+            true => Some(0),
+            false => map().from_camp(next).map(|t| t.max(1)),
+        };
+        let all = sides(h);
+        let (_, side) = all
+            .iter()
+            .filter(|s| near(s.0).is_some())
+            .min_by_key(|s| near(s.0))?;
+        nearest(&mut side.iter().copied())
+    });
+    let way = |to: (i32, i32)| {
+        let mut way = Vec::new();
+        let mut i = at(to.0, to.1);
+        while i != usize::MAX {
+            way.push((i as i32 % WIDTH, i as i32 / WIDTH));
+            i = came[i];
+        }
+        way.reverse();
+        way
+    };
+    let water = water.map(way).filter(|w| w.len() <= TO_WATER);
+    let out = out.map(way).unwrap_or_default();
+    world.yard.lanes.extend(water.unwrap_or_default());
+    for (n, (x, y)) in out.into_iter().enumerate().take(LOST) {
+        let left = 1. - n.saturating_sub(TROD) as f32 / (LOST - TROD) as f32;
+        if chance(seed, 88, from.0 + x, from.1 + y) < left {
+            world.yard.lanes.insert((x, y));
+        }
+    }
 }
 
 /// The mounds and the sides of a hexagon that cannot be walked to.

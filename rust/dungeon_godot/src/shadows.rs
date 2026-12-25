@@ -64,6 +64,10 @@ impl INode2D for Shadows {
                 }
             }
         }
+        if let Some((pos, offset)) = game.dog_stands() {
+            let at = anchor(&mut canvas, pos, offset, 30.);
+            game.art_of_dog(&mut canvas, at);
+        }
         for (id, actor) in world.actors() {
             if matches!(
                 actor.kind,

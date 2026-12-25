@@ -1,0 +1,24 @@
+// The looter's dog. The rules are in dog.rs, the words in data/text/dog.ron.
+(
+    // What Bryde takes for it, in tenths of a silver.
+    price: 80,
+    // How many of the looter's own steps it keeps behind.
+    heel: 2,
+    // Tiles within which it smells what cannot be seen, by the wind and on
+    // a day of rain or wind, and the turns before it points at the same
+    // animal again.
+    nose: 20, foul: 12, again: 400,
+    // Small game that falls within so many tiles is brought.
+    fetch: 18,
+    // Beside a beast that comes at the looter, within so many tiles: what
+    // that takes off its blow, and how often in a hundred the dog is hurt
+    // when the blow misses, and for how many days it then goes lame.
+    beside: 3, harries: -2, hurt: 12, lame: 3,
+    // Of the nights when wolves would have come to a sleeper, so many in a
+    // hundred it wakes them first.
+    wakes: 60,
+    // What it takes off the cold of a night, as a hide does.
+    warm: 3,
+    // Days without food until it goes home.
+    leaves: 3,
+)

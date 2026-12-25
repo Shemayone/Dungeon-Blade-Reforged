@@ -222,6 +222,20 @@ def step_water(rng, v):
     return x
 
 
+@sound("step_logs", "sfx", "SFX", "Step on the split logs over the marsh", variants=4, volume_db=-9)
+def step_logs(rng, v):
+    n = secs(0.3)
+    x = np.zeros(n)
+    m = secs(0.12)
+    for at, loud in ((0, 1.0), (rng.uniform(0.05, 0.09), rng.uniform(0.3, 0.6))):
+        f = rng.uniform(150, 230)
+        knock = sine(np.full(m, f)) * exp_decay(m, 0.022) + sine(np.full(m, f * 2.7)) * exp_decay(m, 0.01) * 0.4
+        place(x, knock * loud, secs(at))
+    # The log gives, and the mire gives with it.
+    x += lowpass(white(n, rng), 700) * adsr(n, 0.05, 0.08, 0.25, 0.14) * 0.35
+    return x
+
+
 @sound("mail_jingle", "sfx", "SFX", "Layered on each step while wearing chainmail", variants=3, volume_db=-14)
 def mail_jingle(rng, v):
     n = secs(0.3)
@@ -970,6 +984,38 @@ def wolf_snarl(rng, v):
     rough = saw(f) * (0.6 + 0.4 * np.maximum(sine(27, n), 0)) + 0.45 * pink(n, rng)
     y = formant(rough, [(520, 1.0), (1250, 0.8), (2600, 0.45)], q=3.5)
     return soft_clip(y, 1.7) * adsr(n, 0.05, 0.1, 0.8, 0.25)
+
+
+def _dog(rng, n, low, high, rough):
+    f = np.interp(np.linspace(0, 1, n), [0, 0.25, 1], [low, high, low * 0.8])
+    x = saw(f * (1 + 0.03 * smooth_random(n, 40, rng, -1, 1))) + rough * pink(n, rng)
+    return formant(x, [(620, 1.0), (1350, 0.9), (2700, 0.4)], q=3.0)
+
+
+@sound("dog_bark", "sfx", "SFX", "The looter's dog: three barks at the dark", variants=2, volume_db=-7)
+def dog_bark(rng, v):
+    x = np.zeros(secs(1.3))
+    for n, at in enumerate((0.0, 0.3, 0.72)):
+        m = secs(rng.uniform(0.15, 0.19))
+        y = _dog(rng, m, rng.uniform(230, 260), rng.uniform(420, 470), 0.8)
+        place(x, soft_clip(y, 1.8) * adsr(m, 0.008, 0.04, 0.6, 0.07) * (1 - 0.1 * n), secs(at))
+    return x
+
+
+@sound("dog_growl", "sfx", "SFX", "The looter's dog growls at what it smells", variants=2, volume_db=-9)
+def dog_growl(rng, v):
+    n = secs(1.2)
+    f = rng.uniform(84, 98) * np.interp(np.linspace(0, 1, n), [0, 0.6, 1], [0.9, 1.12, 0.95])
+    rough = saw(f) * (0.55 + 0.45 * np.maximum(sine(31, n), 0)) + 0.5 * brown(n, rng)
+    return soft_clip(formant(rough, [(430, 1.0), (980, 0.7), (2100, 0.25)], q=3.0), 1.4) * adsr(n, 0.25, 0.1, 0.8, 0.4)
+
+
+@sound("dog_whine", "sfx", "SFX", "The looter's dog whines through its nose: something there", variants=2, volume_db=-13)
+def dog_whine(rng, v):
+    n = secs(0.6)
+    f = rng.uniform(760, 860) * np.interp(np.linspace(0, 1, n), [0, 0.4, 1], [0.85, 1.12, 0.9])
+    y = sine(f * (1 + 0.02 * sine(9, n))) + 0.25 * sine(2 * f) + 0.05 * bandpass(white(n, rng), 1500, 4000)
+    return y * adsr(n, 0.08, 0.1, 0.6, 0.25) * 0.5
 
 
 @sound("bear_roar", "sfx", "SFX", "Bear: up on its hind legs, and the roar that goes with it", variants=2, volume_db=-4)

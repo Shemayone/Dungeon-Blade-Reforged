@@ -288,6 +288,7 @@ impl TerrainStrip {
                                         | Tile::Bog { .. }
                                         | Tile::Water { .. }
                                         | Tile::Tree { .. }
+                                        | Tile::Boards { .. }
                                         | Tile::Crag { .. }
                                 ) || world.on_old_road(GridPos::new(0, x, y)))))
                     {
@@ -384,6 +385,7 @@ impl TerrainStrip {
         let camps = art.sheet("surface/features");
         let roofs = art.sheet("surface/raised");
         let snares = art.sheet("surface/snare");
+        let traps = art.sheet("surface/withy");
         let spots = art.sheet("surface/spots");
         for y in 0..level.height {
             for x in 0..level.width {
@@ -413,6 +415,9 @@ impl TerrainStrip {
                                 }
                                 StructureKind::Raised(Raised::LeanTo) => Some((&roofs, 0)),
                                 StructureKind::Spot(spot) => Some((&spots, spot as i32)),
+                                StructureKind::Raised(Raised::Withy) => {
+                                    Some((&traps, i32::from(world.fish_in(id) > 0)))
+                                }
                                 StructureKind::Raised(Raised::Snare) => Some((
                                     &snares,
                                     i32::from(s.state != dungeon_core::OpenState::Open),
@@ -430,6 +435,7 @@ impl TerrainStrip {
                 } else if std::ptr::eq(texture, &camps)
                     || std::ptr::eq(texture, &roofs)
                     || std::ptr::eq(texture, &snares)
+                    || std::ptr::eq(texture, &traps)
                 {
                     18.
                 } else if std::ptr::eq(texture, &spots) {

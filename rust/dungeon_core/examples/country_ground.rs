@@ -27,6 +27,7 @@ fn colour(world: &World, x: i32, y: i32) -> [u8; 3] {
         Tile::Water { deep: true } => [44, 78, 120],
         Tile::Mound(MOUND_ENTRANCE) => [20, 16, 12],
         Tile::Mound(_) => [236, 208, 90],
+        Tile::Boards { .. } => [240, 170, 90],
         Tile::Crag { .. } => [84, 82, 84],
         Tile::Tree { .. } => match tile.growth() {
             Some(Growth::Pine) => [22, 48, 36],
