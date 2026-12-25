@@ -8,7 +8,7 @@ A remake of [Dungeon Blade](https://github.com/Shemayone/Dungeon-Blade-old-GML-p
 
 ## Playing
 
-Read [what’s new in 0.81](tools/release/notes/v0.81.md), including the changes to waterskins and older saves.
+Read [what’s new in 0.82](tools/release/notes/v0.82.md), including what happens to older saves.
 
 Download the latest build from [Releases](https://github.com/Shemayone/Dungeon-Blade-Reforged/releases). Choose the ZIP ending in `-windows.zip` or `-linux.zip`. Unzip it anywhere and start `DungeonBlade.exe` (Windows) or `DungeonBlade.x86_64` (Linux). Nothing needs installing. `PLAYING.txt` in the zip says the same, with the first steps and where saves are kept.
 
@@ -18,7 +18,7 @@ The game starts fullscreen on first launch. Choose a window size under **Options
 
 Saves and settings are kept in `%APPDATA%\Godot\app_userdata\Dungeon Blade\` on Windows and `~/.local/share/godot/app_userdata/Dungeon Blade/` on Linux. The game saves when you go to the menu or quit, and there is one living looter at a time.
 
-The source build writes save version **66** and loads saves from version 48 onward.
+The source build writes save version **89** and loads saves from version 48 onward.
 
 ## Starting a looter
 
@@ -114,7 +114,7 @@ In the red tent, walk up to the veiled buyer and speak to her. Press a reply's n
 
 ![The veiled buyer and the looter discussing a burial mask](docs/play/dialogue.png)
 
-Each new field rises to a [round central hill](docs/play/barrow-rings.png). Between cairns you may come across [fragments of a paved road](docs/play/old-road.png) or standing stones set in a [circle](docs/play/stone-circle.png), an arc or two facing rows. Look for the richest burials on its [crown](docs/play/crown.png) and rings of smaller mounds beyond. Some of the outer cairns have already been picked over. A stone cap takes a pickaxe or a crowbar. If the entrance lies buried, bring a shovel.
+Burial fields lie in ten different ways: along a ridge, round a mere, in ranks, or in rings about a [round central hill](docs/play/barrow-rings.png). Between cairns you may come across [fragments of a paved road](docs/play/old-road.png) or standing stones set in a [circle](docs/play/stone-circle.png), an arc or two facing rows. Look for the richest burials on its [crown](docs/play/crown.png) and rings of smaller mounds beyond. Some of the outer cairns have already been picked over. A stone cap takes a pickaxe or a crowbar. If the entrance lies buried, bring a shovel.
 
 Stand beside any face of a buried mound and press **W**, then a direction, or right-click the mound and choose **Dig out the buried entrance**. The map records the entrance when you finish. On ordinary soil, press **W** then **5** to dig underfoot. A fresh patch might hold a small find. Pick it up with **,**. Press **E** to search the walls of cairns and crypts for hidden doors.
 
@@ -198,7 +198,7 @@ Press **Z** to see your magic and its prices. The three schools cover 12 prepare
 
 Aim with the mouse or movement keys. Click or press **Enter** to cast, or **Esc** to cancel. For a telekinetic throw, choose the object first and its destination second. Use **Z** to dismiss Mistform, the orb or a Wall of Force.
 
-Buy a spellbook from the witch and choose **Study** under **Z**. It takes 100 turns and a Lore check. Good light helps. You keep the book. A spell scroll lets you cast once or study its spell. Studying consumes the scroll on success or a fumble. Spend points under **Z** in camp to improve a school. Advanced spells require rating 3.
+Buy a spellbook from the witch and choose **Study** under **Z**. It takes 100 turns and a Lore check. Good light helps. You keep the book. A spell scroll lets you cast once or study its spell. Studying consumes the scroll on success or a fumble. Pay a teacher in camp to improve a school. Advanced spells require rating 3.
 
 Raise Dead gives a nearby corpse or pile of bones 500 turns in your service. For a lasting companion, harvest and prepare body parts under **Z**, then cast Assemble Undead. Green chevrons mark your servants.
 
@@ -242,7 +242,7 @@ Every key can be changed under **Options**. These are the defaults.
 | E / Q / R | Search / listen / rest |
 | W | Dig with a shovel. Choose a direction, click a tile or press 5 for the ground underfoot. |
 | O | Orders to hired hands |
-| Z | Cast or study, train a school in camp, manage undead, fill, pour or throw amphoras |
+| Z | Cast or study, manage undead, fill, pour or throw amphoras |
 | B | Gather, brew and make, and read testaments |
 | U / C / I | Leads and journal (Tab turns the page) / character sheet / pack |
 | A | Your condition: every icon beside the bars and what it does. Point at an icon to read just that one. |

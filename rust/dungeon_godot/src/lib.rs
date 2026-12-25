@@ -72,7 +72,7 @@ mod version_tests {
     #[test]
     fn the_menu_shows_the_release() {
         let version = super::version();
-        assert_eq!(version, "0.81");
+        assert_eq!(version, "0.82");
         let label = super::version_label();
         if let Some(hash) = option_env!("DUNGEON_REVISION") {
             assert!(hash.len() >= 8 && hash.bytes().all(|c| c.is_ascii_hexdigit()));
