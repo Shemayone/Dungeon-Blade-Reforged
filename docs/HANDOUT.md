@@ -546,7 +546,8 @@ Petr asked for overall polish of the interface and the play. This part is the in
 - **The end of a looter and of the story** have a heading, what happened and what to do next, each apart from the others.
 - **The map of a tomb opens on what is known,** larger, not on the whole black square of the level.
 - **The options** list all 37 keys inside the page.
-- **Owed:** the lettering of the headings (Jacquard 24) has capitals that misread, O as V and A as X. Samples of clearer letters wait for Petr's choice.
+- **The headings are set in New Rocker,** which Petr chose from samples on the same day. The letters before it, Jacquard 24, had capitals that misread, O as V and A as X. The new ones are wider, so headings are set about three points smaller.
+- **A second round** followed: conversations open on the first reply that can be given, saddlebags are headed by the beast that carries them, and food that gives nothing back does not say so in numbers.
 
 ### Preparing 0.82, 25 December 2026 (save version 89)
 

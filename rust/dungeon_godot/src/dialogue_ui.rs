@@ -167,6 +167,11 @@ fn guide_panel(
     }
 }
 
+/// A reply that is shown but cannot be given.
+fn barred(next: &Next) -> bool {
+    matches!(next, Next::Unavailable) || matches!(next, Next::Parley(o) if !o.live)
+}
+
 #[godot_api]
 impl IControl for DialogueUi {
     fn init(base: Base<Control>) -> Self {
@@ -238,8 +243,7 @@ impl IControl for DialogueUi {
                     if hot { LIGHT } else { JADE },
                 );
             }
-            let unavailable = matches!(&reply.next, Next::Unavailable)
-                || matches!(&reply.next,Next::Parley(o) if !o.live);
+            let unavailable = barred(&reply.next);
             p.text(
                 start,
                 y,
@@ -362,9 +366,14 @@ impl DialogueUi {
     }
 
     pub fn show(&mut self, page: Dialogue, roll: Option<CheckResult>) {
+        // The first reply that can be given.
+        self.selected = page
+            .replies
+            .iter()
+            .position(|r| !barred(&r.next))
+            .unwrap_or(0);
         self.page = Some(page);
         self.roll = roll;
-        self.selected = 0;
         self.base_mut().queue_redraw();
     }
 

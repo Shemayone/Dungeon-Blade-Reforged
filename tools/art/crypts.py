@@ -851,14 +851,14 @@ def plates():
     def rule(x, y, w):
         line(d, (x, y, x+w, y), '#65543d')
         d.polygon([(x+w//2-4, y), (x+w//2, y-4), (x+w//2+4, y), (x+w//2, y+4)], gold)
-    label(768, 40, 'The Barrow Fields', 62, ink, 'Jacquard24')
+    label(768, 40, 'The Barrow Fields', 62, ink, 'NewRocker')
     label(768, 82, 'DUNGEON  BLADE  REFORGED     /     ENTRANCE  LEVEL     /     32 PX  TILES', 23, gold)
     for k, name in enumerate(KINDS):
         atlas = Image.open(ART/f'tiles/crypt_{name}.png').convert('RGBA')
         x = 24+k*502
         mid = x+242
         rule(x, 108, 484)
-        label(mid, 145, NAMES[k], 43, ink, 'Jacquard24')
+        label(mid, 145, NAMES[k], 43, ink, 'NewRocker')
         label(mid, 178, ['I    CAIRN    /    1 CHAMBER', 'II    BARROW    /    2 - 3 CHAMBERS', 'III    GREAT BARROW    /    4 - 6 CHAMBERS'][k], 24, gold)
         put(top_view(k, atlas), x, 203, 484, 332)
         d.rectangle((x, 203, x+483, 534), outline='#84714d')

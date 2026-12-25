@@ -766,7 +766,7 @@ impl RegionUi {
             &title,
             at,
             &data.camp,
-            (27.0 * z).clamp(22.0, 34.0) as i32,
+            (24.0 * z).clamp(20.0, 30.0) as i32,
             GOLD,
         );
         self.pin(&mut p, on(self.stands(data)), z, sheet(&data.face));
@@ -1093,11 +1093,11 @@ impl RegionUi {
             .theme_type("Control")
             .done()
             .unwrap();
-        let mut px = 36;
-        while px > 24 && width(&title, name, px) > SIDE.size.x {
+        let mut px = 33;
+        while px > 21 && width(&title, name, px) > SIDE.size.x {
             px -= 1;
         }
-        p.heading(SIDE.position.x, 98.0, name, px - 5);
+        p.heading(SIDE.position.x, 98.0, name, px - 2);
     }
 
     /// The chosen hexagon close by, at twice its size.
@@ -1301,7 +1301,7 @@ fn along(
     zoom: f32,
 ) {
     let grown = zoom.clamp(0.62, 1.5);
-    let px = ((label.size as f32 * grown) as i32).max(14);
+    let px = ((label.size as f32 * grown * 0.88) as i32).max(14);
     let [a, b, e] = label.at.map(|(x, y)| Vector2::new(x, y));
     let mut curve = Vec::with_capacity(61);
     let mut long = 0.0;

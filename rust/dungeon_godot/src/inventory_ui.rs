@@ -357,14 +357,15 @@ impl IControl for InventoryUi {
             None
         };
         if let Some(id) = storage {
-            p.heading(
-                CHEST_ORIGIN.x,
-                40.,
-                &capitalised(world.storage_name(id).into()),
-                21,
-            );
+            // Saddlebags are headed by the beast that carries them.
+            let place = capitalised(world.storage_name(id).into());
+            let (head, under) = match world.bags_of(id) {
+                Some(beast) => (world.beast_name(beast).to_string(), place),
+                None => (place, "Open".to_string()),
+            };
+            p.heading(CHEST_ORIGIN.x, 40., &head, 21);
             p.rule(CHEST_ORIGIN.x, 52., size.x - CHEST_ORIGIN.x - 24.);
-            p.text(CHEST_ORIGIN.x, 77., "Open", 13, GOLD);
+            p.text(CHEST_ORIGIN.x, 77., &under, 13, GOLD);
         }
         for (id, origin) in grids(world, storage) {
             let cont = world.container(id);
