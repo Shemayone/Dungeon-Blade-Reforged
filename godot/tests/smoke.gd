@@ -2563,6 +2563,18 @@ func _run_airs() -> void:
 		return _fail("they sleep at night: " + dark)
 	seen += dark
 	await _shot("airs_night")
+	# By a fire: moths round it, something that looks at it, and an owl.
+	game.bushcraft_line("fire")
+	await _key(KEY_KP_5)
+	for kind in ["fox", "deer", "fox"]:
+		game.wildlife_line("watch " + kind)
+	game.airs_line("birds")
+	await get_tree().create_timer(2.6).timeout
+	var late: String = game.airs_line("")
+	print("by the fire: ", late, " / ", game.wildlife_line(""))
+	await _shot("airs_fire")
+	if not late.contains("moths 1") or not late.contains("owls 1") or not late.contains("birds 0") or late.contains("eyes 0"):
+		return _fail("moths, eyes and an owl by night: " + late)
 	if not RegEx.create_from_string("leaves [1-9]").search(seen):
 		return _fail("leaves come down in the oakwood: " + seen)
 	if not RegEx.create_from_string("fireflies [1-9]").search(seen):

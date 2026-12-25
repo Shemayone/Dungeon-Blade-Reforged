@@ -570,14 +570,14 @@ after a change to any of them.
 | `../creatures/dog.png` | Five 64×64 frames from `dog.py`: at ease, the breath, at a run, asleep, nose down |
 | `ground_corners.png` | From `moor.py`, for each kind in `ground.png` but the rock four rows of sixteen 48×48 frames: what rounds off the corner of a tile that has that ground on two sides (north-east, south-east, south-west, north-west), for each tile of the 4×4 patch, with 8 pixels more all round |
 | `boards.png` | 16×4 frames of 48×48 from `boards.py`: the split logs over the marsh, by the sides they go on to, four looks |
-| `worn.png` | 12×5 frames of 64×64 from `worn.py`, laid over two tiles each way: what weather, beasts and time leave on rock, on the highest rock, on the old road, on bare turf and on the floor of a wood |
+| `worn.png` | 12×9 frames of 64×64 from `worn.py`, laid over two tiles each way: what weather, beasts and time leave on rock, on the highest rock, on the old road, on bare turf, on the floor of a wood, on bare peat, in the mire, on ploughland and in open water |
 | `trail.png` | Four 48×48 dabs of trodden earth from `undergrowth.py`, laid on each tile of a deer path and halfway to the next |
 | `raised.png` | Two frames of 64×56 from `raised.py` (`ONLY=raised python3 tools/art/build.py --extra`), what a looter puts up; the foot is the bottom of the tile it stands on. The fire is the one of `features.png` |
 | `tracks.png` | 5×8 frames of 32×32 from `tracks.py`: the split hoof of a deer or a boar, an elk, a fox, a wolf, a bear across, and the eight ways they point down, from north by east |
 | `withy.png` | Six 32×32 frames from `tracks.py`: a willow trap in the shallows, empty and twice with a fish in it, and the three under the pointer |
 | `snare.png` | Four 32×32 frames from `tracks.py`: a snare set, one sprung, and both under the pointer |
 | `spots.png` | 24×2 frames of 64×96 from `spots.py`, a small place each in the order of `Spot::ALL`, and the same under the pointer |
-| `birds.png` | 4×5 frames of 48×48 from `birds.py`: four beats of the wing across; raven, kite, heron, goose and the small ones down, flying right. The shadow is the same frame in black |
+| `birds.png` | 4×6 frames of 48×48 from `birds.py`: four beats of the wing across; raven, kite, heron, goose, the small ones and the owl down, flying right. The shadow is the same frame in black |
 | `homes.png` | 6×2 frames of 176×176 from `homes.py` (`ONLY=homes python3 tools/art/build.py --extra`), a house each in the order of `Home`, by day and with a light in the window. It stands on the foot of the frame, 8 pixels in from the left |
 | `home_things.png` | 18 frames of 64×72 from `homes.py`, what stands about the yards, in the order of the letters in `data/homes.ron`. The tile is at the middle of the foot |
 | `goat.png` | Four frames of 64×64 from `homes.py`: two standing, two with its head down |

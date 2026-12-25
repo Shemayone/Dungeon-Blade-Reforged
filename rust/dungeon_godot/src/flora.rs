@@ -21,6 +21,10 @@ pub(crate) enum Worn {
     Road,
     Turf,
     Litter,
+    Peat,
+    Mire,
+    Plough,
+    Water,
 }
 
 impl Worn {
@@ -29,7 +33,9 @@ impl Worn {
         match self {
             Worn::Rock | Worn::HighRock | Worn::Road => 58,
             Worn::Turf => 13,
-            Worn::Litter => 22,
+            Worn::Litter | Worn::Mire | Worn::Water => 22,
+            Worn::Peat => 26,
+            Worn::Plough => 11,
         }
     }
 }
@@ -200,33 +206,44 @@ impl Art {
         }
         let level = world.current_level();
         let road = |x, y| level.in_bounds(x, y) && level.tile(x, y) == Tile::Path;
-        // Bare turf or the floor of a wood, with nothing on it.
+        // Open ground of one kind, with nothing on it.
         let floor = |x, y| {
             let p = GridPos::new(0, x, y);
             let cell = level.cell(x, y).filter(|c| c.structures.is_empty())?;
             let row = match (cell.tile, cell.tile.cover()) {
                 (Tile::Grass { .. }, None | Some(Cover::HighTurf)) => Worn::Turf,
                 (_, Some(Cover::Bracken)) => Worn::Litter,
+                (_, Some(Cover::Peat)) => Worn::Peat,
+                // Only among the corn, or it would lie on somebody's greens.
+                (_, Some(Cover::Plough)) => match world.crop_on(p)? {
+                    Crop::Wheat | Crop::Stubble => Worn::Plough,
+                    _ => return None,
+                },
+                (Tile::Bog { .. }, _) => Worn::Mire,
+                (Tile::Water { .. }, _) => Worn::Water,
                 _ => return None,
             };
             let wild =
                 world.on_open_land(p) && world.village_tile(p).is_none() && !world.on_game_trail(p);
             wild.then_some(row)
         };
+        // The corn is drawn first, and these stand in it.
+        let mut in_the_corn = Vec::new();
         for y in area.position.y..area.end().y {
             for x in area.position.x..area.end().x {
                 let square = worn_square(x, y);
                 let row = if square.iter().all(|&(x, y)| road(x, y)) {
                     Some(Worn::Road)
                 } else {
-                    // The quick question first.
-                    [Worn::Turf, Worn::Litter].into_iter().find(|row| {
+                    floor(x, y).filter(|row| {
                         worn_look(*row, x, y).is_some()
                             && square.iter().all(|&(x, y)| floor(x, y) == Some(*row))
                     })
                 };
-                if let Some(row) = row {
-                    self.worn(c, row, (x, y), corner(x, y), within, Color::WHITE);
+                match row {
+                    Some(Worn::Plough) => in_the_corn.push((x, y)),
+                    Some(row) => self.worn(c, row, (x, y), corner(x, y), within, Color::WHITE),
+                    None => {}
                 }
             }
         }
@@ -277,6 +294,10 @@ impl Art {
                 self.part_of(c, sheet, source, corner(x, y), within, Color::WHITE);
             }
         }
+        for (x, y) in in_the_corn {
+            let at = corner(x, y);
+            self.worn(c, Worn::Plough, (x, y), at, within, Color::WHITE);
+        }
     }
 }
 
@@ -286,7 +307,16 @@ mod tests {
 
     #[test]
     fn a_square_of_worn_ground_is_one_picture() {
-        for row in [Worn::Rock, Worn::Road, Worn::Turf, Worn::Litter] {
+        for row in [
+            Worn::Rock,
+            Worn::Road,
+            Worn::Turf,
+            Worn::Litter,
+            Worn::Peat,
+            Worn::Mire,
+            Worn::Plough,
+            Worn::Water,
+        ] {
             let mut worn = 0;
             for (x, y) in (0..1600).map(|n| (n % 40 - 20, n / 40 - 20)) {
                 let square = worn_square(x, y);
