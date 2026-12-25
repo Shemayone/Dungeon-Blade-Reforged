@@ -1,0 +1,55 @@
+// The looter's horses and mules. The rules are in beasts.rs, the words in
+// data/text/beasts.ron. Weights are in whole stones, as in data/camp.ron.
+(
+    // How many one looter can see to.
+    most: 2,
+    // What each is. price: tenths of a silver at the smith's. bags: the grid
+    // of its saddlebags. carries: what it takes on its back, everything
+    // counted. pace: what a step on each ground costs a rider, in percent
+    // of the same step on foot; the map of the country goes by it as well.
+    // wind: steps at a gallop before it is blown; 0 will not run. picky:
+    // it wants oats where there is no grass. steady: it stops short of the
+    // dead and does not bolt from them. seat: what being up there is worth
+    // on the road.
+    kinds: {
+        Horse: (
+            price: 2000, bags: (6, 5), carries: 45, wind: 40, picky: true, steady: false, seat: 2,
+            pace: {
+                "road": 50, "moor": 50, "meadow": 50, "farmland": 50,
+                "hills": 65, "oaks": 70, "pines": 85, "marsh": 100, "mountains": 100,
+            },
+        ),
+        Mule: (
+            price: 1200, bags: (8, 5), carries: 60, wind: 0, picky: false, steady: true, seat: 1,
+            pace: {
+                "road": 75, "moor": 75, "meadow": 75, "farmland": 75,
+                "hills": 70, "oaks": 75, "pines": 75, "marsh": 85, "mountains": 70,
+            },
+        ),
+    },
+    // What a looter weighs in the saddle, before anything they carry.
+    rider: 20,
+    // The smith buys back at so many percent, and a lame one at half that.
+    resale: 60,
+    // A nosebag of oats at the outfitter's lasts so many days and costs so
+    // much, in tenths; one beast carries no more than the most.
+    oats: (days: 3, price: 15, most: 9),
+    // Turns off the wind a blown horse gets a step back in.
+    breath: 3,
+    // From the saddle: a blow struck down, and a shot from something that
+    // moves.
+    blow: 1, shot: -2,
+    // Of the blows that miss a rider, so many in a hundred find the beast,
+    // and it is lame for so many days.
+    struck: 25, lame: 4,
+    // How near the dead come before a horse shies, and how long it stands
+    // it after that. A mule goes no nearer than its own distance.
+    shies: 3, calm: 15, bolts: 12, balks: 4,
+    // How much further off hooves are heard than feet.
+    loud: 2,
+    // Left at the mouth of a mound: the chance in a hundred, each hour, of
+    // somebody or something finding it, and out of a hundred of those how
+    // many are thieves. A thief takes so many things. A dog that waits with
+    // it halves the chance.
+    alone: (day: 1, night: 4, thieves: 60, takes: 3),
+)

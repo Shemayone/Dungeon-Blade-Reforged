@@ -14,7 +14,7 @@ use godot::prelude::*;
 
 /// Every action that can be bound: its name as the options screen shows
 /// it, and the key the game reads for it.
-pub(crate) const BINDINGS: [(&str, Key); 36] = [
+pub(crate) const BINDINGS: [(&str, Key); 37] = [
     ("Step north", Key::UP),
     ("Step south", Key::DOWN),
     ("Step west", Key::LEFT),
@@ -51,6 +51,7 @@ pub(crate) const BINDINGS: [(&str, Key); 36] = [
     ("Speak to the Whisperer", Key::D),
     ("Review guide lessons", Key::F4),
     ("Dig with a shovel", Key::W),
+    ("Mount, get down or whistle", Key::N),
 ];
 
 /// Keys that cannot be given to an action: they leave screens, open the
@@ -311,7 +312,7 @@ mod tests {
         // S now steps south; Down sneaks.
         assert_eq!(s.translate(Key::S), Some(Key::DOWN));
         assert_eq!(s.translate(Key::DOWN), Some(Key::S));
-        assert_eq!(s.translate(Key::N), Some(Key::N), "unbound keys pass");
+        assert_eq!(s.translate(Key::F6), Some(Key::F6), "unbound keys pass");
         s.unbind(south);
         assert_eq!(s, Settings::default());
     }
@@ -323,13 +324,13 @@ mod tests {
             .iter()
             .position(|(n, _)| *n == "Step north")
             .unwrap();
-        assert!(s.bind(north, Key::N));
-        assert_eq!(s.translate(Key::N), Some(Key::UP));
+        assert!(s.bind(north, Key::F6));
+        assert_eq!(s.translate(Key::F6), Some(Key::UP));
         assert_eq!(s.translate(Key::UP), None);
         assert!(!s.bind(north, Key::ESCAPE));
         assert!(!s.bind(north, Key::KEY_1));
         assert!(!s.bind(north, Key::KP_8));
-        assert_eq!(s.keys[north], Key::N);
+        assert_eq!(s.keys[north], Key::F6);
     }
 
     #[test]

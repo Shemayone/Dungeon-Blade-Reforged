@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 87;
+pub const VERSION: u32 = 88;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -127,7 +127,14 @@ const MIGRATIONS: &[Migration] = &[
     before_the_master,
     before_the_campfires,
     before_the_dog,
+    before_the_horses,
 ];
+
+// The looter's horses and mules are appended: nobody has any yet. New kinds
+// stand at the end of their lists.
+fn before_the_horses(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // The looter's dog is appended, and the paths a household treads: nobody
 // has one yet, and ground walked before keeps its turf. New kinds stand at the
@@ -1209,6 +1216,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1267,6 +1275,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(86, crate::bushcraft::Bush);
     field!(87, crate::dog::Kennel);
     field!(87, crate::homes::Yard);
+    field!(88, crate::beasts::Stable);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1525,6 +1534,9 @@ mod tests {
             tail.extend(postcard::to_allocvec(&w.kennel).unwrap());
             tail.extend(postcard::to_allocvec(&w.yard).unwrap());
         }
+        if version < 88 {
+            tail.extend(postcard::to_allocvec(&w.stable).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1761,6 +1773,18 @@ mod tests {
         assert_eq!(w.bush, crate::bushcraft::Bush::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 85, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_87_has_no_horses() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 87, None)).unwrap();
+        assert_eq!(w, old);
+        assert!(w.beasts().is_empty());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 87, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

@@ -390,6 +390,7 @@ impl World {
             parts.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         parts.extend(self.grit_modifier());
+        parts.extend(self.saddle_modifier(blow.is_shot()));
         // A lord met with the thing it cannot bear.
         if let Some(bane) = self.bane_in_hand(target) {
             parts.push(Modifier::new(bane, 3));
@@ -1467,6 +1468,7 @@ impl World {
         let slot = self.record_attack(id, ActorId::PLAYER, blow, &roll, events);
         if !roll.hit {
             self.dog_risks(beast, events);
+            self.mount_risks(beast, events);
             if roll.fumble && !shot {
                 self.riposte(id, events);
             }

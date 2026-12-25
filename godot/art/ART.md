@@ -568,6 +568,8 @@ after a change to any of them.
 | `crag.png` | Three sets of 16×16 frames of 32×56 side by side, from `growth.py`: the rock on the ground, the paler rock a storey up, and the highest with snow on it. In each, down the sheet, which sides have rock as high beside them (north 1, east 2, south 4, west 8); across, the 4×4 tiles after which the beds repeat. `art::storeys` says how high the rock on a tile goes, and each storey is drawn 20 pixels above the last |
 | `undergrowth.png` | 4×18 frames of 32×32 from `undergrowth.py`, a row for each `Under` in `flora.rs` |
 | `../creatures/dog.png` | Five 64×64 frames from `dog.py`: at ease, the breath, at a run, asleep, nose down |
+| `../creatures/horse.png`, `horse_packed.png`, `mule.png`, `mule_packed.png` | Five 64×64 frames each from `horses.py`: at ease, the breath, stretched and gathered at a run, grazing. The packed ones have the saddlebags full |
+| `../creatures/rider.png` | One 64×64 frame from `horses.py`: the looter's near leg and stirrup, laid over the beast |
 | `ground_corners.png` | From `moor.py`, for each kind in `ground.png` but the rock four rows of sixteen 48×48 frames: what rounds off the corner of a tile that has that ground on two sides (north-east, south-east, south-west, north-west), for each tile of the 4×4 patch, with 8 pixels more all round |
 | `boards.png` | 16×4 frames of 48×48 from `boards.py`: the split logs over the marsh, by the sides they go on to, four looks |
 | `worn.png` | 12×9 frames of 64×64 from `worn.py`, laid over two tiles each way: what weather, beasts and time leave on rock, on the highest rock, on the old road, on bare turf, on the floor of a wood, on bare peat, in the mire, on ploughland and in open water |
