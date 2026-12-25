@@ -535,6 +535,13 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Eyes in the dark, 25 December 2026 (save 87)
+
+- **Built:** `World::eyes_in_the_dark` in `wildlife.rs`, `shine` in `data/wildlife.ron`, `eyes`, `Life::Bat`, `Life::Moths` and the owl in the front end's `airs.rs`, a line in the article "Living off the land".
+- **A night by the fire was black all round.** Animals up to 18 tiles off now give back the light of a torch or a fire, if nothing stands between: amber for wolf, fox and bear, pale green for all others.
+- **It tells a hunter's eyes from a deer's and nothing more.** There are never eyes where there is no animal, so a pair of amber ones is worth getting up for. Whoever sits in the dark sees none.
+- **Looks only:** bats over water and among trees, moths round a fire of the looter's, and an owl that has the sky to itself.
+
 ### Bare rock, the old road and what is trodden past, 25 December 2026 (save 87)
 
 - **The tops of the rock and the road were the emptiest ground there was.** Rock now has lichen, cracks, pools of rain and moss in its hollows, the highest storey old snow; the road has grass between its flags, puddles in the ruts and places where the flags have been carried off (`worn` in the front end's `flora.rs`, `tools/art/worn.py`).

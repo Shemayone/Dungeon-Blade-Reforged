@@ -577,7 +577,7 @@ after a change to any of them.
 | `withy.png` | Six 32×32 frames from `tracks.py`: a willow trap in the shallows, empty and twice with a fish in it, and the three under the pointer |
 | `snare.png` | Four 32×32 frames from `tracks.py`: a snare set, one sprung, and both under the pointer |
 | `spots.png` | 24×2 frames of 64×96 from `spots.py`, a small place each in the order of `Spot::ALL`, and the same under the pointer |
-| `birds.png` | 4×5 frames of 48×48 from `birds.py`: four beats of the wing across; raven, kite, heron, goose and the small ones down, flying right. The shadow is the same frame in black |
+| `birds.png` | 4×6 frames of 48×48 from `birds.py`: four beats of the wing across; raven, kite, heron, goose, the small ones and the owl down, flying right. The shadow is the same frame in black |
 | `homes.png` | 6×2 frames of 176×176 from `homes.py` (`ONLY=homes python3 tools/art/build.py --extra`), a house each in the order of `Home`, by day and with a light in the window. It stands on the foot of the frame, 8 pixels in from the left |
 | `home_things.png` | 18 frames of 64×72 from `homes.py`, what stands about the yards, in the order of the letters in `data/homes.ron`. The tile is at the middle of the foot |
 | `goat.png` | Four frames of 64×64 from `homes.py`: two standing, two with its head down |

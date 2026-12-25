@@ -39,6 +39,8 @@
     // Loudness at the ear that sends any of them off, boar too: a walk is
     // 2 where it is made, a fight or a shout 6.
     startle: 3,
+    // Tiles from which the eyes of an animal give back a looter's light.
+    shine: 18,
     // Tiles within which animals of a kind run together.
     herd: 9,
     // Tiles from which a sheep is heard, and what killing one takes off the

@@ -1,11 +1,12 @@
 //! What moves over the open country of itself: birds crossing, butterflies
 //! on the flowers, midges on the bog, dragonflies by the water, fireflies in
-//! the wood at night, leaves coming down, light on the water, fish that
+//! the wood at night, bats, an owl, moths round a fire and eyes that give
+//! back its light, leaves coming down, light on the water, fish that
 //! rise to it and crows on the ploughland. None of it is in the rules.
 
 use dungeon_core::flora::{LandSound, Under};
 use dungeon_core::road::Weather;
-use dungeon_core::{Dir8, GridPos, World};
+use dungeon_core::{ActorKind, Dir8, GridPos, World};
 use godot::classes::CanvasItem;
 use godot::prelude::*;
 
@@ -20,6 +21,7 @@ const KITE: u32 = 1;
 const HERON: u32 = 2;
 const GOOSE: u32 = 3;
 const SMALL: u32 = 4;
+const OWL: u32 = 5;
 /// Its frames, and how far the shadow falls from the bird.
 const WINGS: f32 = 48.0;
 const SHADOW: Vector2 = Vector2::new(18.0, 86.0);
@@ -46,6 +48,8 @@ pub(crate) struct Airs {
     dice: u32,
     /// What lives on the tiles in view, for the turn it was looked up in.
     lives: Vec<(Life, GridPos)>,
+    /// How many animals look at the looter's light.
+    eyes: usize,
     looked: Option<(u64, GridPos, Option<dungeon_core::country::Hex>)>,
 }
 
@@ -64,6 +68,9 @@ enum Life {
     Rise,
     /// On ploughland, as long as nobody comes near.
     Crow,
+    Bat,
+    /// Round a fire of the looter's.
+    Moths,
 }
 
 fn mix(a: i32, b: i32) -> u32 {
@@ -105,15 +112,23 @@ impl Airs {
             .flight
             .as_ref()
             .map(|f| f.from + f.way * (t - f.start) as f32);
+        let flying = |owl| {
+            let ours = self.flight.as_ref().filter(|f| (f.kind == OWL) == owl);
+            ours.map_or(0, |f| f.flock.len())
+        };
         let count = |life| self.lives.iter().filter(|(l, _)| *l == life).count();
         format!(
-            "butterflies {} midges {} dragonflies {} fireflies {} leaves {} birds {} at {:?}",
+            "butterflies {} midges {} dragonflies {} fireflies {} bats {} moths {} eyes {} leaves {} birds {} owls {} at {:?}",
             count(Life::Butterfly),
             count(Life::Midges),
             count(Life::Dragonfly),
             count(Life::Firefly),
+            count(Life::Bat),
+            count(Life::Moths),
+            self.eyes,
             count(Life::Leaf),
-            self.flight.as_ref().map_or(0, |f| f.flock.len()),
+            flying(false),
+            flying(true),
             over.map(|at| (at / TILE).floor()),
         )
     }
@@ -136,10 +151,22 @@ impl Airs {
         for (life, at) in &self.lives {
             small(c, *life, *at, t as f32, blown);
         }
-        if night || !dry {
+        let looking = world.eyes_in_the_dark();
+        self.eyes = looking.len();
+        for (at, kind) in looking {
+            eyes(c, at, kind, t as f32);
+        }
+        // An owl has the sky to itself.
+        if !dry
+            || self
+                .flight
+                .as_ref()
+                .is_some_and(|f| (f.kind == OWL) != night)
+        {
             self.flight = None;
-        } else {
-            self.birds(c, art, world, t, view);
+        }
+        if dry {
+            self.birds(c, art, world, t, view, night);
         }
     }
 
@@ -151,6 +178,13 @@ impl Airs {
         for y in y0..y1 {
             for x in x0..x1 {
                 let at = GridPos::new(0, x, y);
+                let burns = |s: &dungeon_core::StructureId| world.fire_burns(*s);
+                if night && dry && world.is_visible(at) {
+                    let cell = world.current_level().cell(x, y);
+                    if cell.is_some_and(|c| c.structures.iter().any(burns)) {
+                        self.lives.push((Life::Moths, at));
+                    }
+                }
                 let odds = mix(x + day * 7919, y) % 100;
                 if odds >= 30 || !world.is_visible(at) || world.covered(at) {
                     continue;
@@ -169,13 +203,14 @@ impl Airs {
         world: &World,
         t: f64,
         (x0, y0, x1, y1): Bounds,
+        night: bool,
     ) {
         if self.flight.as_ref().is_some_and(|f| t > f.until) {
             self.flight = None;
             self.next = t + 12.0 + 40.0 * self.roll() as f64;
         }
         if self.flight.is_none() && t >= self.next {
-            self.send(world, t, (x0, y0, x1, y1));
+            self.send(world, t, (x0, y0, x1, y1), night);
         }
         let (Some(f), Some(sheet)) = (&self.flight, art.sheet("surface/birds")) else {
             return;
@@ -205,10 +240,11 @@ impl Airs {
     }
 
     /// Somebody sets out across the view, by what the land is.
-    fn send(&mut self, world: &World, t: f64, (x0, y0, x1, y1): Bounds) {
+    fn send(&mut self, world: &World, t: f64, (x0, y0, x1, y1): Bounds, night: bool) {
         let land = world.land_sound(world.player().pos);
         let luck = self.roll();
         let kind = match land {
+            _ if night => OWL,
             Some(LandSound::Heights) if luck < 0.6 => RAVEN,
             Some(LandSound::Heights) => KITE,
             Some(LandSound::Marsh | LandSound::Water) if luck < 0.4 => HERON,
@@ -243,7 +279,7 @@ impl Airs {
             .collect::<Vec<_>>();
         let east = self.roll() < 0.5;
         let speed = match kind {
-            HERON | KITE => 120.0,
+            HERON | KITE | OWL => 120.0,
             SMALL => 230.0,
             _ => 170.0,
         };
@@ -306,6 +342,9 @@ fn lives_on(world: &World, at: GridPos, night: bool, dry: bool, odds: u32) -> Op
     }
     if night {
         let trees = world.land_sound(at) == Some(LandSound::Wood);
+        if (trees || shore) && odds > 27 {
+            return Some(Life::Bat);
+        }
         return (odds < if trees { 5 } else { 0 } + if shore { 7 } else { 0 })
             .then_some(Life::Firefly);
     }
@@ -325,6 +364,37 @@ fn lives_on(world: &World, at: GridPos, night: bool, dry: bool, odds: u32) -> Op
         .undergrowth(at)
         .is_some_and(|(u, _)| matches!(u, Under::Flowers | Under::Thistle | Under::Cotton));
     (flowers && odds < 24).then_some(Life::Butterfly)
+}
+
+/// Two points of light where an animal looks at the looter's own. A hunter's
+/// are amber.
+fn eyes(c: &mut Gd<CanvasItem>, at: GridPos, kind: ActorKind, t: f32) {
+    let own = mix(at.x, at.y);
+    // It blinks, and now and then looks elsewhere for a while.
+    let (t, round) = (t + part(own, 1) * 20.0, 3.1 + part(own, 2) * 2.0);
+    if t % round < 0.14 || (t * 0.21).sin() > 0.86 {
+        return;
+    }
+    let (r, g, b) = match kind {
+        ActorKind::Wolf | ActorKind::Fox | ActorKind::Bear => (1.0, 0.76, 0.30),
+        _ => (0.72, 0.96, 0.74),
+    };
+    // How high it carries its head, and how far apart they are, in dots.
+    let (high, wide) = match kind {
+        ActorKind::Elk => (22.0, 4.0),
+        ActorKind::Deer => (16.0, 3.0),
+        ActorKind::Bear => (12.0, 4.0),
+        ActorKind::Wolf | ActorKind::Boar => (9.0, 3.0),
+        ActorKind::Sheep => (10.0, 3.0),
+        _ => (4.0, 2.0),
+    };
+    let foot = Vector2::new(at.x as f32 + 0.5, at.y as f32 + 0.8) * TILE;
+    for side in [-0.5, 0.5] {
+        let eye = foot + Vector2::new(side * (wide + 1.0), -high) * DOT;
+        c.draw_circle(eye, 3.5 * DOT, Color::from_rgba(r, g, b, 0.10));
+        let corner = eye - Vector2::splat(DOT * 0.5);
+        dot(c, corner, 1.0, 1.0, Color::from_rgba(r, g, b, 0.95));
+    }
 }
 
 /// One of the small ones about its tile.
@@ -538,6 +608,50 @@ fn small(c: &mut Gd<CanvasItem>, life: Life, at: GridPos, t: f32, blown: f32) {
                 1.0,
                 Color::from_rgba(0.34, 0.33, 0.32, 1.0),
             );
+        }
+        Life::Bat => {
+            // Never the same way for as long as a breath.
+            let around = Vector2::new(
+                (t * 1.3).sin() * 96.0 + (t * 3.7).sin() * 30.0,
+                (t * 1.7 + 1.0).cos() * 60.0 + (t * 4.9).sin() * 18.0 - 40.0,
+            );
+            let at = middle + around;
+            let up = (t * 22.0).sin() > 0.0;
+            let fur = Color::from_rgba(0.05, 0.05, 0.08, 0.95);
+            let skin = Color::from_rgba(0.17, 0.15, 0.20, 0.95);
+            dot(c, at + Vector2::new(-1.0, -1.0) * DOT, 2.0, 3.0, fur);
+            for side in [-1.0, 1.0] {
+                let left = |x: f32, wide: f32| if side > 0.0 { x } else { -x - wide };
+                let (near, far) = if up { (-2.0, -4.0) } else { (-1.0, 1.0) };
+                dot(
+                    c,
+                    at + Vector2::new(left(1.0, 2.0), near) * DOT,
+                    2.0,
+                    2.0,
+                    skin,
+                );
+                dot(
+                    c,
+                    at + Vector2::new(left(3.0, 2.0), far) * DOT,
+                    2.0,
+                    2.0,
+                    fur,
+                );
+            }
+        }
+        Life::Moths => {
+            for n in 0..5 {
+                let (a, b) = (own(50 + n), own(60 + n));
+                let turn = t * (1.6 + 1.4 * a) * if n % 2 == 0 { 1.0 } else { -1.0 };
+                let far = 26.0 + 30.0 * b + (t * 2.3 + a * 9.0).sin() * 12.0;
+                let at = middle
+                    + Vector2::new(turn.cos() * far, turn.sin() * far * 0.6 - 26.0)
+                    + Vector2::new((t * 9.0 + b * 7.0).sin(), (t * 11.0).cos()) * 3.0;
+                let open = (t * 26.0 + a * 6.0).sin() > 0.0;
+                let color = Color::from_rgba(0.90, 0.82, 0.66, 0.9);
+                dot(c, at, if open { 3.0 } else { 1.0 }, 1.0, color);
+                dot(c, at + Vector2::new(DOT, DOT), 1.0, 1.0, color);
+            }
         }
         Life::Leaf => {
             let round = 9.0 + 14.0 * own(2);

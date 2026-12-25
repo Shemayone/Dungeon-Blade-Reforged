@@ -18,6 +18,7 @@
 //! None of what they do of themselves touches the dice of play: each goes by
 //! a stream of its own, as the bogwalkers do.
 
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
@@ -51,6 +52,7 @@ struct Rules {
     rare: Vec<(ActorKind, u32, Vec<String>)>,
     clear: u32,
     startle: i32,
+    shine: u32,
     herd: u32,
     bleats: u32,
     sheep: i8,
@@ -1435,9 +1437,50 @@ impl World {
 
     // ---- for the test scripts -------------------------------------------------
 
+    /// The tiles the looter would see within so far if all of them were lit.
+    fn seen_if_lit(&self, far: i32) -> BTreeSet<(i32, i32)> {
+        let from = self.player().pos;
+        let opaque = |x, y| self.blocks_sight(GridPos::new(from.level, x, y));
+        let mut seen = BTreeSet::new();
+        crate::fov::field_of_view((from.x, from.y), far, opaque, |x, y| {
+            seen.insert((x, y));
+        });
+        seen
+    }
+
+    /// The animals beyond the light whose eyes give it back: by night, on
+    /// open ground, to a looter with a flame in the hand or beside a fire.
+    pub fn eyes_in_the_dark(&self) -> Vec<(GridPos, ActorKind)> {
+        let from = self.player().pos;
+        if self.daylight()
+            || !self.on_open_land(from)
+            || self.carried_light().is_none() && !self.camp_fire_within(2)
+        {
+            return Vec::new();
+        }
+        let mut out: Vec<(GridPos, ActorKind)> = self
+            .actors()
+            .map(|(_, a)| a)
+            .filter(|a| {
+                a.alive
+                    && a.kind.way().is_some()
+                    && a.pos.level == from.level
+                    && a.pos.distance(from) <= RULES.shine
+                    && !self.is_visible(a.pos)
+            })
+            .map(|a| (a.pos, a.kind))
+            .collect();
+        if !out.is_empty() {
+            let seen = self.seen_if_lit(RULES.shine as i32);
+            out.retain(|(p, _)| seen.contains(&(p.x, p.y)));
+        }
+        out
+    }
+
     /// "KIND N" sets N of a kind down so many tiles east of the looter in
     /// plain view, "KIND N FAR" at that distance, "fell KIND" leaves a dead
-    /// one beside them.
+    /// one beside them, "watch KIND" sets one beyond the light, where
+    /// nothing stands between.
     pub fn qa_wildlife(&mut self, what: &str) -> bool {
         let mut words = what.split(' ');
         let first = words.next().unwrap_or("");
@@ -1461,6 +1504,22 @@ impl World {
             self.hurt_creature(id, 9, &mut events);
             self.refresh_sight();
             return true;
+        }
+        if first == "watch" {
+            let Some(kind) = words.next().and_then(ActorKind::from_id) else {
+                return false;
+            };
+            let from = self.player().pos;
+            let at = self
+                .seen_if_lit(RULES.shine as i32)
+                .into_iter()
+                .map(|(x, y)| GridPos::new(from.level, x, y))
+                .filter(|p| !self.is_visible(*p) && p.distance(from) <= RULES.shine)
+                .filter(|p| self.creature_can_enter(*p))
+                .min_by_key(|p| (p.distance(from), p.x, p.y));
+            let set = at.and_then(|at| self.spawn_actor(kind, at));
+            self.refresh_sight();
+            return set.is_some();
         }
         if first == "print" {
             let kind = words.next().and_then(ActorKind::from_id);
@@ -1560,6 +1619,37 @@ mod tests {
         let mut shelf = MemoryShelf::default();
         wild::enter(&mut w, &mut shelf, &mut |_| {}).unwrap();
         (w, shelf)
+    }
+
+    /// Something out there looks at the fire, and the looter sees that it
+    /// does, and no more.
+    #[test]
+    fn eyes_give_back_a_light_by_night() {
+        let scene = |night: bool, fire: bool| {
+            let mut w = if night { by_night(7) } else { alone(7) };
+            put_out_the_light(&mut w);
+            if fire {
+                w.qa_bushcraft("fire");
+            }
+            w.refresh_sight();
+            let from = w.player().pos;
+            let seen = w.seen_if_lit(16);
+            let at = (-14..=14)
+                .flat_map(|dy| (-14..=14).map(move |dx| from.offset(dx, dy)))
+                .find(|p| {
+                    (10..=16).contains(&p.distance(from))
+                        && w.creature_can_enter(*p)
+                        && seen.contains(&(p.x, p.y))
+                })
+                .expect("open ground");
+            w.spawn_actor(ActorKind::Fox, at).unwrap();
+            w.refresh_sight();
+            (w.eyes_in_the_dark(), at)
+        };
+        let (seen, at) = scene(true, true);
+        assert_eq!(seen, [(at, ActorKind::Fox)]);
+        assert!(scene(true, false).0.is_empty(), "nothing to give back");
+        assert!(scene(false, true).0.is_empty(), "by day it is seen whole");
     }
 
     /// The same with nothing alive on it, in the morning.
