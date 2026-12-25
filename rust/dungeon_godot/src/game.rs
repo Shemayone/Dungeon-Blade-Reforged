@@ -648,6 +648,7 @@ impl INode2D for Game {
         self.dog.follow(self.world.dog_at(), self.anim_time);
         self.beasts
             .follow(&self.world.beasts_seen(), self.anim_time);
+        self.beasts.gallop = self.gallops();
         // The film carries its own score, including when replayed from the title.
         if self.in_menu {
             let intro = self
@@ -1400,9 +1401,11 @@ impl INode2D for Game {
         let p = player.tile;
         let at = Vector2::new(p.x as f32, p.y as f32) * TILE + player.offset;
         if !self.world.mistform() {
-            let up = at + self.seat();
-            self.draw_looter(canvas.clone(), up, player.right, player.pose, beat);
-            self.draw_mount(&mut canvas, at, player.right);
+            if self.mount().is_some() {
+                self.draw_rider(&mut canvas, at, player.right, player.pose);
+            } else {
+                self.draw_looter(canvas.clone(), at, player.right, player.pose, beat);
+            }
         }
         if open_country {
             self.draw_leaves_over(&mut canvas, p, at);
@@ -1697,6 +1700,11 @@ impl Game {
         self.states
             .as_mut()
             .is_some_and(|s| s.bind_mut().click(button, point))
+    }
+
+    /// The looter has been told to run.
+    pub(crate) fn runs(&self) -> bool {
+        self.running
     }
 
     /// How the looter goes about, for the icons.
@@ -8717,6 +8725,12 @@ impl Game {
                         && self.world.on_the_logs(at)
                     {
                         "step_logs"
+                    } else if own_step && self.world.riding().is_some() {
+                        if self.gallops() {
+                            "hooves_run"
+                        } else {
+                            "hooves_walk"
+                        }
                     } else {
                         sound_id(sound, underground)
                     };

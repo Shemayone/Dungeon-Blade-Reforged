@@ -8,26 +8,80 @@ use dungeon_core::GridPos;
 use godot::classes::CanvasItem;
 use godot::prelude::*;
 
+use crate::art::{background_slug, Pose};
 use crate::dog::{pixel, DogView};
-use crate::game::Game;
+use crate::game::{dress, Game};
+use crate::paint::TILE;
 
-/// The frames of a sheet.
-const BREATH: u32 = 1;
-const STRETCHED: u32 = 2;
-const GATHERED: u32 = 3;
-const GRAZES: u32 = 4;
-/// How much higher than their own feet a rider sits.
-const SEAT: f32 = 9.;
+/// The frames of a sheet, in the order of `POSES` in the painter: first
+/// frame and how many.
+const REST: (u32, u32) = (0, 4);
+const GRAZE: (u32, u32) = (4, 2);
+const WALK: (u32, u32) = (6, 6);
+const GALLOP: (u32, u32) = (12, 6);
+/// How far a beast gets with one round of its legs.
+const PACE: f32 = TILE * 1.5;
+const STRIDE: f32 = TILE * 2.5;
+/// Between two steps that follow on each other it does not stand still.
+const LINGERS: f64 = 0.12;
+/// How much higher than their own feet a rider sits, and what each frame
+/// adds (`lift` in the painter). Half pixels are whole ones in the picture.
+const SEAT: f32 = 12.5;
+const BOBS: [f32; 18] = [
+    0., 0., 0., 0., 0., 0., 0., 0.5, 0., 0., 0.5, 0., 0., 0.5, 1.5, 2., 1., 0.,
+];
+
+/// One beast on its way, and how far it has come altogether.
+#[derive(Default)]
+struct BeastView {
+    way: DogView,
+    at: Option<GridPos>,
+    /// The way behind it once it is where it is going.
+    gone: f32,
+    moved: f64,
+}
+
+impl BeastView {
+    fn follow(&mut self, at: GridPos, now: f64) {
+        if self.at != Some(at) {
+            let from = self.way.place(now).map(|(p, _)| p);
+            self.way.follow(Some(at), now);
+            if let (Some(from), Some((now_at, true))) = (from, self.way.place(now)) {
+                if from == now_at {
+                    self.gone += (pixel(at) - from).length();
+                }
+            }
+            self.at = Some(at);
+        }
+        if self.way.place(now).is_some_and(|(_, moves)| moves) {
+            self.moved = now;
+        }
+    }
+
+    /// The frame of a gait that takes `length` for one round.
+    fn frame(&self, gait: (u32, u32), length: f32, now: f64) -> u32 {
+        let left = match (self.at, self.way.place(now)) {
+            (Some(to), Some((at, true))) => (pixel(to) - at).length(),
+            _ => 0.,
+        };
+        let round = ((self.gone - left).max(0.) / length).fract();
+        gait.0 + ((round * gait.1 as f32) as u32).min(gait.1 - 1)
+    }
+}
 
 #[derive(Default)]
-pub(crate) struct BeastViews(Vec<DogView>);
+pub(crate) struct BeastViews {
+    each: Vec<BeastView>,
+    /// The looter's horse has its head.
+    pub(crate) gallop: bool,
+}
 
 impl BeastViews {
     /// Takes up where the rules have them.
     pub(crate) fn follow(&mut self, seen: &[Seen], now: f64) {
-        self.0.resize_with(seen.len(), DogView::default);
-        for (view, beast) in self.0.iter_mut().zip(seen) {
-            view.follow(Some(beast.at), now);
+        self.each.resize_with(seen.len(), BeastView::default);
+        for (view, beast) in self.each.iter_mut().zip(seen) {
+            view.follow(beast.at, now);
         }
     }
 }
@@ -42,7 +96,7 @@ impl Game {
             .enumerate()
             .filter(|(_, b)| !b.ridden && b.at.level == here && self.world.is_visible(b.at))
             .filter_map(|(i, b)| {
-                let (at, _) = self.beasts.0.get(i)?.place(self.anim_time)?;
+                let (at, _) = self.beasts.each.get(i)?.way.place(self.anim_time)?;
                 Some((i, b, b.at, at - pixel(b.at)))
             })
             .collect()
@@ -54,9 +108,43 @@ impl Game {
         seen.into_iter().enumerate().find(|(_, b)| b.ridden)
     }
 
+    /// Whether the looter is on something that runs, and it does.
+    pub(crate) fn gallops(&self) -> bool {
+        self.runs() && self.world.can_gallop()
+    }
+
     /// Where the looter is drawn when they sit up there.
     pub(crate) fn seat(&self) -> Vector2 {
-        Vector2::new(0., if self.mount().is_some() { -SEAT } else { 0. })
+        let up = self.mount().map_or(0., |(i, beast)| {
+            SEAT + BOBS[self.beast_frame(i, beast) as usize]
+        });
+        Vector2::new(0., -up)
+    }
+
+    /// The frame a beast is in: a gait goes by the ground it covers, so the
+    /// hooves do not slide.
+    fn beast_frame(&self, i: usize, beast: Seen) -> u32 {
+        let now = self.anim_time;
+        let Some(view) = self.beasts.each.get(i) else {
+            return REST.0;
+        };
+        if now - view.moved < LINGERS && view.moved > 0. {
+            // Behind a gallop a mule only takes longer steps.
+            return match (self.beasts.gallop, beast.kind) {
+                (true, BeastKind::Horse) => view.frame(GALLOP, STRIDE, now),
+                (true, BeastKind::Mule) => view.frame(WALK, STRIDE, now),
+                _ => view.frame(WALK, PACE, now),
+            };
+        }
+        // Standing they breathe, now and then an ear turns and the tail
+        // goes, and those that have been left to it graze, each in its own
+        // time.
+        let slow = now * 0.12 + i as f64 * 0.4;
+        if beast.tied && !beast.ridden && slow.fract() < 0.6 {
+            return GRAZE.0 + (now * 1.6 + i as f64 * 0.7) as u32 % GRAZE.1;
+        }
+        let beat = (now * 1.8 + i as f64 * 1.3) as u32 % 12;
+        REST.0 + if beat == 8 { REST.1 - 2 } else { beat % 2 }
     }
 
     pub(crate) fn art_of_beast(
@@ -67,51 +155,55 @@ impl Game {
         at: Vector2,
         right: bool,
     ) {
-        let now = self.anim_time;
-        let runs = self
-            .beasts
-            .0
-            .get(i)
-            .and_then(|v| v.place(now))
-            .is_some_and(|(_, runs)| runs);
-        // Standing they breathe, and those that have been left to it graze,
-        // each in its own time.
-        let slow = now * 0.12 + i as f64 * 0.4;
-        let grazes = beast.tied && !beast.ridden && slow.fract() < 0.6;
-        let frame = if runs {
-            STRETCHED + (now * 7.) as u32 % 2
-        } else if grazes {
-            GRAZES
-        } else {
-            BREATH * ((now * 1.4 + i as f64 * 0.3) as u32 % 2)
-        };
-        const { assert!(GATHERED == STRETCHED + 1) };
+        let frame = self.beast_frame(i, beast);
         // Lame, it goes with a dip.
-        let dips = runs && beast.lame && ((now * 7.) as u64).is_multiple_of(2);
-        let at = at + Vector2::new(0., if dips { 2. } else { 0. });
+        let dips = beast.lame && frame >= WALK.0 && frame % 6 < 2;
+        let at = at + Vector2::new(0., if dips { 1. } else { 0. });
         let sheet = match (beast.kind, beast.loaded) {
             (BeastKind::Horse, false) => "creatures/horse",
             (BeastKind::Horse, true) => "creatures/horse_packed",
             (BeastKind::Mule, false) => "creatures/mule",
             (BeastKind::Mule, true) => "creatures/mule_packed",
         };
-        self.art.blit_sheet(canvas, sheet, frame, at, !right);
+        self.art.blit_large(canvas, sheet, frame, at, !right);
     }
 
-    /// The beast under the looter and the leg over its side, on top of the
-    /// looter.
-    pub(crate) fn draw_mount(&self, canvas: &mut Gd<CanvasItem>, at: Vector2, right: bool) {
-        if let Some((i, beast)) = self.mount() {
-            self.art_of_beast(canvas, i, beast, at, right);
-            self.art
-                .blit_sheet(canvas, "creatures/rider", 0, at, !right);
-        }
+    /// The beast, the looter down to the hips on its back, and the near leg
+    /// over its side.
+    pub(crate) fn draw_rider(
+        &self,
+        canvas: &mut Gd<CanvasItem>,
+        at: Vector2,
+        right: bool,
+        pose: Pose,
+    ) {
+        let Some((i, beast)) = self.mount() else {
+            return;
+        };
+        self.art_of_beast(canvas, i, beast, at, right);
+        let look = self
+            .world
+            .background()
+            .map_or("wanderer".to_string(), background_slug);
+        let (base, layers) = dress(&self.world, &look);
+        let base = base.unwrap_or(look.clone());
+        let sheets: Vec<&str> = std::iter::once(base.as_str())
+            .chain(layers.iter().map(String::as_str))
+            .collect();
+        let (seat, frame) = (self.seat(), (self.anim_time * 6.) as u32);
+        self.art
+            .player_seated(canvas, at + seat, right, frame, &sheets, pose);
+        let mail = layers.iter().any(|l| l == "armour_mail");
+        let leg = leg_of(&look, mail);
+        let bob = Vector2::new(0., seat.y + SEAT);
+        self.art
+            .blit_large(canvas, "creatures/rider", leg, at + bob, !right);
     }
 
     pub(crate) fn draw_beasts(&self, canvas: &mut Gd<CanvasItem>, open_country: bool) {
         for (i, beast, pos, offset) in self.beasts_stand() {
             let at = pixel(pos) + offset;
-            let right = self.beasts.0[i].right;
+            let right = self.beasts.each[i].way.right;
             self.art_of_beast(canvas, i, beast, at, right);
             if open_country {
                 self.draw_leaves_over(canvas, pos, at);
@@ -120,6 +212,20 @@ impl Game {
     }
 
     pub(crate) fn beast_faces_right(&self, i: usize) -> bool {
-        self.beasts.0.get(i).is_none_or(|v| v.right)
+        self.beasts.each.get(i).is_none_or(|v| v.way.right)
+    }
+}
+
+/// The frame of `creatures/rider.png` with a looter's own leg (`DRESSED` in
+/// the painter).
+fn leg_of(look: &str, mail: bool) -> u32 {
+    match look {
+        "mage" => 3,
+        "sorcerer" => 5,
+        "necromancer" => 4,
+        "knight" => 2,
+        _ if mail => 2,
+        "warrior" | "barbarian" => 1,
+        _ => 0,
     }
 }

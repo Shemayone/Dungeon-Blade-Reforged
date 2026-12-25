@@ -549,6 +549,15 @@ Petr: "add more of them, like bows, crossbows, swords and pikes". Horses and mul
 - **Repaired on the way:** the six dead of `barrow_dead.rs` could take the places of the dead a hand of the lich keeps round it, so a seneschal could stand with one shambler. Those within 6 tiles of a hand are now left alone.
 - **No save change.** New kinds are at the end of `ItemKind`, and a bolt in a crossbow is its `fuel`.
 
+### The horses drawn again, 25 December 2026 (save 88)
+
+Petr, on the first version: "needs to be refined more".
+
+- **They were ponies.** A horse was as large as the looter and filled one tile. It has the size of a horse beside a man now, on frames of 96 pixels, and reaches over the edges of its tile as the Wyrm does. It still takes up one tile in the rules.
+- **Two frames did for every gait.** There is a walk of six frames for both and a gallop of six for the horse, with the hooves worked out on their paths over the ground, and an ear and a tail that move at rest.
+- **The rider stood behind the horse.** The looter is drawn to the hips and sits in the saddle, with a leg over the near side dressed as theirs is, and goes up and down with its back.
+- **Hooves have a sound of their own,** one at a walk and one at a gallop.
+
 ### Horses and mules, 25 December 2026 (save 88)
 
 Petr asked for "horses and mules as both pack animals and to be ridden". Built: `beasts.rs`, `data/beasts.ron`, `data/text/beasts.ron`, `beasts.rs` in the front end, five sheets by `tools/art/horses.py`, two sounds, the article "Horses and mules", the smoke scenario `horses`. The key N mounts, gets down and whistles.
