@@ -2573,8 +2573,21 @@ func _run_airs() -> void:
 	var late: String = game.airs_line("")
 	print("by the fire: ", late, " / ", game.wildlife_line(""))
 	await _shot("airs_fire")
+	if not late.contains("smoke 1"):
+		return _fail("a fire smokes: " + late)
 	if not late.contains("moths 1") or not late.contains("owls 1") or not late.contains("birds 0") or late.contains("eyes 0"):
 		return _fail("moths, eyes and an owl by night: " + late)
+	# A clear morning by a new fire.
+	game.bushcraft_line("morning")
+	game.road_line("clear")
+	game.bushcraft_line("fire")
+	await _key(KEY_KP_5)
+	await get_tree().create_timer(0.6).timeout
+	var early: String = game.airs_line("")
+	print("in the morning: ", early)
+	await _shot("airs_dew")
+	if early.contains("dew 0") or not dark.contains("dew 0"):
+		return _fail("the grass is wet in the morning: " + early)
 	if not RegEx.create_from_string("leaves [1-9]").search(seen):
 		return _fail("leaves come down in the oakwood: " + seen)
 	if not RegEx.create_from_string("fireflies [1-9]").search(seen):

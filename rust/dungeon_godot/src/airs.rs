@@ -1,10 +1,11 @@
 //! What moves over the open country of itself: birds crossing, butterflies
 //! on the flowers, midges on the bog, dragonflies by the water, fireflies in
-//! the wood at night, bats, an owl, moths round a fire and eyes that give
-//! back its light, leaves coming down, light on the water, fish that
+//! the wood at night, bats, an owl, moths round a fire, its smoke, eyes that give
+//! back its light, dew, leaves coming down, light on the water, fish that
 //! rise to it and crows on the ploughland. None of it is in the rules.
 
 use dungeon_core::flora::{LandSound, Under};
+use dungeon_core::light::{turn_of_day, DAY_TURNS};
 use dungeon_core::road::Weather;
 use dungeon_core::{ActorKind, Dir8, GridPos, World};
 use godot::classes::CanvasItem;
@@ -25,6 +26,8 @@ const OWL: u32 = 5;
 /// Its frames, and how far the shadow falls from the bird.
 const WINGS: f32 = 48.0;
 const SHADOW: Vector2 = Vector2::new(18.0, 86.0);
+/// How many clouds of smoke there are over a fire at a time.
+const PUFFS: i32 = 20;
 
 /// The bounds of a view, in tiles.
 type Bounds = (i32, i32, i32, i32);
@@ -69,8 +72,11 @@ enum Life {
     /// On ploughland, as long as nobody comes near.
     Crow,
     Bat,
-    /// Round a fire of the looter's.
+    /// Round a fire of the looter's, and what goes up from it.
     Moths,
+    Smoke,
+    /// On the grass, until the sun is well up.
+    Dew,
 }
 
 fn mix(a: i32, b: i32) -> u32 {
@@ -118,13 +124,15 @@ impl Airs {
         };
         let count = |life| self.lives.iter().filter(|(l, _)| *l == life).count();
         format!(
-            "butterflies {} midges {} dragonflies {} fireflies {} bats {} moths {} eyes {} leaves {} birds {} owls {} at {:?}",
+            "butterflies {} midges {} dragonflies {} fireflies {} bats {} moths {} smoke {} dew {} eyes {} leaves {} birds {} owls {} at {:?}",
             count(Life::Butterfly),
             count(Life::Midges),
             count(Life::Dragonfly),
             count(Life::Firefly),
             count(Life::Bat),
             count(Life::Moths),
+            count(Life::Smoke),
+            count(Life::Dew),
             self.eyes,
             count(Life::Leaf),
             flying(false),
@@ -174,14 +182,15 @@ impl Airs {
     /// day, so nothing jumps about while the looter walks past it.
     fn look(&mut self, world: &World, (x0, y0, x1, y1): Bounds, night: bool, dry: bool) {
         self.lives.clear();
-        let day = (world.turn() / dungeon_core::light::DAY_TURNS.max(1)) as i32;
+        let day = (world.turn() / DAY_TURNS.max(1)) as i32;
         for y in y0..y1 {
             for x in x0..x1 {
                 let at = GridPos::new(0, x, y);
                 let burns = |s: &dungeon_core::StructureId| world.fire_burns(*s);
-                if night && dry && world.is_visible(at) {
-                    let cell = world.current_level().cell(x, y);
-                    if cell.is_some_and(|c| c.structures.iter().any(burns)) {
+                let cell = world.current_level().cell(x, y);
+                if world.is_visible(at) && cell.is_some_and(|c| c.structures.iter().any(burns)) {
+                    self.lives.push((Life::Smoke, at));
+                    if night && dry {
                         self.lives.push((Life::Moths, at));
                     }
                 }
@@ -360,6 +369,10 @@ fn lives_on(world: &World, at: GridPos, night: bool, dry: bool, odds: u32) -> Op
         let scared = at.distance(world.player().pos) < 6;
         return (odds < 2 && !scared).then_some(Life::Crow);
     }
+    let early = turn_of_day(world.turn()) < DAY_TURNS / 6;
+    if early && odds < 14 && matches!(tile, dungeon_core::Tile::Grass { .. }) {
+        return Some(Life::Dew);
+    }
     let flowers = world
         .undergrowth(at)
         .is_some_and(|(u, _)| matches!(u, Under::Flowers | Under::Thistle | Under::Cotton));
@@ -477,6 +490,55 @@ fn small(c: &mut Gd<CanvasItem>, life: Life, at: GridPos, t: f32, blown: f32) {
                 c.draw_circle(at, 13.0, glow(0.10));
                 c.draw_circle(at, 6.0, glow(0.22));
                 dot(c, at - Vector2::splat(DOT * 0.5), 1.0, 1.0, glow(1.0));
+            }
+        }
+        Life::Smoke => {
+            // It climbs, thins out and leans the way the wind goes.
+            for n in 0..PUFFS {
+                let part = (t * 0.11 + n as f32 / PUFFS as f32).fract();
+                let puff = mix(hash as i32 + n, (t * 0.11 + n as f32 / PUFFS as f32) as i32);
+                let sway =
+                    (t * 0.6 + part * 5.0).sin() * 9.0 * part + (self::part(puff, 1) - 0.5) * 12.0;
+                let up = Vector2::new(sway + part * part * 70.0 * blown, -20.0 - part * 190.0);
+                let thin = (part * 6.0).min(1.0) * (1.0 - part);
+                let color = Color::from_rgba(0.72, 0.72, 0.72, 0.19 * thin);
+                let wide = 5.0 + (part * 19.0).floor();
+                for (short, tall) in [(0.0, 0.5), (2.0, 0.8), (4.0, 1.0)] {
+                    let (w, h) = ((wide - short).max(1.0), (wide * tall).floor());
+                    dot(c, middle + up - Vector2::new(w, h) * 0.5 * DOT, w, h, color);
+                }
+            }
+            for n in 0..5 {
+                let round = 1.6 + own(60 + n) * 1.8;
+                let (turn, part) = ((t / round).floor(), (t % round) / round);
+                let spark = mix(hash as i32 + 7 * n as i32, turn as i32);
+                let lean = (self::part(spark, 1) - 0.5) * 34.0 + part * 14.0 * blown;
+                let at = middle + Vector2::new(lean * part, -8.0 - part * 74.0);
+                let hot = Color::from_rgba(1.0, 0.75 - part * 0.4, 0.25, 1.0 - part);
+                dot(c, at, 1.0, 1.0, hot);
+            }
+        }
+        Life::Dew => {
+            for n in 0..5 {
+                let at = middle + Vector2::new(own(20 + n) - 0.5, own(30 + n) - 0.5) * TILE * 0.9;
+                // Each catches the sun for a moment as one looks along it.
+                let light = ((t * 0.9 + own(40 + n) * 9.0).sin() * 3.0 - 1.9).clamp(0.12, 1.0);
+                dot(
+                    c,
+                    at,
+                    1.0,
+                    1.0,
+                    Color::from_rgba(0.88, 0.95, 0.97, 0.85 * light),
+                );
+                if light > 0.9 {
+                    dot(
+                        c,
+                        at - Vector2::new(DOT, 0.0),
+                        3.0,
+                        1.0,
+                        Color::from_rgba(0.9, 0.96, 1.0, 0.35),
+                    );
+                }
             }
         }
         Life::Ripple => {
