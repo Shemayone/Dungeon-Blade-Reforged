@@ -541,7 +541,7 @@ mod tests {
         let mut count = 0;
         assert_eq!(
             (w.current_level().width, w.current_level().height),
-            (96, 60)
+            (196, 154)
         );
         for plot in &data().camp.plots {
             if plot.plan().span == 0 || !w.plot_present(plot) {
@@ -588,7 +588,7 @@ mod tests {
                 count += 1;
             }
         }
-        assert_eq!(count, 115);
+        assert_eq!(count, 109);
         assert_eq!(w.camp.visit, 1);
     }
     #[test]
@@ -627,9 +627,9 @@ mod tests {
     fn the_counter_and_both_tables_give_the_usual_service() {
         let mut w = camp();
         for (x, y, d, t) in [
-            (46, 32, Dir8::N, Trader::Keeper),
-            (47, 36, Dir8::W, Trader::Keeper),
-            (43, 34, Dir8::N, Trader::Diggers),
+            (96, 62, Dir8::N, Trader::Keeper),
+            (99, 63, Dir8::E, Trader::Keeper),
+            (97, 63, Dir8::W, Trader::Diggers),
         ] {
             w.player_mut().pos = GridPos::new(w.player().pos.level, x, y);
             let (a, b) = d.delta();
@@ -678,14 +678,14 @@ mod tests {
     #[test]
     fn sitting_at_the_hiring_bench_is_free_and_the_next_step_stands_up() {
         let mut w = camp();
-        w.player_mut().pos = GridPos::new(w.player().pos.level, 51, 35);
+        w.player_mut().pos = GridPos::new(w.player().pos.level, 93, 71);
         let turn = w.turn();
-        w.perform(Action::Move(Dir8::S));
+        w.perform(Action::Move(Dir8::N));
         assert!(w.seated());
         assert_eq!(w.turn(), turn);
-        w.perform(Action::Move(Dir8::W));
+        w.perform(Action::Move(Dir8::S));
         assert!(!w.seated());
-        assert_eq!(w.player().pos.x, 50);
+        assert_eq!(w.player().pos.y, 71);
     }
     #[test]
     fn rebuilding_keeps_stash_contents_loose_gear_and_completed_work() {

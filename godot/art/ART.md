@@ -43,6 +43,11 @@ Rebuild with `tools/art/build.py` after changing those strips. To rebuild
 just the camp from existing characters, set the environment variable
 `ONLY` to `grubstake` and run `python3 tools/art/build.py --extra`.
 
+What goes on in the camp has three scripts of its own, run by themselves:
+`camp_life.py` (carts, the ring, signs, tables), `camp_ground.py` (trodden
+earth, clutter, the palisade as it is built) and `camp_folk.py` (those who
+live there by their work). `horses.py` draws the beasts in harness.
+
 ## Opening screens
 
 Run `python3 tools/art/opening.py` to rebuild the lossless WebP files in
@@ -607,6 +612,14 @@ after a change to any of them.
 | `surface/features.png` | 32x32: standing_stone, standing_stone_carved, cairn_small, cairn_opened, bog_a, bog_b, reeds, path_a, path_b, bush, dead_tree, signpost, campfire_a, campfire_b, campfire_out, tent_flap |
 | `camp/buildings.png` | 64x64, each covers 2x2 tiles: fence_wagon, smithy, outfitter_stall, alehouse, rumour_table, healer_tent, witch_hut, hiring_post, player_tent, palisade_gate |
 | `camp/props.png` | 32x32: palisade_h, palisade_v, palisade_corner, anvil, barrel, crates, sacks, lantern_post_a, lantern_post_b, bench, well, hitching_post |
+| `camp/cart.png` | 192x96, from `camp_life.py`: a cart full, half full and empty, and a covered wagon, four turns of the wheel each, headed right with the shafts in front. `creatures/horse_harness.png` and `mule_harness.png` go between them |
+| `camp/life.png` | 64x64: sack, crate, cask, dummy, dummy struck, butt, weapon rack, hay, trough, washing, pot |
+| `camp/ring.png` | 64x64: sixteen posts and ropes by which neighbours they join (up 1, right 2, down 4, left 8), then four pieces of sand |
+| `camp/tables.png`, `camp/signs.png` | The tables before the alehouse, 192x64. The trade signs, 64x96, in the order of `SIGNS` |
+| `camp/ground.png`, `clutter.png`, `banks.png` | From `camp_ground.py`: what is trodden over (64x64), what stands in the way (64x64), and four swells of the ground (256x128) |
+| `camp/works.png` | 64x64: timber, a low stack, trestle, the trench across and down, a stake half driven across and down, a peg |
+| `camp/trodden.png`, `trodden_corners.png` | Bare earth, laid out like `surface/ground.png` and `surface/ground_corners.png` with one kind of ground |
+| `camp/folk_<id>.png` | Six 64x64 frames from `camp_folk.py`: two at rest, two at work, two seated. Aldith Crane, one of her crew, a carter, the washer and the cook |
 
 ## The new figures: `heroic/`
 

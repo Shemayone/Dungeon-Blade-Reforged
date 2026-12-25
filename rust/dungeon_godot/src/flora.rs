@@ -140,6 +140,7 @@ impl Art {
         level: &Level,
         area: Rect2i,
         within: Rect2,
+        road: bool,
     ) {
         /// A tile, and as much all round as the ragged edges take up.
         const FRAME: Vector2 = Vector2::new(48., 48.);
@@ -150,6 +151,9 @@ impl Art {
                 }
                 let look = x.rem_euclid(4) + 4 * y.rem_euclid(4);
                 for row in crate::art::ground_corners(level, x, y) {
+                    if !road && row >= crate::art::ROAD_CORNERS {
+                        continue;
+                    }
                     let source = Vector2::new(look as f32, row as f32) * FRAME;
                     let at = corner(x, y) - (FRAME - Vector2::splat(TILE)) / 2.;
                     self.part_of(

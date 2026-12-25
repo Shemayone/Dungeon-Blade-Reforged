@@ -616,13 +616,33 @@ impl World {
 
     // ---- what can be done, and where ------------------------------------
 
+    fn felling(&self, at: GridPos, out: &mut Vec<(InteractionTarget, Interaction)>) {
+        if !choppable(self.levels[at.level].tile(at.x, at.y)) || self.axe().is_none() {
+            return;
+        }
+        let ground = InteractionTarget::Ground(at);
+        out.push((ground, Interaction::Outdoors(Work::Chop)));
+        let (stand, all) = self.palisade();
+        if stand < all {
+            out.push((ground, Interaction::Outdoors(Work::Hew)));
+        }
+    }
+
     /// What the hands can do on a tile beside the looter or under them,
     /// in the order a menu gives it. Fires and shelters are not among
     /// them on bare ground: [`World::outdoor_rows`] has those.
     pub fn outdoor_acts(&self, at: GridPos) -> Vec<(InteractionTarget, Interaction)> {
         let here = self.player().pos;
         let mut out = Vec::new();
-        if !(at == here || at.is_adjacent(here)) || self.open_place(at).is_none() {
+        if !(at == here || at.is_adjacent(here)) {
+            return out;
+        }
+        if self.open_place(at).is_none() {
+            // Between the tents of the camp there are trees to fell and
+            // nothing else to live on.
+            if self.camp_tile(at) == Some(' ') {
+                self.felling(at, &mut out);
+            }
             return out;
         }
         if let Some((s, what)) = self.raised_at(at) {
@@ -682,13 +702,7 @@ impl World {
             out.push((ground, Interaction::Outdoors(Work::Pull)));
         }
         let tile = self.levels[SURFACE].tile(at.x, at.y);
-        if choppable(tile) && self.axe().is_some() {
-            out.push((ground, Interaction::Outdoors(Work::Chop)));
-            let (stand, all) = self.palisade();
-            if stand < all {
-                out.push((ground, Interaction::Outdoors(Work::Hew)));
-            }
-        }
+        self.felling(at, &mut out);
         if tile.growth() == Some(Growth::Willow) && !self.picked_bare(at) {
             out.push((ground, Interaction::Outdoors(Work::Weave)));
         }
@@ -1126,7 +1140,7 @@ impl World {
 
     fn chop(&mut self, at: GridPos, work: Work, events: &mut Vec<Event>) {
         let r = &RULES.wood;
-        let tile = self.levels[SURFACE].tile(at.x, at.y);
+        let tile = self.levels[at.level].tile(at.x, at.y);
         let p = self.player_mut();
         p.stamina = (p.stamina - r.chop_stamina).max(0);
         // A trunk is used up, and a tree leaves its stump.
@@ -1139,7 +1153,7 @@ impl World {
                 whole,
             ),
         };
-        self.levels[SURFACE].set_tile(at.x, at.y, left);
+        self.levels[at.level].set_tile(at.x, at.y, left);
         let (kind, line) = match work {
             Work::Hew => (ItemKind::Stake, &WORDS.hewn),
             _ => (ItemKind::Firewood, &WORDS.chopped),

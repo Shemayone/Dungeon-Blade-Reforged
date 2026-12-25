@@ -9,7 +9,7 @@ static func run(test: Node) -> void:
 	await test._key(KEY_ENTER)
 	await test._key(KEY_ENTER)
 	await test._decline_guide()
-	game.camp_checkpoint(54, 56, 400, 0, false)
+	game.camp_checkpoint(104, 79, 400, 0, false)
 	await _settle(test)
 	if not game.blade_line("").contains("steel Unfound"):
 		return test._fail("Nobody has seen a piece. " + game.blade_line(""))

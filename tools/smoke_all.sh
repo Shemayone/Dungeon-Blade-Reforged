@@ -125,6 +125,7 @@ SECOND=(
   "cup cup cup 7"
   "blade blade blade 7"
   "below below below 7"
+  "camp_life camp_life camp_life 7"
   "gate gate gate 7"
   "riddles riddles riddles 7"
   "story story story 7"

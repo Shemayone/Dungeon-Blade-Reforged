@@ -3969,7 +3969,7 @@
             ],
             notes: [
                 "As an edged weapon it does half damage to bone. Against a [[bone_walker]] a [[mace]] is better.",
-                "Steel swords are sold once [camp] has a palisade.",
+                "Steel swords are sold once [camp] has grown.",
             ],
             see_also: ["short_sword", "long_sword", "falchion", "estoc", "two_handed_sword"],
         ),
@@ -4191,7 +4191,7 @@
             ],
             notes: [
                 "At 9 stones and 9 cells it takes up a good part of a pack.",
-                "Sold once [camp] has a palisade.",
+                "Sold once [camp] has grown.",
             ],
             see_also: ["crossbow", "bolts", "shooting"],
         ),
@@ -4214,7 +4214,7 @@
             ],
             notes: [
                 "Putting the [[torch]] down before a fight is worth 2 damage.",
-                "Steel ones are sold once [camp] has a palisade.",
+                "Steel ones are sold once [camp] has grown.",
             ],
             see_also: ["sword", "great_sword"],
         ),
@@ -4234,7 +4234,7 @@
             ],
             notes: [
                 "Pointed, so it does half damage to bone.",
-                "Sold once [camp] has a palisade.",
+                "Sold once [camp] has grown.",
             ],
             see_also: ["sword", "war_hammer"],
         ),
@@ -4270,7 +4270,7 @@
                 "The halberd is an axe with the reach of a [[spear]]. It does 5 damage at up to 2 tiles, and 2 more to arms and legs, in one and a half turns a swing. It needs both hands.",
             ],
             notes: [
-                "Sold once [camp] has a palisade.",
+                "Sold once [camp] has grown.",
             ],
             see_also: ["spear", "two_handed_axe"],
         ),
@@ -4610,7 +4610,7 @@
             id: "scroll",
             kind: Item,
             lead: [
-                "A scroll holds a rite. A looter can learn the rite with [[lore|Lore]], if they have room among the rites they hold. Scrolls are found in tombs, and the witch sells them once [camp] has a palisade. Hers carry only the eight rites of the book; the later rites lie on scrolls in tier 3 and deeper.",
+                "A scroll holds a rite. A looter can learn the rite with [[lore|Lore]], if they have room among the rites they hold. Scrolls are found in tombs, and the witch sells them once [camp] has grown. Hers carry only the eight rites of the book; the later rites lie on scrolls in tier 3 and deeper.",
             ],
             see_also: ["rites", "spell_scroll"],
         ),
@@ -6222,6 +6222,72 @@
                 "The map of the country says under each hexagon what a looter could live on there, and keeps a list of the [[small_places|small places]] they found and of the wolves and bears they saw or tracked.",
             ],
             see_also: ["the_country", "guts", "torch", "rations"],
+        ),
+        (
+            id: "the_camp",
+            kind: Page,
+            title: "The camp",
+            group: "The camp and the road",
+            lead: [
+                "[camp] lies in half a circle on the south side of a bog, in the middle of its own hexagon of [[the_country|the country]]. The looter's tent, the traders and the alehouse are inside it. More tents stand outside, along the paths.",
+                "A board hangs by every trade. The pointer over a board, a person or a cart says what it is.",
+            ],
+            sections: [
+                (
+                    heading: "The boards",
+                    list: [
+                        "Mug: the alehouse. Food, drink, a bed and rumours. The tables before it are part of it.",
+                        "Anvil: the smith. Pack: the outfitter. Cross: the healer. Moon: the hedge witch.",
+                        "Coins: the fence, who buys what was dug up. Ring: [goldsmith]. Figure: [collector].",
+                        "Shield: the hiring post. Eye: the red pavilion of the veiled buyer.",
+                        "Cart: the yard where the carts unload. Sword: the ring.",
+                    ],
+                ),
+                (
+                    heading: "The day in camp",
+                    text: ["Three carts come up the cart road from the east each day. Two bring goods and the third takes some away. Porters carry the loads between the yard and the traders. A cart cannot be walked through, and it goes round whoever stands in its way."],
+                    list: [
+                        "New people arrive during the day and pitch their tents.",
+                        "Diggers leave by the south gate in the morning and are back before dark.",
+                        "Two fighters practise in the ring twice a day, with others at the straw men and the archery butt.",
+                        "Anyone who stands still long enough can be spoken to. They have a line or two each, and some of it is advice.",
+                    ],
+                ),
+                (
+                    heading: "The way out",
+                    list: [
+                        "The signpost at the south gate opens the map of the country.",
+                        "The camp can also be left on foot in any direction. Past the last tents the looter walks on to the next hexagon, and coming home that way they enter the camp on the side they came from.",
+                        "Trees inside the camp's ground can be felled for [[firewood]] or cut into stakes.",
+                    ],
+                ),
+            ],
+            see_also: ["palisade", "ashlode", "the_country"],
+        ),
+        (
+            id: "palisade",
+            kind: Page,
+            title: "The palisade",
+            group: "The camp and the road",
+            lead: [
+                "A new camp has no wall. On its third day Aldith Crane starts to build one, from the south gate towards the bog on both sides. There are 172 stakes in it, and her crew sets about one part of 12 a day, in daylight only.",
+                "Work goes on while the looter is away. Once the camp has grown it goes twice as fast.",
+            ],
+            sections: [
+                (
+                    heading: "Working on it",
+                    text: ["Aldith Crane stands by the stacked timber inside the south gate during the day. A shift is 4 hours, or 1,440 turns, and pays 1 silver. It costs 3 stamina and puts up 6 stakes more than the crew would have managed alone."],
+                    list: [
+                        "There must be 4 hours of daylight left.",
+                        "Nobody is taken on who is bleeding or in a fight, or once the last stake stands.",
+                    ],
+                ),
+                (
+                    heading: "Bringing wood",
+                    text: ["She pays 2 tenths of a silver piece for each [[stake]] brought to the timber. Two stakes save the crew the work of one."],
+                ),
+            ],
+            see_also: ["the_camp", "stake"],
         ),
         (
             id: "ashlode",

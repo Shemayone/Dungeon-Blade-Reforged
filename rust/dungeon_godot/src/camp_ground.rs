@@ -136,7 +136,43 @@ impl Art {
         if world.camp_tile(p) == Some(':') {
             self.blit_sheet(c, "camp/ring", 16 + lot(p.x, p.y, 5) % 4, origin, false);
         }
+        self.sand_to_the_rope(c, world, p, origin);
         true
+    }
+
+    /// The sand of the ring runs up to its rope, which goes through the
+    /// middle of its tiles.
+    fn sand_to_the_rope(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        world: &World,
+        p: GridPos,
+        origin: Vector2,
+    ) {
+        /// A quarter of a frame of the sheet.
+        const QUARTER: f32 = 32.;
+        if world.camp_tile(p) != Some('X') {
+            return;
+        }
+        let Some(sheet) = self.sheet("camp/ring") else {
+            return;
+        };
+        let look = (16 + lot(p.x, p.y, 5) % 4) as f32;
+        for (dx, dy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] {
+            let sandy = [(dx, 0), (0, dy), (dx, dy)]
+                .iter()
+                .any(|(x, y)| world.camp_tile(p.offset(*x, *y)) == Some(':'));
+            if !sandy {
+                continue;
+            }
+            let part = Vector2::new((dx + 1) as f32 / 2., (dy + 1) as f32 / 2.);
+            let source = Vector2::new(look * 2., 0.) + part;
+            c.draw_texture_rect_region(
+                &sheet,
+                Rect2::new(origin + part * TILE / 2., Vector2::splat(TILE / 2.)),
+                Rect2::new(source * QUARTER, Vector2::splat(QUARTER)),
+            );
+        }
     }
 
     /// All that lies on the ground of the camp and grows round it, as much
@@ -152,7 +188,8 @@ impl Art {
         );
         let (x0, y0) = (area.position.x, area.position.y);
         let (x1, y1) = (area.end().x, area.end().y);
-        self.round_corners(c, level, area, within);
+        // The old road is paved. What a camp has walked bare is not.
+        self.round_corners(c, level, area, within, false);
         self.earth_corners(c, world, area, within);
         self.banks(c, world, area, within);
         for y in y0..y1 {

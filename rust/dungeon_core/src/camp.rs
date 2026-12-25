@@ -244,7 +244,7 @@ impl Stage {
     pub fn name(self) -> &'static str {
         match self {
             Self::Camp => "camp",
-            Self::Palisade => "palisade",
+            Self::Palisade => "great camp",
             Self::Town => "town",
         }
     }
@@ -3571,13 +3571,11 @@ mod tests {
         // It is morning, and the camp lies under the sky.
         assert!(w.is_open_sky(level) && !w.is_open_sky(1));
         assert!(w.ambient_light(level) > 0);
-        // A new camp has no fence: that comes with the palisade.
+        // A new camp has no palisade.
         assert_eq!(w.camp_stage(), Stage::Camp);
-        assert!(w.is_passable(GridPos::new(level, 0, 5)));
-        let mut w = w;
-        w.camp.fenced = 2000;
-        w.raise_palisade();
-        assert!(!w.is_passable(GridPos::new(level, 0, 5)));
+        assert_eq!(w.palisade().0, 0);
+        let (x, y) = crate::palisade::order()[0];
+        assert!(w.is_passable(GridPos::new(level, x, y)));
     }
 
     #[test]
@@ -3653,34 +3651,14 @@ mod tests {
         haggled(&mut w, Trader::Smith, -15);
         let crowbar = stock_row(Trader::Smith, ItemKind::Crowbar, Some(Material::Iron));
         assert_eq!(w.buy_price(crowbar as usize), Some(130));
-        // Steel waits for the palisade.
+        // Steel waits for the camp to grow.
         let steel = stock_row(Trader::Smith, ItemKind::Sword, Some(Material::Steel));
         assert!(!w
             .offers(Trader::Smith)
             .iter()
             .any(|o| o.deal == Deal::Buy(steel)));
-        // A camp has no fence until it has grown to one.
-        let stakes = |w: &World| {
-            w.structures
-                .iter()
-                .filter(|s| {
-                    matches!(
-                        s.kind,
-                        StructureKind::Prop(
-                            Prop::PalisadeH | Prop::PalisadeV | Prop::PalisadeCorner
-                        )
-                    )
-                })
-                .count()
-        };
-        assert_eq!(stakes(&w), 0);
         w.camp.fenced = 2000;
         assert_eq!(w.camp_stage(), Stage::Palisade);
-        w.raise_palisade();
-        let up = stakes(&w);
-        assert!(up > 20, "{up} stakes");
-        w.raise_palisade();
-        assert_eq!(stakes(&w), up);
         assert!(w
             .offers(Trader::Smith)
             .iter()

@@ -641,7 +641,7 @@ mod tests {
         let road = w.radnar_at_alehouse().unwrap();
         assert_eq!(paid.radnar_at_alehouse(), Some(road));
         assert!(paid.guide_position().is_none() && w.guide_position().is_none());
-        assert_eq!(w.camp_tile(road), Some(','));
+        assert!(matches!(w.camp_tile(road), Some(',' | '.')));
         assert!(!w.reserved_entrance(road) && !w.covered(road));
         assert!(w.route_to(road.x, road.y).is_some());
         w.player_mut().pos = road;

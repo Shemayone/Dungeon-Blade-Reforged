@@ -44,6 +44,13 @@ fn every_released_save_loads_and_plays_on() {
                 "{name} has exactly one {trader:?}"
             );
         }
+        // The camp on its hexagon stands where the old one was, and has
+        // a wall of its own to build.
+        let camp = w.player().pos.level;
+        let (there, all) = w.palisade();
+        assert!(there < all, "{name}");
+        assert_eq!(w.levels[camp].width, 196, "{name}");
+        assert!(w.is_passable(w.player().pos), "{name}");
         let turn = w.turn();
         w.perform(Action::Wait);
         assert!(w.turn() > turn, "{name} plays on");

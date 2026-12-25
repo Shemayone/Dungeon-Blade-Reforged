@@ -502,3 +502,128 @@ pub(crate) fn offers(
         .into_iter()
         .map(move |act| (target, Interaction::Palisade(act)))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::action::Action;
+    use crate::background::Background;
+    use crate::schedule::TURN;
+
+    fn camp() -> World {
+        let bg = Background::Thief;
+        let mut w = World::new_practice(7, "Ansa", bg.character(), Some(bg));
+        w.start_at_camp(30);
+        w.no_wandering = true;
+        w
+    }
+
+    fn morning(w: &mut World, day: u32) {
+        w.qa_clock_to(u64::from(day - 1) * WHOLE_DAY + 60);
+        w.palisade_turn();
+        let p = w.forewoman().expect("she is up").offset(0, 1);
+        w.player_mut().pos = p;
+        w.refresh_sight();
+    }
+
+    fn standing(w: &World) -> usize {
+        w.structures
+            .iter()
+            .filter(|s| {
+                !s.gone
+                    && Some(s.pos.level) == w.camp.level
+                    && matches!(s.kind, StructureKind::Prop(p) if p.is_stake())
+            })
+            .count()
+    }
+
+    #[test]
+    fn every_stake_is_set_once_and_from_the_gate_outwards() {
+        let all = order();
+        let mut seen = std::collections::HashSet::new();
+        assert!(all.iter().all(|p| seen.insert(*p)));
+        let gate = data().camp.signpost().unwrap();
+        let far = |p: &(i32, i32)| (p.0 - gate.0).abs() + (p.1 - gate.1).abs();
+        assert!(far(&all[0]) < 12 && far(&all[RULES.part]) < 12);
+        assert!(far(all.last().unwrap()) > 30);
+        // Each part is one piece of the wall, but for one with the end of
+        // both sides in it.
+        let broken = |part: &[(i32, i32)]| {
+            part.windows(2)
+                .any(|w| (w[0].0 - w[1].0).abs().max((w[0].1 - w[1].1).abs()) > 10)
+        };
+        assert!(all.chunks(RULES.part).filter(|p| broken(p)).count() <= 1);
+    }
+
+    #[test]
+    fn a_part_goes_up_every_day_from_the_third() {
+        let mut w = camp();
+        for day in 1..=RULES.from_day {
+            morning(&mut w, day);
+            assert_eq!(w.palisade().0, 0);
+        }
+        assert!(w.palisade_crew());
+        morning(&mut w, 2 + RULES.from_day);
+        let two = w.palisade().0;
+        assert_eq!(two, 2 * RULES.part);
+        assert_eq!(standing(&w), two);
+        let (x, y) = order()[0];
+        assert!(!w.is_passable(GridPos::new(w.camp.level.unwrap(), x, y)));
+        // Twice as fast with more hands, and never more than all of it.
+        w.camp.fenced = 2000;
+        morning(&mut w, 3 + RULES.from_day);
+        assert_eq!(w.palisade().0, 4 * RULES.part);
+        morning(&mut w, 60);
+        assert_eq!(w.palisade().0, w.palisade().1);
+        assert_eq!(standing(&w), order().len());
+        assert!(w.palisade_trench().is_empty());
+        assert!(w.forewoman_says().contains("know every one"));
+    }
+
+    #[test]
+    fn a_shift_is_four_hours_for_a_silver_piece() {
+        let mut w = camp();
+        let act = |w: &World, what| {
+            let at = w.forewoman()?;
+            w.interactions_at(at)
+                .into_iter()
+                .find(|(_, i)| *i == Interaction::Palisade(what))
+        };
+        morning(&mut w, 1);
+        assert_eq!(act(&w, PaleAct::Work), None, "there is no timber yet");
+        morning(&mut w, RULES.from_day);
+        let (target, work) = act(&w, PaleAct::Work).expect("she takes hands on");
+        let (purse, turn, stakes) = (w.funds(), w.turn(), w.palisade().0);
+        w.player_mut().stamina = w.player().stamina_max();
+        w.perform(Action::Interact(target, work));
+        assert_eq!(w.funds(), purse + 10);
+        assert_eq!(w.turn(), turn + 1440);
+        // Six of the looter's own and what the crew did meanwhile.
+        assert!((stakes + 10..=stakes + 11).contains(&w.palisade().0));
+        // Too late in the day for a second and a third.
+        w.time += 1200 * TURN;
+        let purse = w.funds();
+        let (target, work) = act(&w, PaleAct::Work).unwrap();
+        let events = w.perform(Action::Interact(target, work));
+        assert!(events.contains(&Event::Message(WORDS.late.clone())));
+        assert_eq!(w.funds(), purse);
+    }
+
+    #[test]
+    fn stakes_brought_are_paid_for_and_save_the_crew_work() {
+        let mut w = camp();
+        morning(&mut w, RULES.from_day);
+        w.hand_some(ItemKind::Stake, 4, &mut Vec::new());
+        let (purse, stakes) = (w.funds(), w.palisade().0);
+        let at = w.forewoman().unwrap();
+        let bring = w
+            .interactions_at(at)
+            .into_iter()
+            .find(|(_, i)| *i == Interaction::Palisade(PaleAct::Bring))
+            .expect("she wants them");
+        w.perform(Action::Interact(bring.0, bring.1));
+        assert_eq!(w.carried_count(ItemKind::Stake), 0);
+        assert_eq!(w.funds(), purse + 4 * RULES.brought.pays);
+        assert_eq!(w.palisade().0, stakes + 2);
+    }
+}

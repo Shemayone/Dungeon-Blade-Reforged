@@ -6,10 +6,10 @@
 
 use std::sync::{Arc, Mutex};
 
-use crate::country::map;
+use crate::country::{map, Hex};
 use crate::data::data;
 use crate::geom::GridPos;
-use crate::ground::{chance, middle, swell, Place, Sheet};
+use crate::ground::{chance, hex_at, middle, swell, Place, Sheet};
 use crate::tile::Tile;
 use crate::world::World;
 
@@ -44,6 +44,39 @@ pub fn inside(x: i32, y: i32) -> bool {
     let across = h - 2 * RIM;
     let (dx, dy) = ((2 * x + 1 - w).abs(), (2 * y + 1 - h).abs());
     dy < across && 3 * dx + 2 * dy < 4 * across
+}
+
+/// Where somebody comes out who walks on over the moor past a tile at the
+/// edge of the camp's ground: the next hexagon, and the first place of it.
+pub(crate) fn way_out(x: i32, y: i32) -> Option<(Hex, Place)> {
+    let home = middle(map().camp());
+    let (dx, dy) = ((x - HEART.0) as f32, (y - HEART.1) as f32);
+    let long = dx.hypot(dy).max(1.);
+    (0..crate::ground::WIDTH)
+        .map(|n| long + n as f32)
+        .map(|r| {
+            let at = |d: f32| (d * r / long).round() as i32;
+            (home.0 + at(dx), home.1 + at(dy))
+        })
+        .find_map(|p| match hex_at(p) {
+            Some(h) if h == map().camp() => None,
+            other => Some(other.map(|h| (h, p))),
+        })
+        .flatten()
+}
+
+/// The last tile of the camp's ground on the way out to a tile past it.
+pub(crate) fn way_in(x: i32, y: i32) -> (i32, i32) {
+    let (dx, dy) = ((x - HEART.0) as f32, (y - HEART.1) as f32);
+    let long = dx.hypot(dy).max(1.);
+    (0..=long as i32)
+        .rev()
+        .map(|r| {
+            let at = |d: f32| (d * r as f32 / long).round() as i32;
+            (HEART.0 + at(dx), HEART.1 + at(dy))
+        })
+        .find(|&(x, y)| inside(x, y))
+        .unwrap_or(HEART)
 }
 
 /// How far into the bog behind the camp a place lies: nothing outside it, and
@@ -92,6 +125,34 @@ fn land(seed: u64) -> Arc<Vec<Tile>> {
     tiles
 }
 
+/// Where the turf of the camp and what grows on the moor meet, neither
+/// keeps to a line: up to four tiles of the one run into the other.
+fn ragged(letter: u8, (x, y): (i32, i32), seed: u64) -> u8 {
+    let other = match letter {
+        b'.' => b' ',
+        b' ' => b'.',
+        _ => return letter,
+    };
+    let at = place_of(x, y);
+    let lean = (swell(seed, 95, 7, at.0, at.1) - 0.5) * 10.;
+    let deep = if letter == b'.' { lean } else { -lean };
+    let deep = (deep as i32).clamp(0, 4);
+    let rows = &data().camp.map;
+    let near = (-deep..=deep).any(|dy| {
+        rows.get((y + dy) as usize).is_some_and(|row| {
+            (-deep..=deep).any(|dx| {
+                dx * dx + dy * dy <= deep * deep
+                    && row.as_bytes().get((x + dx) as usize) == Some(&other)
+            })
+        })
+    });
+    if near {
+        other
+    } else {
+        letter
+    }
+}
+
 /// A tile of the camp's map as its letter has it. A blank is the country's.
 fn drawn(letter: u8, country: Tile, at: Place, seed: u64) -> Tile {
     match letter {
@@ -123,7 +184,11 @@ impl World {
             let row = data().camp.map[y as usize].as_bytes();
             for x in 0..w {
                 let tile = country[(y * w + x) as usize];
-                let tile = drawn(row[x as usize], tile, place_of(x, y), seed);
+                let mut letter = row[x as usize];
+                if matches!(tile, Tile::Grass { .. }) {
+                    letter = ragged(letter, (x, y), seed);
+                }
+                let tile = drawn(letter, tile, place_of(x, y), seed);
                 self.levels[level].set_tile(x, y, tile);
             }
         }

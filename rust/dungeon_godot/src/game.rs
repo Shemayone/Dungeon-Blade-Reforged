@@ -4946,6 +4946,26 @@ impl Game {
         GString::from(self.world.odrun_line().as_str())
     }
 
+    /// The people and the carts of the camp: `what` is as
+    /// `World::qa_camp_life` tells. For the test scripts.
+    #[func]
+    fn camp_life_line(&mut self, what: GString) -> GString {
+        let line = self.world.qa_camp_life(&what.to_string());
+        self.qa_moved(Vec::new());
+        self.refresh_ui();
+        GString::from(line.as_str())
+    }
+
+    /// The palisade: `what` moves it on, as `World::qa_palisade` tells.
+    /// For the test scripts.
+    #[func]
+    fn palisade_line(&mut self, what: GString) -> GString {
+        self.world.qa_palisade(&what.to_string());
+        self.refresh_ui();
+        let (n, all) = self.world.palisade();
+        GString::from(format!("stakes {n} of {all} silver {}", self.world.funds()).as_str())
+    }
+
     /// Goes up to somebody of the village and speaks to them.
     #[func]
     fn village_talk(&mut self, id: GString) -> bool {
@@ -6293,7 +6313,7 @@ impl Game {
             chunk.position.to_vector2() * TILE,
             chunk.size.to_vector2() * TILE,
         );
-        self.art.round_corners(canvas, map, chunk, within);
+        self.art.round_corners(canvas, map, chunk, within, true);
         let village = self.world.village_ground();
         if village {
             for y in chunk.position.y..chunk.end().y {
@@ -9850,6 +9870,7 @@ impl Game {
             spots,
             cairns: self.world.cairns_known().into_iter().collect(),
             tombs: self.world.tombs_known(),
+            fenced: self.world.palisade().0 == self.world.palisade().1,
             landmarks: self.world.landmarks_known(),
             houses: self.world.delves_known(),
             homes: self.world.homes_known(),
@@ -10027,6 +10048,14 @@ impl Game {
             match event {
                 Event::Message(text) => self.log(&text),
                 Event::Dialogue(topic) => talk = Some(topic),
+                Event::Travelled { .. } => {
+                    self.close_camp();
+                    let target = self.player_pixel_center();
+                    if let Some(camera) = &mut self.camera {
+                        camera.set_position(target);
+                        camera.reset_smoothing();
+                    }
+                }
                 Event::Died(cause) => {
                     if let Err(e) = dungeon_core::save::record_death(self.save_dir(), &self.world) {
                         self.log(&e.to_string());

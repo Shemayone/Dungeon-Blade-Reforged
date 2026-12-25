@@ -760,8 +760,28 @@ impl World {
         true
     }
 
-    /// For the test scripts: everybody who is about and every cart.
-    pub fn qa_camp_life(&self) -> String {
+    /// For the test scripts: everybody who is about and every cart. "at N"
+    /// first moves the clock on to turn N of the day, and "by X,Y" stands
+    /// the looter on or near a tile of the camp.
+    pub fn qa_camp_life(&mut self, what: &str) -> String {
+        if let Some(t) = what.strip_prefix("at ").and_then(|t| t.parse::<u64>().ok()) {
+            let today = self.turn() - turn_of_day(self.turn()) + t;
+            let to = if today < self.turn() { today + DAY } else { today };
+            self.qa_clock_to(to);
+            self.palisade_turn();
+        }
+        let place = what.strip_prefix("by ").and_then(|p| p.split_once(','));
+        if let (Some((x, y)), Some(level)) = (place, self.camp.level.filter(|_| self.at_camp())) {
+            let at = |n: &str| n.trim().parse::<i32>().unwrap_or(0);
+            let near = (0..12)
+                .flat_map(|r: i32| (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]))
+                .map(|(dx, dy)| GridPos::new(level, at(x) + dx, at(y) + dy))
+                .find(|p| self.creature_can_enter(*p) && self.actor_at(*p).is_none());
+            if let Some(p) = near {
+                self.player_mut().pos = p;
+            }
+        }
+        self.refresh_sight();
         let souls = self.camp_souls();
         let rigs = self.camp_rigs();
         let who = souls
@@ -771,5 +791,173 @@ impl World {
             .iter()
             .map(|r| format!("cart {},{} load {}", r.cells[0].x, r.cells[0].y, r.load));
         who.chain(carts).collect::<Vec<_>>().join("; ")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::action::Action;
+    use crate::background::Background;
+    use crate::schedule::TURN;
+    use crate::world::{Interaction, InteractionTarget};
+
+    fn camp() -> World {
+        let bg = Background::Thief;
+        let mut w = World::new_practice(7, "Ansa", bg.character(), Some(bg));
+        w.start_at_camp(30);
+        w
+    }
+
+    fn at(w: &mut World, turn: u64) {
+        w.time = turn * TURN;
+    }
+
+    #[test]
+    fn everybody_of_the_camp_gets_where_they_are_going_on_foot() {
+        let bg = Background::Thief;
+        for seed in [7, 11, 40, 113] {
+            let mut w = World::new_region_game(seed, "Ansa", bg.character(), Some(bg), &mut |_| {});
+            w.start_at_camp(30);
+            let level = w.camp.level.unwrap();
+            let days = days(&w, level);
+            for (person, legs) in BOOK.people.iter().zip(days.iter()) {
+                let mut last: Option<Spot> = None;
+                for t in 0..DAY {
+                    let Some(leg) = legs.iter().rev().find(|l| l.from <= t) else {
+                        continue;
+                    };
+                    let gone = (t - leg.from) as usize;
+                    let end = leg.way.len() - 1;
+                    let here = if gone < end {
+                        leg.way[gone]
+                    } else {
+                        leg.at_work((gone - end) as u64, t).0
+                    };
+                    if let Some(p) = last {
+                        let far = (p.0 - here.0).abs().max((p.1 - here.1).abs());
+                        assert!(far <= 1, "{} jumps from {p:?} to {here:?} at {t}", person.id);
+                    }
+                    let seat = "e1".contains(data().camp.map[here.1 as usize].as_bytes()[here.0 as usize] as char);
+                    let place = GridPos::new(level, here.0, here.1);
+                    let plot = data().camp.plot(here.0, here.1).is_some();
+                    assert!(
+                        seat || plot || w.levels[level].tile(place.x, place.y).is_walkable(),
+                        "{} walks through {place:?}",
+                        person.id
+                    );
+                    last = Some(here);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn everybody_and_every_board_has_words() {
+        for p in &BOOK.people {
+            let t = WORDS.people.get(&p.id).unwrap_or_else(|| panic!("{}", p.id));
+            assert!(!t.lines.is_empty() && !t.name.is_empty());
+            for s in &p.day {
+                assert!(WORDS.doing.contains_key(&s.does), "{:?}", s.does);
+            }
+        }
+        for s in &data().camp.signs {
+            assert!(WORDS.signs.contains_key(&s.face), "{:?}", s.face);
+        }
+        assert_eq!(WORDS.people.len(), BOOK.people.len());
+    }
+
+    #[test]
+    fn a_cart_comes_in_is_unloaded_and_goes_again() {
+        let mut w = camp();
+        let c = BOOK.carts[0];
+        let way = (BOOK.lane[0].0 - c.bay.0) as u64;
+        at(&mut w, c.at - 1);
+        assert!(w.camp_rigs().is_empty());
+        at(&mut w, c.at + 5);
+        let first = w.camp_rigs()[0];
+        assert!(first.rolling && !first.facing_right && first.load == 0);
+        let mut loads = Vec::new();
+        for t in (0..c.stays).step_by(20) {
+            at(&mut w, c.at + way + t);
+            let r = w.camp_rigs()[0];
+            assert!(!r.rolling);
+            assert_eq!((r.cells[0].x, r.cells[0].y), c.bay);
+            assert!(!w.is_passable(r.cells[1]));
+            loads.push(r.load);
+        }
+        assert!(loads.is_sorted() && loads.contains(&1) && loads.last() == Some(&2));
+        at(&mut w, c.at + way + c.stays + 10);
+        assert!(w.camp_rigs()[0].facing_right && w.camp_rigs()[0].rolling);
+        at(&mut w, c.at + 2 * way + c.stays);
+        assert!(w.camp_rigs().iter().all(|r| r.n != 0));
+    }
+
+    #[test]
+    fn nobody_is_rolled_over_or_stood_upon() {
+        let mut w = camp();
+        let level = w.camp.level.unwrap();
+        let c = BOOK.carts[0];
+        let way = (BOOK.lane[0].0 - c.bay.0) as u64;
+        for s in (10..way + 40).step_by(3) {
+            at(&mut w, c.at + s);
+            w.player_mut().pos = GridPos::new(level, 1, 1);
+            let cells = w.camp_rigs()[0].cells;
+            for p in cells.into_iter().filter(|p| crate::camp_land::inside(p.x, p.y)) {
+                w.player_mut().pos = p;
+                assert!(w.camp_rigs().iter().all(|r| !r.cells.contains(&p)), "{p:?}");
+                assert!(w.is_passable(p));
+            }
+        }
+        // At noon somebody is on every tile they go to only once.
+        for t in (0..DAY).step_by(97) {
+            at(&mut w, t);
+            let souls = w.camp_souls();
+            for (n, s) in souls.iter().enumerate() {
+                assert_ne!(s.pos, w.player().pos);
+                assert!(!souls[..n].iter().any(|o| o.pos == s.pos), "{s:?} at {t}");
+            }
+        }
+    }
+
+    #[test]
+    fn those_who_are_about_have_a_word_for_the_looter() {
+        let mut w = camp();
+        at(&mut w, 700);
+        let level = w.camp.level.unwrap();
+        let cook = w.camp_souls().into_iter().find(|s| s.id == "cook").unwrap();
+        assert_eq!(cook.does, Deed::Cook);
+        w.player_mut().pos = cook.pos.offset(0, 1);
+        w.refresh_sight();
+        let talk = (InteractionTarget::Walker(cook.pos), Interaction::Talk);
+        assert!(w.interactions_at(cook.pos).contains(&talk));
+        assert!(w.camp_caption(cook.pos).unwrap().contains("stirring the pot"));
+        let before = w.turn();
+        let events = w.perform(Action::Interact(talk.0, talk.1));
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, Event::Message(m) if m.starts_with("cook: \""))));
+        assert_eq!(w.turn(), before);
+        // And a board says whose door it hangs by.
+        let mug = GridPos::new(level, 96, 67);
+        w.player_mut().pos = mug.offset(0, 2);
+        w.refresh_sight();
+        assert!(w.camp_caption(mug).unwrap().contains("alehouse"));
+    }
+
+    #[test]
+    fn the_two_in_the_ring_stand_against_each_other() {
+        let mut w = camp();
+        for t in (560..1500).step_by(4) {
+            at(&mut w, t);
+            let two: Vec<Soul> = w
+                .camp_souls()
+                .into_iter()
+                .filter(|s| s.does == Deed::Spar)
+                .collect();
+            assert_eq!(two.len(), 2, "at {t}");
+            assert!(two[0].pos.distance(two[1].pos) <= 2);
+            assert!(two[0].facing_right && !two[1].facing_right);
+        }
     }
 }

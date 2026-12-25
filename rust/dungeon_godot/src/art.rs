@@ -186,6 +186,9 @@ fn ground_kind(level: &dungeon_core::Level, x: i32, y: i32) -> Option<i32> {
     }
 }
 
+/// The first row of `surface/ground_corners.png` that belongs to the old road.
+pub(crate) const ROAD_CORNERS: i32 = (PLOUGH + 1) * 4;
+
 /// Where the ground on two sides of a tile that meet spills over into the
 /// corner between them, the lowest first: the row of
 /// `surface/ground_corners.png` for each.
@@ -199,7 +202,6 @@ pub(crate) fn ground_corners(level: &dungeon_core::Level, x: i32, y: i32) -> Vec
     };
     // The old road, which lies over all of them: its own corners where it
     // goes on all round, and those of the tiles beside it.
-    const ROAD: i32 = (PLOUGH + 1) * 4;
     let road = level.tile(x, y) == Tile::Path;
     let own = ground_kind(level, x, y);
     let gives_way = matches!(
@@ -216,7 +218,7 @@ pub(crate) fn ground_corners(level: &dungeon_core::Level, x: i32, y: i32) -> Vec
         let (a, b) = (sides[corner].delta(), sides[(corner + 1) % 4].delta());
         let round = [a, b, (a.0 + b.0, a.1 + b.1)];
         if round.map(|(dx, dy)| level.tile(x + dx, y + dy)) == [Tile::Path; 3] {
-            paved.push(ROAD + corner as i32 + if road { 0 } else { 4 });
+            paved.push(ROAD_CORNERS + corner as i32 + if road { 0 } else { 4 });
         }
         if road {
             continue;

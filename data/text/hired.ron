@@ -105,7 +105,7 @@
         "Nobody will hire on with you. Word has gone round about the silver you withheld.",
     ],
     refuse_stage: [
-        "Men-at-arms do not come to a camp without a palisade.",
+        "Men-at-arms do not come to a camp as small as this one.",
     ],
     settled: [
         "You pay the {price} silver you owed at the hiring post.",

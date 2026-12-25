@@ -33,6 +33,8 @@ const MARKS_ACROSS: usize = 6;
 const TOWN: usize = 17;
 const LONE: usize = 18;
 const VILLAGE: usize = 21;
+/// The camp with its palisade all round.
+const FENCED: usize = 22;
 /// The lone tombs have a sheet of their own.
 const TOMBS: usize = 100;
 /// And so have the stone circle and the tower.
@@ -93,6 +95,8 @@ pub(crate) struct RegionData {
     pub cairns: Vec<(Hex, u8)>,
     /// The lone tombs the looter knows of, and whether they were in them.
     pub tombs: Vec<(Hex, Tomb, bool)>,
+    /// The palisade stands all round the camp.
+    pub fenced: bool,
     /// The stone circle and the tower, and whether they have been there.
     pub landmarks: Vec<(Hex, Landmark, bool)>,
     /// The kept houses, whether they have been in, and whether they have
@@ -616,7 +620,12 @@ impl RegionUi {
             let house_sheet = sheet("country/houses");
             let home_sheet = sheet("country/homes");
             let town = data.after == Some("last_of_the_line");
-            let camp = (m.camp(), if town { TOWN } else { 0 }, true);
+            let camp = match (town, data.fenced) {
+                (true, _) => TOWN,
+                (_, true) => FENCED,
+                _ => 0,
+            };
+            let camp = (m.camp(), camp, true);
             let village = (m.village(), VILLAGE, true);
             let fields = data.spots.iter().filter(|s| s.known);
             let lone = data

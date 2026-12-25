@@ -1561,6 +1561,7 @@ mod tests {
     fn historical_visit(steps: usize) -> (World, Vec<Action>) {
         let (mut w, actions) = played(7, steps);
         w.magic.liquids = Default::default();
+        w.pales = Default::default();
         (w, actions)
     }
 
@@ -1780,6 +1781,18 @@ mod tests {
         assert_eq!(w.bush, crate::bushcraft::Bush::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 85, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_89_has_no_stakes_set() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 89, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.palisade().0, 0);
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 89, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 
@@ -2268,9 +2281,9 @@ mod tests {
         let bytes = old_visit(&old, 43, None);
         let w = decode_world(&bytes).unwrap();
         let p = w.player().pos;
-        assert_eq!((p.x, p.y, w.purse()), (41, 50, 300));
+        assert_eq!((p.x, p.y, w.purse()), (89, 82, 300));
         assert_eq!(w.camp_folk().count(), 11);
-        assert!(w.route_to(48, 58).is_some());
+        assert!(w.route_to(111, 96).is_some());
         let chest = w
             .structures()
             .find(|(_, s)| s.kind == StructureKind::Chest && s.pos.level == p.level)

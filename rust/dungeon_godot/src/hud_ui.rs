@@ -400,11 +400,18 @@ impl IControl for HudUi {
         if self.mini {
             minimap(&mut c, world);
             if let Some(name) = game.burial_caption() {
-                let area = front::rect(MINI.position.x, MINI.end().y + 3., MINI.size.x, 28.);
-                c.draw_rect(area, BACKING);
                 let mut page = front::Page::overlay(self.to_gd().upcast());
+                let name = front::capitalised(&name);
+                let lines = page.lines(&name, MINI.size.x - 10., 11);
+                let tall = if lines > 1 { 8. + 16. * lines as f32 } else { 28. };
+                let area = front::rect(MINI.position.x, MINI.end().y + 3., MINI.size.x, tall);
+                c.draw_rect(area, BACKING);
                 page.outline(area, front::LINE);
-                page.fit_center(area.grow(-5.), &name, 14, front::GOLD);
+                if lines > 1 {
+                    page.paragraph(area.grow(-5.), &name, 11, front::GOLD);
+                } else {
+                    page.fit_center(area.grow(-5.), &name, 14, front::GOLD);
+                }
             }
         }
     }

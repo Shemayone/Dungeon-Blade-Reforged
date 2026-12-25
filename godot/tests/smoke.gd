@@ -29,6 +29,8 @@ extends Node
 ## `--scenario=cup` finds a cup of fresh blood, learns from Radnar how it
 ## is poured, brings him elven blood in a skin and stands by while he
 ## looks for the rest of his mother's people.
+## `--scenario=camp_life` spends a day in the camp: a cart in the yard, the
+## ring, four hours on the palisade, and over the edge onto the moor and back.
 ## `--scenario=below` sits down in the lit room, leaves a body at the three
 ## skulls, talks the king of the ghouls into a letter and sees the lamplighter
 ## in camp; then has the king get up from his table, and puts the lamps out.
@@ -167,6 +169,9 @@ func _ready() -> void:
 		return
 	if scenario == "cup":
 		await preload("res://tests/cup.gd").run(self)
+		return
+	if scenario == "camp_life":
+		await preload("res://tests/camp_life.gd").run(self)
 		return
 	if scenario == "below":
 		await preload("res://tests/below.gd").run(self)
@@ -3332,9 +3337,7 @@ func _run_region() -> void:
 	if not line.begins_with("here 0 ") or not line.contains("Cairn scatter, near ring") or not line.contains("known 1 walked 1 files 0 trail 720"):
 		return _fail("a new looter has one field, a cairn scatter in the near ring: " + line)
 	# Cross the awning and approach the diggers from the aisle.
-	await _to_lane()
-	await _on_road(KEY_UP, 18)
-	await _on_road(KEY_LEFT, 3)
+	await _to_square(97, 65)
 	await _key(KEY_UP)
 	if not game.dialogue_line().contains("Business(Diggers)"):
 		return _fail("the diggers greet the player at the table")
@@ -3360,8 +3363,7 @@ func _run_region() -> void:
 		return _fail("nobody sets out from the middle of the camp")
 	await _key(KEY_ESCAPE)
 	# Down to the gate. The signpost asks which field.
-	await _on_road(KEY_RIGHT, 3)
-	await _on_road(KEY_DOWN, 24)
+	await _to_signpost()
 	await _key(KEY_X)
 	await _shot("333_signpost_asks_which")
 	line = game.region_line("")
@@ -3446,7 +3448,7 @@ func _run_market() -> void:
 	await _key(KEY_ENTER)
 	if not game.hand_item("grave figurine", 1) or not game.hand_item("ring", 1):
 		return _fail("put both finds in the pack")
-	game.camp_checkpoint(48, 41, 0, 0, false)
+	game.camp_checkpoint(98, 67, 0, 0, false)
 	var crowd: String = game.market_line()
 	await _shot("01_market_road")
 	await _key(KEY_KP_5)
@@ -3456,9 +3458,9 @@ func _run_market() -> void:
 	await _key(KEY_M)
 	await _shot("03_camp_map")
 	await _key(KEY_ESCAPE)
-	for pair in [[41, "collector", "ring", "figurine"], [55, "goldsmith", "figurine", "ring"]]:
+	for pair in [[88, "collector", "ring", "figurine"], [109, "goldsmith", "figurine", "ring"]]:
 		var who: String = pair[1]
-		game.camp_checkpoint(pair[0], 41, 0, 0, false)
+		game.camp_checkpoint(pair[0], 76, 0, 0, false)
 		await _key(KEY_UP)
 		if game.screen_line() != "dialogue":
 			return _fail("the buyer should greet the looter " + who)
@@ -3486,56 +3488,56 @@ func _run_market() -> void:
 func _run_settlement() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
-	if game.camp_checkpoint(38, 55, 0, 0, false) != "00000":
+	if game.camp_checkpoint(96, 84, 0, 0, false) != "00000":
 		return _fail("first pitch")
 	await _key(KEY_UP)
 	await _shot("01_single_fly")
 	await _key(KEY_KP_3)
-	if not game.state_line().contains(",38,54 "):
+	if not game.state_line().contains(",96,83 "):
 		return _fail("the canvas blocks the diagonal")
 	await _key(KEY_DOWN)
-	if not game.state_line().contains(",38,55 "):
+	if not game.state_line().contains(",96,84 "):
 		return _fail("walk back through the same flap")
-	game.camp_checkpoint(61, 56, 0, 0, false)
+	game.camp_checkpoint(91, 92, 0, 0, false)
 	await _key(KEY_UP)
 	await _shot("02_paired_tent")
-	game.camp_checkpoint(52, 22, 0, 0, false)
+	game.camp_checkpoint(99, 56, 0, 0, false)
 	await _key(KEY_UP)
 	await _shot("03_crew_tent")
-	if game.camp_checkpoint(48, 41, 0, 1, false) != "10000":
+	if game.camp_checkpoint(98, 67, 0, 1, false) != "10000":
 		return _fail("a floor after one dawn")
 	await _keys(KEY_MINUS, 4)
 	await _shot("04_boards")
-	if game.camp_checkpoint(48, 41, 0, 2, false) != "20000":
+	if game.camp_checkpoint(98, 67, 0, 2, false) != "20000":
 		return _fail("no roof before funding")
 	await _shot("05_frame")
-	if game.camp_checkpoint(65, 36, 2000, 1, false) != "22000":
+	if game.camp_checkpoint(109, 70, 2000, 1, false) != "22000":
 		return _fail("smithy after the first funded dawn")
 	await _shot("06_smithy")
-	if game.camp_checkpoint(48, 41, 2000, 1, false) != "32000":
+	if game.camp_checkpoint(98, 67, 2000, 1, false) != "32000":
 		return _fail("shingles after the second funded dawn")
 	await _shot("07_shingles")
-	if game.camp_checkpoint(34, 45, 10000, 1, false) != "32211":
+	if game.camp_checkpoint(76, 68, 10000, 1, false) != "32211":
 		return _fail("infirmary first")
 	await _shot("08_infirmary")
-	if game.camp_checkpoint(62, 45, 10000, 1, false) != "32221":
+	if game.camp_checkpoint(84, 70, 10000, 1, false) != "32221":
 		return _fail("trading lane second")
 	await _shot("09_shop")
-	if game.camp_checkpoint(46, 11, 10000, 1, false) != "32222":
+	if game.camp_checkpoint(85, 59, 10000, 1, false) != "32222":
 		return _fail("the bunkhouses are last")
 	await _shot("10_bunkhouses")
 	await _keys(KEY_EQUAL, 4)
-	game.camp_checkpoint(48, 34, 10000, 0, true)
+	game.camp_checkpoint(98, 64, 10000, 0, true)
 	await _shot("11_supper")
-	game.camp_checkpoint(47, 36, 10000, 0, false)
-	await _key(KEY_LEFT)
+	game.camp_checkpoint(99, 63, 10000, 0, false)
+	await _key(KEY_RIGHT)
 	if not game.dialogue_line().contains("Business(Keeper)"):
 		return _fail("a seat at the dice table should open a conversation")
 	await _key(KEY_1)
 	if not game.silver_line().contains("dealing true"):
 		return _fail("the dice table reaches Bruna")
 	await _key(KEY_ESCAPE)
-	game.camp_checkpoint(41, 53, 10000, 0, false)
+	game.camp_checkpoint(89, 84, 10000, 0, false)
 	await _shot("12_home")
 	await _finish()
 
@@ -3548,10 +3550,20 @@ func _on_road(code: Key, count: int) -> void:
 			if game.screen_line() != "none" or game.state_line() != stood:
 				return _fail("leaving a passer should take no time and no step")
 
-func _to_lane() -> void:
-	# Leave by the south flap. Only the middle square is an exit.
-	await _on_road(KEY_DOWN, 2)
-	await _on_road(KEY_RIGHT, 7)
+## Through the camp to a square of it, round whoever is in the way.
+func _to_square(x: int, y: int) -> void:
+	for step in 300:
+		if _here() == Vector2i(x, y):
+			return
+		if not game.walk_toward(x, y) and game.screen_line() == "none":
+			await _key(KEY_KP_5)
+		await get_tree().process_frame
+		if game.dialogue_line().contains("Walker("):
+			await _key(KEY_ESCAPE)
+	_fail("no way through the camp to %d,%d: %s" % [x, y, game.state_line()])
+
+func _to_signpost() -> void:
+	await _to_square(111, 96)
 
 func _run_camp() -> void:
 	await _key(KEY_ENTER)
@@ -3564,13 +3576,9 @@ func _run_camp() -> void:
 	await _key(KEY_M)
 	await _shot("80a_camp_map")
 	await _key(KEY_ESCAPE)
-	await _to_lane()
-	await _on_road(KEY_UP, 11)
+	await _to_square(98, 73)
 	await _shot("81_camp_middle")
-	await _on_road(KEY_RIGHT, 10)
-	await _on_road(KEY_UP, 4)
-	await _on_road(KEY_RIGHT, 7)
-	await _on_road(KEY_UP, 4)
+	await _to_square(109, 68)
 	# Walking into the smith is talking to him.
 	await _key(KEY_UP)
 	if not game.dialogue_line().contains("Business(Smith)"):
@@ -3600,11 +3608,7 @@ func _run_camp() -> void:
 	await _shot("85_pickaxe_in_the_pack")
 	await _key(KEY_I)
 	# Back down to the gate and out by the signpost.
-	await _on_road(KEY_DOWN, 4)
-	await _on_road(KEY_LEFT, 7)
-	await _on_road(KEY_DOWN, 4)
-	await _on_road(KEY_LEFT, 10)
-	await _on_road(KEY_DOWN, 17)
+	await _to_signpost()
 	await _key(KEY_X)
 	await _shot("86_the_field")
 	if not game.silver_line().contains("camp false"):
@@ -3622,9 +3626,9 @@ func _run_camp() -> void:
 	await _shot("88_home")
 	if not game.silver_line().contains("visit 2 camp true"):
 		return _fail("the trail leads home, a second visit")
-	# The wagon is east of the gate.
-	await _on_road(KEY_UP, 6)
-	await _on_road(KEY_RIGHT, 6)
+	# The wagon is up the road and by the yard.
+	await _to_square(117, 67)
+	await _key(KEY_UP)
 	if not game.dialogue_line().contains("Business(Fence)"):
 		return _fail("the fence greets the player")
 	await _key(KEY_1)
@@ -3649,10 +3653,10 @@ func _run_camp() -> void:
 	await get_tree().process_frame
 	if game.trade_line("").contains("open fence"):
 		return _fail("a click on Walk away shuts the counter")
-	await _on_road(KEY_LEFT, 5)
-	await _on_road(KEY_UP, 18)
+	await _to_square(97, 65)
 	await _shot("91a_common_room")
-	await _on_road(KEY_UP, 3)
+	await _to_square(97, 62)
+	await _key(KEY_UP)
 	if not game.dialogue_line().contains("Business(Keeper)"):
 		return _fail("the keeper greets the player")
 	await _key(KEY_1)
@@ -3872,8 +3876,7 @@ func _run_field() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
 	# Out by the gate and the signpost.
-	await _to_lane()
-	await _on_road(KEY_DOWN, 6)
+	await _to_signpost()
 	await _key(KEY_X)
 	await _shot("100_trailhead")
 	if not game.silver_line().contains("camp false"):
@@ -6041,7 +6044,7 @@ func _run_speakers() -> void:
 		if not game.silver_line().contains("dealing true"):
 			return _fail("service unreachable at " + who)
 		await _key(KEY_ESCAPE)
-	game.camp_checkpoint(39, 53, 0, 0, false)
+	game.camp_checkpoint(107, 90, 0, 0, false)
 	if not game.do_in_reach("Talk to") or game.screen_line() != "dialogue" or not game.dialogue_line().contains("Walker"):
 		return _fail("a passing burglar should answer")
 	await _shot("on_the_road")
@@ -6068,7 +6071,7 @@ func _run_shares(bluff: bool) -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
 	_alone()
-	game.camp_checkpoint(39, 53, 0, 0, false)
+	game.camp_checkpoint(107, 90, 0, 0, false)
 	if not game.do_in_reach("Talk to") or not game.dialogue_line().contains("Walker"):
 		return _fail("no passing burglar for a share")
 	var friendly: bool = game.dialogue_line().contains("Advice")
@@ -6195,7 +6198,7 @@ func _run_burglar() -> void:
 	await _key(KEY_ENTER)
 	await _decline_guide()
 	_alone()
-	game.camp_checkpoint(39, 53, 0, 0, false)
+	game.camp_checkpoint(107, 90, 0, 0, false)
 	if not game.do_in_reach("Talk to") or not game.dialogue_line().contains("Walker"):
 		return _fail("no passer-by on the inn road")
 	await _shot("01_passer")
@@ -6721,9 +6724,9 @@ func _run_summons() -> void:
 		await _key(KEY_ESCAPE)
 	for inside in [false, true]:
 		if inside:
-			game.camp_checkpoint(25, 47, 0, 0, false)
+			game.camp_checkpoint(72, 75, 0, 0, false)
 		else:
-			game.camp_checkpoint(24, 49, 0, 0, false)
+			game.camp_checkpoint(71, 77, 0, 0, false)
 		await _shot("pavilion_inside" if inside else "pavilion_outside")
 		var post: Vector2 = game.pavilion_pixel(inside)
 		if post.x < 0 or game.guard_pixel().x >= 0:
@@ -6778,7 +6781,7 @@ func _run_night() -> void:
 	await get_tree().create_timer(2.0).timeout
 	if game.screen_line() != "none" or game.guide_pixel().x >= 0 or not game.state_line().contains(" turn 8640 "):
 		return _fail("dawn and the guide refusal must survive a reload " + game.screen_line() + str(game.guide_pixel()))
-	game.camp_checkpoint(48, 40, 0, 0, false)
+	game.camp_checkpoint(98, 67, 0, 0, false)
 	await _shot("alehouse")
 	before = game.state_line()
 	purse = _silver("purse")
@@ -6798,9 +6801,9 @@ func _run_night() -> void:
 		return _fail("advice on hiring is free")
 	await _key(KEY_ESCAPE)
 	await _on_road(KEY_KP_5, 95)
-	game.camp_checkpoint(46, 32, 0, 0, false)
+	game.camp_checkpoint(96, 62, 0, 0, false)
 	var bar: String = game.alehouse_line()
-	if not bar.contains(" Mug 47,32") or not bar.contains(" BeerSkin 49,32"):
+	if not bar.contains(" Mug 95,62") or not bar.contains(" BeerSkin 98,62"):
 		return _fail("customers at the taps " + bar)
 	await _shot("customers")
 	var clock: String = game.clock_line(true)
@@ -6839,19 +6842,19 @@ func _run_night() -> void:
 	if not game.deal_with("keeper", "Fill a waterskin with water") or _silver("purse") != purse or not game.alehouse_line().contains("Waterskin 4"):
 		return _fail("free well water after the last beer " + game.alehouse_line())
 	await _key(KEY_ESCAPE)
-	game.camp_checkpoint(46, 32, 0, 0, true)
+	game.camp_checkpoint(96, 62, 0, 0, true)
 	game.rumour_line("rich")
 	for i in 2:
 		if not game.deal_with("keeper", "Drink and dice: 10 silver"):
 			return _fail("spend an hour drinking after dusk")
 		await _key(KEY_ESCAPE)
-	game.camp_checkpoint(42, 31, 0, 0, false)
+	game.camp_checkpoint(125, 59, 0, 0, false)
 	bar = game.alehouse_line()
-	if not bar.contains("Sleep 41,30") or not bar.contains("Sleep 42,30"):
-		return _fail("both inn bunks should be occupied " + bar)
+	if not bar.contains("Sleep 124,58"):
+		return _fail("a thief sleeps in the tent by the east road " + bar)
 	await _shot("bunks")
-	game.camp_checkpoint(38, 54, 0, 0, false)
-	if not game.alehouse_line().contains("Sleep 37,54"):
+	game.camp_checkpoint(97, 92, 0, 0, false)
+	if not game.alehouse_line().contains("Sleep 96,92"):
 		return _fail("the ranger sleeps at home " + game.alehouse_line())
 	await _shot("sleeping")
 	if not game.clock_line(false).contains("Day 2 · Evening"):
@@ -6879,11 +6882,11 @@ func _run_night() -> void:
 	await _key(KEY_C)
 	await _shot("dressed")
 	await _key(KEY_C)
-	game.camp_checkpoint(46, 32, 0, 3, false)
+	game.camp_checkpoint(96, 62, 0, 3, false)
 	clock = game.clock_line(false)
 	if not clock.contains("light legs (treated)") or clock.contains("light body") or not clock.contains("Next light wound heals around Day 6 · Midnight"):
 		return _fail("the dressing stays on as a serious wound heals " + clock)
-	game.camp_checkpoint(46, 32, 0, 1, false)
+	game.camp_checkpoint(96, 62, 0, 1, false)
 	if game.clock_line(false).contains("light legs"):
 		return _fail("the remaining dressed leg wound should have healed")
 	await _finish()
@@ -6917,8 +6920,7 @@ func _run_tutorial() -> void:
 		return _fail("reviewing the first lesson should give directions from outside the tent")
 	await _key(KEY_ESCAPE)
 	await _shot("companions")
-	await _on_road(KEY_RIGHT, 7)
-	await _on_road(KEY_DOWN, 6)
+	await _to_signpost()
 	await _key(KEY_X)
 	await _shot("country-map")
 	await _walk_there()
@@ -6999,7 +7001,7 @@ func _run_trainer() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
 	await _decline_guide()
-	game.camp_checkpoint(54, 56, 0, 0, false)
+	game.camp_checkpoint(104, 79, 0, 0, false)
 	await get_tree().process_frame
 	await _key(KEY_X)
 	await _key(KEY_2)
@@ -7039,7 +7041,7 @@ func _run_trainer() -> void:
 		return _fail("a school of magic is the skill of the visit")
 	await _shot("witch")
 	await _key(KEY_ESCAPE)
-	game.camp_checkpoint(54, 56, 0, 0, false)
+	game.camp_checkpoint(104, 79, 0, 0, false)
 	await get_tree().process_frame
 	await _key(KEY_X)
 	await _key(KEY_2)

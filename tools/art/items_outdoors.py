@@ -203,7 +203,40 @@ def _rod():
     return "\n".join("".join(r) for r in rows)
 
 
+def _stake():
+    """A pole of ash with the bark on and a point hewn at the top."""
+    rows = [["."] * 16 for _ in range(64)]
+    for y in range(2, 62):
+        wide = min(4, (y - 1) // 3) if y < 14 else 4
+        for x in range(8 - wide, 8 + wide):
+            k = (x - (8 - wide)) / max(2 * wide - 1, 1)
+            hewn = y < 16 - (x % 3)
+            if hewn:                          # pale where the adze has been
+                rows[y][x] = "L" if k < .3 else "F" if k < .55 else "E" if k < .8 else "n"
+            else:
+                rows[y][x] = "m" if k < .15 else "W" if k < .5 else "w" if k < .75 else "m"
+                if (y * 5 + x * 11) % 17 == 0:
+                    rows[y][x] = "m"
+    for cy in (27, 44):                       # knots
+        for x, y in ((7, cy), (8, cy), (6, cy + 1), (9, cy + 1), (7, cy + 2), (8, cy + 2)):
+            rows[y][x] = "m"
+        rows[cy + 1][7] = "k"
+    return "\n".join("".join(r) for r in outlined(rows))
+
+
+def outlined(rows):
+    out = [r[:] for r in rows]
+    for y in range(len(rows)):
+        for x in range(16):
+            if rows[y][x] == ".":
+                near = [(x + a, y + b) for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0))]
+                if any(0 <= i < 16 and 0 <= j < len(rows) and rows[j][i] != "." for i, j in near):
+                    out[y][x] = "k"
+    return out
+
+
 OUTDOORS = {
+    "stake": (_stake(), ("diag", 7, 20), (1, 4)),
     "firewood": (FIREWOOD, ("same",), (1, 2)),
     "berries": (BERRIES, ("same",)),
     "mushrooms": (MUSHROOMS, ("same",)),
