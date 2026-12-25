@@ -317,6 +317,10 @@ pub fn ways_of(w: &WeaponStats) -> Vec<String> {
     );
     say(w.hews, format!("+{} to arms and legs", RULES.hew));
     say(w.gap > 0, format!("+{} into a gap", w.gap));
+    say(w.both > 0, format!("+{} with both hands", w.both));
+    say(w.close < 0, format!("{} at arm's length", w.close));
+    say(w.round, "goes round shields".into());
+    say(w.strong > 0, format!("asks for Strength {}", w.strong));
     out
 }
 

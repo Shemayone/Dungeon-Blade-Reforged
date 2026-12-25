@@ -126,6 +126,7 @@ pub mod schedule;
 mod secrets;
 pub mod settlement;
 mod shafts;
+pub mod shooting;
 pub mod silver;
 pub mod sim;
 pub mod snare;

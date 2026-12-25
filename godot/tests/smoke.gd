@@ -3783,6 +3783,8 @@ func _run_map() -> void:
 	# The dead on the way would interrupt travel. Any floor a dozen tiles
 	# off will do to walk to: where it lies depends on the field.
 	_alone_deep()
+	# So would a stone that rolls over them, or a blade.
+	game.sunk_line("still")
 	var passage := stair
 	for far in [12, 11, 13, 10, 14, 9]:
 		for way in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
@@ -3831,9 +3833,7 @@ func _run_map() -> void:
 	if not game.map_line().contains("marks 2"):
 		return _fail("a note is written on the map: " + game.map_line())
 	await _shot("124_map_note")
-	# One order, and the looter walks it. (A blade on the way would stop
-	# them in front of it.)
-	game.sunk_line("still")
+	# One order, and the looter walks it.
 	await _key(KEY_ENTER)
 	if game.map_line().begins_with("open"):
 		return _fail("setting out rolls the map up")
@@ -3842,9 +3842,9 @@ func _run_map() -> void:
 		frames += 1
 		await get_tree().process_frame
 	print("walked back in ", frames, " frames: ", game.state_line())
+	await _shot("125_walked_back")
 	if _place() != near:
 		return _fail("the looter walks back by the way they know")
-	await _shot("125_walked_back")
 	print("state ", game.state_line())
 	await _finish()
 

@@ -117,5 +117,9 @@
          needs: [(Fleece, 3)], makes: (FurBlanket, 1), fire: false, turns: 150, fumble: Nothing),
         (id: PeltBlanket, name: "a fur blanket from pelts", skill: Crafting, difficulty: Easy,
          needs: [(FoxPelt, 1), (RabbitSkin, 3)], makes: (FurBlanket, 1), fire: false, turns: 150, fumble: Nothing),
+        (id: CrossbowStock, name: "a crossbow", skill: Crafting, difficulty: Hard,
+         needs: [(CrossbowWorks, 1), (Plank, 1)], makes: (Crossbow, 1), fire: false, turns: 200, fumble: Nothing),
+        (id: Bolts, name: "bolts", skill: Crafting, difficulty: Standard,
+         needs: [(Feathers, 1), (Firewood, 1)], makes: (Bolts, 5), fire: false, turns: 80, fumble: Nothing),
     ],
 )

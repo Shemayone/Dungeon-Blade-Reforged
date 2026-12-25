@@ -16,7 +16,15 @@
 //          light (Agility serves as well as Strength), aim (added to an
 //          aimed blow), pierce (armour ignored beside what its edge does),
 //          hews (more damage to arms and legs), gap (damage against what is
-//          unaware, wide open or has hold of the looter).
+//          unaware, wide open or has hold of the looter);
+//          long (reaches three tiles), close (added to the attack at
+//          something adjacent), both (damage added while the other hand is
+//          empty), strong (Strength it asks for, 1 off the attack for each
+//          point short), round (goes round a shield).
+//          For what shoots: shoots (what, if not arrows), range (tiles
+//          without a penalty, and tiles for each point off after that,
+//          (5, 3)), load (time to make it ready before each shot; a weapon
+//          with a load adds no Strength to its damage).
 //          data/melee.ron has what edges, points and blunt weapons do.
 // armour:  the body part it covers and the damage it stops.
 // shield:  added to Defence when held.
@@ -210,4 +218,24 @@
     (id: GravewifesThimble, name: "gravewife's thimble", category: Tool, size: (1, 1), weight: 0, price: 0),
     (id: MournersHood, name: "mourner's hood", category: Wearable, size: (1, 1), slots: [Head], weight: 5, price: 0),
     (id: CrownOfTheLowDoor, name: "crown of the low door", category: Wearable, size: (2, 1), slots: [Head], weight: 10, price: 0, armour: (Head, 1)),
+    // The second lot of weapons, and what two of them shoot
+    (id: HornBow, name: "horn bow", category: Weapon, size: (1, 2), slots: [MainHand], weight: 10, price: 70, weapon: (damage: 2, edge: Pointed, two_handed: true, ranged: true, turns_x100: 75, range: (4, 3))),
+    (id: LongBow, name: "long bow", category: Weapon, size: (1, 4), slots: [MainHand], weight: 30, price: 90, weapon: (damage: 4, edge: Pointed, two_handed: true, ranged: true, range: (8, 4), strong: 3, pierce: 1)),
+    (id: Sling, name: "sling", category: Weapon, size: (1, 2), slots: [MainHand], weight: 5, price: 3, weapon: (damage: 2, edge: Blunt, ranged: true, shoots: SlingStones)),
+    (id: HandCrossbow, name: "hand crossbow", category: Weapon, size: (2, 2), slots: [MainHand], weight: 20, price: 140, weapon: (damage: 5, edge: Pointed, ranged: true, turns_x100: 50, shoots: Bolts, range: (3, 3), load: 100)),
+    (id: Crossbow, name: "crossbow", category: Weapon, size: (2, 3), slots: [MainHand], weight: 50, price: 120, weapon: (damage: 8, edge: Pointed, two_handed: true, ranged: true, turns_x100: 50, shoots: Bolts, range: (6, 3), load: 150, pierce: 1)),
+    (id: HeavyCrossbow, name: "heavy crossbow", category: Weapon, size: (3, 3), slots: [MainHand], weight: 90, price: 260, weapon: (damage: 11, edge: Pointed, two_handed: true, ranged: true, turns_x100: 50, shoots: Bolts, range: (8, 4), load: 300, pierce: 3)),
+    (id: ShortSword, name: "short sword", category: Weapon, size: (1, 2), slots: [MainHand, OffHand], weight: 20, price: 45, wears: true, weapon: (damage: 2, edge: Edged, turns_x100: 75, parry: 1, light: true, aim: 1, gap: 1)),
+    (id: LongSword, name: "long sword", category: Weapon, size: (1, 4), slots: [MainHand, OffHand], weight: 40, price: 120, wears: true, weapon: (damage: 3, edge: Edged, parry: 1, light: true, both: 2)),
+    (id: Falchion, name: "falchion", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 35, price: 70, wears: true, weapon: (damage: 4, edge: Edged, hews: true)),
+    (id: Estoc, name: "estoc", category: Weapon, size: (1, 4), slots: [MainHand, OffHand], weight: 35, price: 110, wears: true, weapon: (damage: 3, edge: Pointed, parry: 1, light: true, aim: 1, pierce: 2)),
+    (id: GreatSword, name: "great sword", category: Weapon, size: (2, 4), slots: [MainHand], weight: 80, price: 240, wears: true, weapon: (damage: 6, edge: Edged, turns_x100: 150, two_handed: true, hews: true, strong: 4)),
+    (id: Pike, name: "pike", category: Weapon, size: (1, 4), slots: [MainHand], weight: 60, price: 35, wears: true, weapon: (damage: 4, edge: Pointed, two_handed: true, long: true, close: -3)),
+    (id: Halberd, name: "halberd", category: Weapon, size: (2, 4), slots: [MainHand], weight: 70, price: 110, wears: true, weapon: (damage: 5, edge: Edged, turns_x100: 150, two_handed: true, reach: true, hews: true)),
+    (id: Javelin, name: "javelin", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 15, price: 8, wears: true, weapon: (damage: 3, edge: Pointed, light: true)),
+    (id: WarHammer, name: "war hammer", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 35, price: 70, wears: true, weapon: (damage: 3, edge: Blunt, pierce: 2)),
+    (id: Flail, name: "flail", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 45, price: 65, wears: true, weapon: (damage: 4, edge: Blunt, round: true)),
+    (id: Quarterstaff, name: "quarterstaff", category: Weapon, size: (1, 4), slots: [MainHand], weight: 25, price: 5, weapon: (damage: 2, edge: Blunt, two_handed: true, parry: 2, light: true)),
+    (id: Bolts, name: "bolts", category: Tool, size: (1, 1), weight: 10, price: 15, bundle: 20, stack: 20),
+    (id: SlingStones, name: "sling stones", category: Tool, size: (1, 1), weight: 10, price: 2, bundle: 20, stack: 20),
 ]

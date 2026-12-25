@@ -1114,6 +1114,8 @@ fn item_group(kind: ItemKind) -> &'static str {
             | K::BloodSkin
             | K::FoulSkin
             | K::Arrows
+            | K::Bolts
+            | K::SlingStones
             | K::BrideBones
             | K::Bones
             | K::BladePiece
@@ -1338,18 +1340,27 @@ fn item_facts(kind: ItemKind) -> Vec<(String, String)> {
         if w.to_hit != 0 {
             rows.push(("To hit".to_string(), format!("{}", w.to_hit)));
         }
-        if w.reach {
-            rows.push(("Reach".to_string(), "2 tiles".to_string()));
+        if w.tiles() > 1 {
+            rows.push(("Reach".to_string(), format!("{} tiles", w.tiles())));
         }
         let ways = crate::melee::ways_of(&w);
         if !ways.is_empty() {
             rows.push(("In a fight".to_string(), ways.join(", ")));
         }
-        if w.ranged {
+        if let Some(shot) = w.ammunition() {
+            let what = link(&item_id(shot), shot.name());
             rows.push((
                 "Shoots".to_string(),
-                "with [[marksmanship|Marksmanship]], needs [[arrows]]".to_string(),
+                format!("{what}, with [[marksmanship|Marksmanship]]"),
             ));
+            let (free, step) = w.range;
+            rows.push((
+                "Range".to_string(),
+                format!("{free} tiles, then -1 for each {step}"),
+            ));
+        }
+        if w.load > 0 {
+            rows.push(("To load".to_string(), turns(w.load)));
         }
     }
     if let Some((at, armour)) = d.armour {

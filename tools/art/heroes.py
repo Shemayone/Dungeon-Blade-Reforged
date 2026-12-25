@@ -297,12 +297,15 @@ def held(f, kind):
     and `v` across it, to the side that strikes."""
     if KIT.strike:
         x, y = fist_at() if f.striking else BLOW
-        a = {"spear": .05, "pole": .05, "dagger": .15, "bow": 0, "torch": -.5, "lamp": 0}.get(kind, .95)
+        a = {"spear": .05, "pole": .05, "dagger": .15, "bow": 0, "torch": -.5, "lamp": 0, "pike": .05, "javelin": .05,
+             "staff": .3, "estoc": .1, "hornbow": 0, "longbow": 0, "crossbow": 0, "heavybow": 0, "handbow": 0, "sling": .6}.get(kind, .95)
         ux, uy = math.cos(a), math.sin(a)
     else:
         (x, y), (ux, uy) = FIST, (0, -1)
         if kind == "dagger":
             ux, uy = math.cos(-.5), math.sin(-.5)
+        elif kind in ("crossbow", "heavybow", "handbow"):        # carried level, its nose a little down
+            ux, uy = math.cos(.18), math.sin(.18)
     p = lambda s, v=0.: (x + ux * s - uy * v, y + uy * s + ux * v)
     q = lambda s, v, w: (*p(s, v), w)
     n = 1 if not KIT.strike else .8                              # what is long is foreshortened
@@ -347,6 +350,26 @@ def held(f, kind):
             f.dot(*map(round, p(4, 0)), HEX["gold"][6])
         bar(4.2, {"sword": 4.4, "greatsword": 5.8, "blade": 5.4}.get(kind, 4.8), metal, -1. if kind == "sword" else 1.4)
         hilt(5 if kind != "greatsword" else 7, metal, {"hungry": "gold", "speaking": "teal"}.get(kind, "red"))
+    elif kind == "shortsword":
+        f.blade(*p(4.6, .2), *p(4.6 + 14 * n, .2), 2, 5, "steel")
+        f.stroke([p(6, .1), p(4.6 + 9 * n, .1)], -.22, .35, "blade")
+        bar(3.8, 3.4, "gold", 0, .9)
+        hilt(4)
+    elif kind == "longsword":
+        f.blade(*p(5.4, .2), *p(5.4 + 25 * n, .2), 1.7, 5, "steel")
+        f.stroke([p(7, .1), p(5.4 + 17 * n, .1)], -.22, .35, "blade")
+        bar(4.2, 5.4, "iron", 0)
+        hilt(8, "iron", None)
+    elif kind == "falchion":
+        edge([(5, -1.4), (5, 1.6), (13 * n, 2.4), (20 * n, 4), (24 * n, 3.4), (27 * n, .4), (24 * n, -1.6)])
+        f.stroke([p(6, 1.4), p(13 * n, 2.2), p(20 * n, 3.8), p(24 * n, 3.2)], .45, .5, "head")
+        bar(4.2, 3.6, "iron", -1)
+        hilt(5, "iron", None)
+    elif kind == "estoc":
+        f.blade(*p(5, .1), *p(5 + 29 * n, .1), 1.15, 9, "steel")
+        bar(4.2, 4.4, "iron", 0, .8)
+        f.limb("hilt", [q(2, 0, .8), q(-6, 0, .8)], "black")
+        f.lump("pommel", *p(-7.2, .1), 1.6, 1.6, "steel")
     elif kind == "dagger":
         f.blade(*p(2.6), *p(14), 1.3, 5)
         bar(2.4, 2.3, "gold", 0, .8)
@@ -359,6 +382,80 @@ def held(f, kind):
         for s in (15, 13) if n == 1 else (1.6,):
             for k, v in enumerate((-1, 0, 1)):
                 f.dot(*map(round, p(s, v)), HEX["red"][3 + k])
+    elif kind == "pike":
+        haft(27 if n == 1 else 12, 28, .8)
+        t = 26 if n == 1 else 11
+        f.limb("sock", [q(t - 7, 0, 1), q(t, 0, 1)], "iron", bias=.1)
+        f.blade(*p(t), *p(t + 5.6), 1.3, 3)
+    elif kind == "javelin":
+        haft(12 if n == 1 else 4, 13, .6)
+        t = 12 if n == 1 else 4
+        f.limb("sock", [q(t, 0, .6), q(t + 7, 0, .5)], "iron", bias=.14)
+        f.blade(*p(t + 6), *p(t + 11), 1.5, 3)
+        for s in (4, -4):
+            f.stroke([p(s, -1), p(s, 1)], .2, .5, "haft")
+    elif kind == "staff":
+        haft(26 if n == 1 else 17, 28 if n == 1 else 18, .95)
+        for t in ((23, 26.4), (-24.6, -27.6)) if n == 1 else ((13, 17), (-14, -18)):
+            f.limb("sock", [q(t[0], 0, 1.15), q(t[1], 0, 1.15)], "iron", bias=.12)
+    elif kind == "halberd":
+        t = 0 if n == 1 else -9
+        haft(24 + t, 28)
+        f.blade(*p(24 + t), *p(31 + t), 1.2, 4)
+        edge([(24.4 + t, 0), (25.6 + t, 3), (26.4 + t, 7), (21.4 + t, 9), (15 + t, 7), (16.6 + t, 3), (17.4 + t, 0)])
+        f.stroke([p(26 + t, 7), p(21.4 + t, 8.6), p(15.6 + t, 7)], .5, .55, "head")
+        f.limb("hook", [q(21 + t, -1, 1.1), q(21.6 + t, -4, .8), q(19 + t, -6.6, .3)], "steel", bias=.05)
+        f.limb("sock", [q(24.4 + t, 0, 1.2), q(16.4 + t, 0, 1.2)], "iron", bias=.12)
+    elif kind == "warhammer":
+        haft(17 if n == 1 else 15, 9, .85)
+        t = 15 if n == 1 else 13
+        f.limb("head", [q(t, .6, 1.3), q(t, 4, 1.5)], "iron", bias=.12)
+        f.limb("cap", [q(t - 1.4, 5, 1), q(t + 1.4, 5, 1)], "steel", (), bias=.05, line=1)
+        f.limb("beak", [q(t, -.6, 1.3), q(t - .4, -3.6, .9), q(t - 2.4, -6.6, .3)], "steel", bias=.0)
+        f.limb("spike", [q(t + 1.4, 0, .9), q(t + 4.6, 0, .3)], "steel", bias=.1)
+    elif kind == "flail":
+        haft(12, 8, .85)
+        f.limb("sock", [q(10, 0, 1.2), q(12.6, 0, 1.2)], "iron", bias=.12)
+        # At rest the ball hangs beside the haft; in a blow it flies out.
+        links = [p(13 + 2 * k, -.2 * k) for k in range(1, 5)] if KIT.strike else [(x + 1.6, y - 13), (x + 3.4, y - 11.6), (x + 4.4, y - 9.6), (x + 4.8, y - 7.6)]
+        for lx, ly in links:
+            f.lump("chain", lx, ly, .9, .9, "iron", bias=.1)
+        bx, by = p(24, -.8) if KIT.strike else (x + 5, y - 4)
+        f.lump("ball", bx, by, 3, 3, "iron", bias=.12)
+        for k in range(6):
+            a = k * math.pi / 3
+            f.limb("spike", [(bx + 2.4 * math.cos(a), by + 2.4 * math.sin(a), .7), (bx + 4.4 * math.cos(a), by + 4.4 * math.sin(a), .25)], "steel", ("spike",), bias=.05)
+    elif kind in ("crossbow", "heavybow", "handbow"):
+        size = {"handbow": .62, "crossbow": 1, "heavybow": 1.25}[kind]
+        back = {"handbow": 4, "crossbow": 11, "heavybow": 12}[kind]
+        nose = 13 * size
+        w = {"handbow": 1.1, "crossbow": 1.5, "heavybow": 2}[kind]
+        f.limb("stock", [q(-back, 1.6, w * 1.3), q(-back + 5, .4, w), q(nose, -.6, w * .8)], "leather", bias=.08)
+        # The bow lies across the nose, seen a little from above.
+        f.limb("bow", [q(nose - 4 * size, -9 * size, .5), q(nose - .6, -5 * size, 1), q(nose + .4, -.6, 1.3 * size), q(nose - .6, 4 * size, 1), q(nose - 4 * size, 8 * size, .5)], "steel", bias=.02)
+        nut = nose - 4 * size if not KIT.strike else nose - 9 * size
+        for v in (-9, 8):
+            f.limb("string", [q(nose - 4 * size, v * size, .3), q(nut, -.8, .3)], "bone", bias=.2)
+        f.limb("groove", [q(nut, -1.4, .4), q(nose + 1, -1.4, .4)], "bone", bias=.1)
+        if KIT.strike:
+            f.blade(*p(nose + 1, -1.4), *p(nose + 5, -1.4), 1.2, 3)
+        if kind != "handbow":
+            f.limb("sock", [q(nose + 1.4, -2.4, .5), q(nose + 4, -1.8, .5), q(nose + 4, .8, .5), q(nose + 1.4, 1.4, .5)], "iron", bias=.2)
+        if kind == "heavybow":
+            f.limb("cap", [q(-7, 3.6, 1.4), q(-7, -1.4, 1.4)], "iron", (), bias=.12, line=1)
+            f.limb("grip", [q(-7, 3.6, .7), q(-10, 6, .7)], "steel", bias=.05)
+    elif kind == "sling":
+        if KIT.strike:
+            tip = p(17, 0)
+            f.limb("cord", [(x, y, .5), (*tip, .5)], "leather", bias=.2)
+            f.limb("cord", [(x, y, .5), (*p(16, 3), .5)], "leather", bias=.1)
+            f.lump("cup", *p(17.4, 1.4), 2.2, 1.8, "leather", bias=.05)
+            f.lump("stone", *p(18.4, 1.2), 1.5, 1.5, "bone", bias=.0)
+        else:
+            f.limb("cord", [(x - .6, y, .5), (x - 1.6, y + 14, .5)], "leather", bias=.2)
+            f.limb("cord", [(x + .8, y, .5), (x + 2, y + 14, .5)], "leather", bias=.1)
+            f.lump("cup", x + .2, y + 15, 2.6, 2, "leather", bias=.05)
+            f.lump("stone", x + .2, y + 14.4, 1.5, 1.4, "bone", bias=.0)
     elif kind == "pole":
         haft(27 if n == 1 else 15, 28, .8)
         t = 27 if n == 1 else 13
@@ -406,17 +503,23 @@ def held(f, kind):
     elif kind == "crowbar":
         f.limb("haft", [q(-9, .6, .5), q(-7, 0, 1), q(13, 0, 1), q(16.4, .6, 1.1), q(17.4, 3, 1), q(15.4, 5, .5)], "iron", bias=.16)
         f.stroke([p(-6, -.4), p(13, -.4)], .24, .35, "haft")
-    elif kind == "bow":
-        b = 3.4 if not KIT.strike else 0
+    elif kind in ("bow", "hornbow", "longbow"):
+        # How tall it stands against the plain bow, and what it is made of.
+        g = {"hornbow": .68, "longbow": 1.24}.get(kind, 1)
+        ramp = "fur" if kind == "hornbow" else "leather"
         if KIT.strike:                                           # drawn, an arrow on the string
-            f.limb("string", [(x - 5, y - 17, .35), (x - 9, y, .35)], "bone", bias=.25)
-            f.limb("string", [(x - 9, y, .35), (x - 5, y + 17, .35)], "bone", bias=.25)
-            f.limb("bow", [(x - 6, y - 18, .6), (x - 1.4, y - 14, 1.1), (x + 1.6, y - 6, 1.35), (x, y, 1.3), (x + 1.6, y + 6, 1.35), (x - 1.4, y + 14, 1.1), (x - 6, y + 18, .6)], "leather", bias=.16)
+            f.limb("string", [(x - 5, y - 17 * g, .35), (x - 9, y, .35)], "bone", bias=.25)
+            f.limb("string", [(x - 9, y, .35), (x - 5, y + 17 * g, .35)], "bone", bias=.25)
+            f.limb("bow", [(x - 6, y - 18 * g, .6), (x - 1.4, y - 14 * g, 1.1), (x + 1.6, y - 6 * g, 1.35), (x, y, 1.3), (x + 1.6, y + 6 * g, 1.35), (x - 1.4, y + 14 * g, 1.1), (x - 6, y + 18 * g, .6)], ramp, bias=.16)
             f.limb("arrow", [(x - 9, y - .6, .5), (x + 10, y - .6, .5)], "bone", bias=.0)
             f.blade(x + 9.4, y - .6, x + 14, y - .6, 1.3, 4)
         else:
-            f.limb("string", [(x - 3.6, y - 20, .35), (x - 3.6, y + 21, .35)], "bone", bias=.10)
-            f.limb("bow", [(x - 4.6, y - 21.6, .5), (x - 1.8, y - 18, 1.1), (x + 2.2, y - 8, 1.35), (x, y, 1.3), (x + 2.2, y + 9, 1.35), (x - 1.8, y + 19, 1.1), (x - 4.6, y + 22.6, .5)], "leather", bias=.14)
+            f.limb("string", [(x - 3.6, y - 20 * g, .35), (x - 3.6, y + 21 * g, .35)], "bone", bias=.10)
+            f.limb("bow", [(x - 4.6, y - 21.6 * g, .5), (x - 1.8, y - 18 * g, 1.1), (x + 2.2, y - 8 * g, 1.35), (x, y, 1.3), (x + 2.2, y + 9 * g, 1.35), (x - 1.8, y + 19 * g, 1.1), (x - 4.6, y + 22.6 * g, .5)], ramp, bias=.14)
+        if kind == "hornbow":                                    # the tips turn forward again
+            for d in (-1, 1):
+                tx, ty = (x - 6, y + 18 * g * d) if KIT.strike else (x - 4.6, y + (22 * g) * d)
+                f.limb("tip", [(tx, ty, .8), (tx + 2.4, ty + 2.6 * d, .5)], "gold", bias=.0)
         for d in (-3.6, 3.6):
             f.stroke([(x - 1, y + d), (x + 2.6, y + d)], .35, .5, "bow")
     elif kind == "torch":

@@ -549,6 +549,20 @@ Petr asked for larger tombs "with some unique feeling traps or z level crossings
 - **Blades, stones, arrows and fire are set in ordinary barrows and mazes too,** few to a mound or district, only in straight passages one tile wide.
 - **Owed:** nothing. Petr has not said how it plays.
 
+### More weapons, 25 December 2026 (save 88)
+
+Petr: "add more of them, like bows, crossbows, swords and pikes". Horses and mules, the other half of that message, are a part of their own.
+
+- **Built:** seventeen weapons, bolts and sling stones; `shooting.rs`, `data/text/shooting.ron`; twelve moves; pictures in `tools/art/items_arms.py` and held in both styles; three sounds; an article for each; three more cases in the scripted run `combat`. The numbers are in `data/items.ron`.
+- **Every new weapon does something no other does,** or it would be a sword with another name. Horn bow: quick. Long bow: far, and asks for Strength 3. Sling: blunt, one hand, free stones outdoors. Crossbows: hard in any hands, and loaded first. Short sword: quick and still parries. Long sword: 2 more with the other hand empty. Falchion: hews with one hand. Estoc: past armour. Great sword: Strength 4. Pike: three tiles, bad up close. Halberd: an axe with reach. Javelin: thrown, and the next comes to hand. War hammer: past armour, blunt. Flail: round shields. Quarterstaff: the best parry for the least silver.
+- **A crossbow takes no Strength.** It is what a scholar or a thief can stand behind. What pays for it is the loading: one to three turns, in the open, a stamina each time. A loaded one stays loaded, so the first shot is a thing to plan for.
+- **The shoot key loads.** There is no key of its own to learn, and the line above the hands says "not loaded".
+- **The pike is the design document's long spear,** 4 cells and not 5, because no pack is 5 cells tall.
+- **A looter's own hands do not stand in the way of a long weapon.** Anybody else does, as before.
+- **No bows in graves.** Wood and sinew do not last there. The new swords, hammers, flails and javelins lie where an old weapon of about the same worth would have (`cousin` in `loot.rs`). It rolls beside the tomb's own dice, takes the same cells, and comes after the coin is counted, so every other find of a seed is what it was. What a roll leaves over is spent on more goods, so a cheaper weapon any earlier changes the whole field, and the economy test with it.
+- **Repaired on the way:** the six dead of `barrow_dead.rs` could take the places of the dead a hand of the lich keeps round it, so a seneschal could stand with one shambler. Those within 6 tiles of a hand are now left alone.
+- **No save change.** New kinds are at the end of `ItemKind`, and a bolt in a crossbow is its `fuel`.
+
 ### The horses drawn again, 25 December 2026 (save 88)
 
 Petr, on the first version: "needs to be refined more".

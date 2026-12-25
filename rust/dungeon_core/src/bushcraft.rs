@@ -815,7 +815,9 @@ impl World {
         if self.carried_count(ItemKind::FishingRod) > 0 {
             Some(ItemKind::FishingRod)
         } else {
-            (shallow && self.carried_count(ItemKind::Spear) > 0).then_some(ItemKind::Spear)
+            [ItemKind::Spear, ItemKind::Javelin]
+                .into_iter()
+                .find(|k| shallow && self.carried_count(*k) > 0)
         }
     }
 
@@ -1306,7 +1308,7 @@ impl World {
     }
 
     fn fishing_skill(gear: ItemKind) -> Skill {
-        if gear == ItemKind::Spear {
+        if gear != ItemKind::FishingRod {
             Skill::Stealth
         } else {
             Skill::Lore
@@ -1343,7 +1345,7 @@ impl World {
         say(
             events,
             match (gear, two) {
-                (ItemKind::Spear, _) => &t.speared,
+                (ItemKind::Spear | ItemKind::Javelin, _) => &t.speared,
                 (_, true) => &t.caught_two,
                 _ => &t.caught,
             },

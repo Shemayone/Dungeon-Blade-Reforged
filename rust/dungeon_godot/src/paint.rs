@@ -704,6 +704,11 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::HungryBlade
         | K::SpeakingBlade
         | K::TwoHandedSword
+        | K::ShortSword
+        | K::LongSword
+        | K::Falchion
+        | K::Estoc
+        | K::GreatSword
         | K::Dagger
         | K::Knife => {
             c.draw_line_ex(p(0.5, 0.08), p(0.5, 0.72), steel)
@@ -725,16 +730,25 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::Mace
         | K::TwoHandedMace
         | K::Pickaxe
+        | K::Pike
+        | K::Halberd
+        | K::Javelin
+        | K::WarHammer
+        | K::Flail
+        | K::Quarterstaff
         | K::Shovel => {
             c.draw_line_ex(p(0.5, 0.12), p(0.5, 0.94), wood)
                 .width(thick)
                 .done();
             match kind {
-                K::Spear | K::OldStandfast => c
+                K::Quarterstaff => {}
+                K::Spear | K::OldStandfast | K::Pike | K::Javelin => c
                     .draw_line_ex(p(0.5, 0.02), p(0.5, 0.2), steel)
                     .width(thick * 1.6)
                     .done(),
-                K::Mace | K::TwoHandedMace => c.draw_circle(p(0.5, 0.14), unit * 0.2, steel),
+                K::Mace | K::TwoHandedMace | K::Flail => {
+                    c.draw_circle(p(0.5, 0.14), unit * 0.2, steel)
+                }
                 K::Pickaxe => c
                     .draw_line_ex(p(0.12, 0.2), p(0.88, 0.2), steel)
                     .width(thick)
@@ -775,7 +789,21 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
             c.draw_rect(boxed(0.42, 0.3, 0.04, 0.4), rgb(180, 170, 144));
             c.draw_rect(boxed(0.6, 0.6, 0.24, 0.1), linen);
         }
-        K::Arrows => {
+        K::Sling => {
+            c.draw_line_ex(p(0.5, 0.92), p(0.25, 0.3), leather)
+                .width(1.5)
+                .done();
+            c.draw_line_ex(p(0.5, 0.92), p(0.75, 0.3), leather)
+                .width(1.5)
+                .done();
+            c.draw_rect(boxed(0.25, 0.2, 0.5, 0.14), leather);
+        }
+        K::SlingStones => {
+            for (x, y) in [(0.3, 0.35), (0.65, 0.45), (0.42, 0.7)] {
+                c.draw_circle(p(x, y), unit * 0.13, mail);
+            }
+        }
+        K::Arrows | K::Bolts => {
             // Three shafts with fletching at the top and heads below.
             for x in [0.34, 0.5, 0.66] {
                 c.draw_line_ex(p(x, 0.14), p(x, 0.84), wood)
@@ -785,7 +813,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
                 c.draw_rect(boxed(x - 0.04, 0.8, 0.08, 0.1), steel);
             }
         }
-        K::Bow => {
+        K::Bow | K::HornBow | K::LongBow | K::Crossbow | K::HandCrossbow | K::HeavyCrossbow => {
             c.draw_arc_ex(p(0.3, 0.5), size.y * 0.42, -1.2, 1.2, 12, wood)
                 .width(thick)
                 .done();

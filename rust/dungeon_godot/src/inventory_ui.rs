@@ -138,6 +138,16 @@ fn item_detail(world: &World, item: ItemId) -> String {
         if weapon.two_handed {
             parts.push("Two hands".into());
         }
+        if weapon.load > 0 {
+            parts.push(
+                if it.is_loaded() {
+                    "Loaded"
+                } else {
+                    "Not loaded"
+                }
+                .into(),
+            );
+        }
     } else if let Some((_, stops)) = it.kind.armour() {
         parts.push(format!("Base armour {stops}"));
     } else if it.kind.shield_bonus() > 0 {

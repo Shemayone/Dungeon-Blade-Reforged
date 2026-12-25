@@ -1020,9 +1020,13 @@ impl World {
                     }
                     None => self.step_toward(id, goal, events).unwrap_or(cost::WAIT),
                 };
-                // A levelled spear meets whatever steps up to it.
-                let adjacent = self.actor(id).pos.is_adjacent(self.player().pos);
-                if adjacent && self.player().reach_ready && self.wielded().1.reach {
+                // A levelled spear meets whatever steps up to it, and a pike
+                // whatever comes a tile inside its point.
+                let tiles = self.wielded().1.tiles();
+                let (now, me) = (self.actor(id).pos, self.player().pos);
+                let met = now.is_adjacent(me)
+                    || (tiles > 2 && now.distance(me) < tiles as u32 && self.in_melee_reach(id));
+                if met && self.player().reach_ready && tiles > 1 {
                     self.player_mut().reach_ready = false;
                     let health = &self.player().health;
                     if !health.is_down() && !health.stabilised {

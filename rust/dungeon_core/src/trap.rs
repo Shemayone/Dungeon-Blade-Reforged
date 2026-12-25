@@ -1289,7 +1289,12 @@ impl World {
             .any(|i| {
                 matches!(
                     self.item(i).kind,
-                    ItemKind::Spear | ItemKind::OldStandfast | ItemKind::Shovel
+                    ItemKind::Spear
+                        | ItemKind::OldStandfast
+                        | ItemKind::Shovel
+                        | ItemKind::Pike
+                        | ItemKind::Halberd
+                        | ItemKind::Quarterstaff
                 )
             })
     }

@@ -7580,6 +7580,9 @@ impl Game {
                 self.world.actor_name(target),
                 if blow == Blow::Shot { "shot" } else { "strike" }
             );
+            if blow == Blow::Shot && self.world.must_load() {
+                fight += ", not loaded";
+            }
         }
         if let Some(task) = self.world.task() {
             fight += "   ";
@@ -11268,7 +11271,7 @@ pub(crate) fn held_sheet(kind: dungeon_core::ItemKind, lit: bool) -> Option<&'st
         K::DungeonBlade => "blade",
         K::HungryBlade => "hungry",
         K::SpeakingBlade => "speaking",
-        K::TwoHandedSword => "greatsword",
+        K::TwoHandedSword | K::GreatSword => "greatsword",
         K::Dagger | K::Knife => "dagger",
         K::Spear | K::OldStandfast => "spear",
         K::ProbingPole => "pole",
@@ -11280,6 +11283,22 @@ pub(crate) fn held_sheet(kind: dungeon_core::ItemKind, lit: bool) -> Option<&'st
         K::Shovel => "shovel",
         K::Crowbar => "crowbar",
         K::Bow => "bow",
+        K::HornBow => "hornbow",
+        K::LongBow => "longbow",
+        K::HandCrossbow => "handbow",
+        K::Crossbow => "crossbow",
+        K::HeavyCrossbow => "heavybow",
+        K::Sling => "sling",
+        K::ShortSword => "shortsword",
+        K::LongSword => "longsword",
+        K::Falchion => "falchion",
+        K::Estoc => "estoc",
+        K::Pike => "pike",
+        K::Halberd => "halberd",
+        K::Javelin => "javelin",
+        K::WarHammer => "warhammer",
+        K::Flail => "flail",
+        K::Quarterstaff => "staff",
         K::Torch if lit => "torch",
         K::OilLamp | K::GraveLamp => "lamp",
         _ => return None,

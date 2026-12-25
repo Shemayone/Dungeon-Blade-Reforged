@@ -1,0 +1,21 @@
+// The words of shooting.rs: bows, the sling and the crossbows.
+(
+    // Why nothing is shot. {shots} is what the weapon shoots: "arrows",
+    // "bolts", "sling stones".
+    nothing: "You have nothing in hand to shoot with.",
+    no_club: "That is no use at arm's length. Shoot, or change weapon.",
+    none_left: "You have no {shots}.",
+    last: "That was your last {shot}.",
+    not_ready: "There is no bolt in it. Make it ready first.",
+
+    // The crossbow in the right-click menu and on the use key.
+    load: "Load the {weapon}",
+    load_note: "{turns} turns. It stays ready until it is shot.",
+    loaded_note: "There is a bolt in it.",
+    not_in_hand: "It has to be in hand.",
+
+    // When it is done: the small one, the middling one, the heavy one.
+    by_hand: "You haul the string back to the catch with two fingers and lay a bolt in the groove.",
+    by_foot: "Foot in the stirrup, back straight, and the string comes up over the nut. You lay a bolt in the groove.",
+    by_crank: "You wind the crank until the string is over the nut and everything in the bow creaks. You lay a bolt in the groove.",
+)

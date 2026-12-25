@@ -129,7 +129,13 @@ impl World {
             || self.carried_items().into_iter().any(|i| {
                 matches!(
                     self.item(i).kind,
-                    ItemKind::Knife | ItemKind::Dagger | ItemKind::Sword | ItemKind::Handaxe
+                    ItemKind::Knife
+                        | ItemKind::Dagger
+                        | ItemKind::Sword
+                        | ItemKind::ShortSword
+                        | ItemKind::LongSword
+                        | ItemKind::Falchion
+                        | ItemKind::Handaxe
                 )
             })
     }

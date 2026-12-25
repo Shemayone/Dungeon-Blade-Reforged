@@ -19,7 +19,7 @@ use crate::action::cost;
 use crate::actor::ActorId;
 use crate::ai::State;
 use crate::combat::{Edge, WeaponStats};
-use crate::entity::{ItemId, ItemKind, ItemLocation};
+use crate::entity::{EquipSlot, ItemId, ItemKind, ItemLocation};
 use crate::fight::Blow;
 use crate::geom::{Dir8, GridPos};
 use crate::noise::{loud, Sound};
@@ -51,6 +51,18 @@ pub enum WeaponMove {
     SendFlying,
     FullDraw,
     TwoArrows,
+    SnapShot,
+    Skewer,
+    BracedShot,
+    PointBlank,
+    HeadStone,
+    LongWhirl,
+    Lop,
+    FindTheJoint,
+    Cast,
+    SpikeSide,
+    ChainWrap,
+    LegSweep,
 }
 
 /// What has to be so before a move can be made.
@@ -63,6 +75,15 @@ pub enum Needs {
     Flight,
     Shot,
     Opening,
+    /// As for any shot, at something within two tiles.
+    Muzzle,
+}
+
+impl Needs {
+    /// Whether it is made by shooting.
+    pub fn is_shot(self) -> bool {
+        matches!(self, Self::Shot | Self::Muzzle)
+    }
 }
 
 /// Whom a move strikes at beside its target.
@@ -157,6 +178,8 @@ struct Words {
     flight: String,
     shot: String,
     arrows: String,
+    muzzle: String,
+    another: String,
     opening: String,
     pushed: String,
     slammed: String,
@@ -250,7 +273,8 @@ impl WeaponMove {
 
     /// Whether it goes in point first, for the picture.
     pub fn thrusts(self) -> bool {
-        self.rule().edge == Some(Edge::Pointed) || matches!(self, Self::SlipPast | Self::RunThrough)
+        self.rule().edge == Some(Edge::Pointed)
+            || matches!(self, Self::SlipPast | Self::RunThrough | Self::FindTheJoint)
     }
 
     /// Whether the weapon leaves the hand.
@@ -322,6 +346,14 @@ impl World {
         if !self.player().character.can_make(&known) {
             return Some(WORDS.not_yet.replace("{need}", &known.need()));
         }
+        if r.needs.is_shot() {
+            if self.must_load() {
+                return Some(crate::shooting::words().not_ready.clone());
+            }
+            if let Some(why) = self.nothing_to_shoot() {
+                return Some(why);
+            }
+        }
         if self.player().stamina < r.stamina {
             return Some(WORDS.spent.replace("{n}", &r.stamina.to_string()));
         }
@@ -338,8 +370,12 @@ impl World {
             Needs::Flight => (!self.can_throw_at(target)).then_some(&WORDS.flight),
             Needs::Shot if !self.can_shoot(target) => Some(&WORDS.shot),
             Needs::Shot => {
-                let have = self.arrows().map_or(0, |a| self.item(a).count);
-                (r.takes == Takes::Pair && have < 2).then_some(&WORDS.arrows)
+                (r.takes == Takes::Pair && self.shots_left() < 2).then_some(&WORDS.arrows)
+            }
+            Needs::Muzzle if !self.can_shoot(target) => Some(&WORDS.shot),
+            Needs::Muzzle => {
+                let far = self.player().pos.distance(self.actor(target).pos) > 2;
+                far.then_some(&WORDS.muzzle)
             }
             _ if !self.in_melee_reach(target) => Some(&WORDS.reach),
             Needs::Side => self.way_round(target).is_none().then_some(&WORDS.side),
@@ -594,6 +630,18 @@ impl World {
         events.push(Event::Message(
             told(&WORDS.lies, name).replace("{item}", &what),
         ));
+        // Javelins are carried by the handful.
+        if self.item(item).kind == ItemKind::Javelin {
+            let more = self
+                .carried_items()
+                .into_iter()
+                .find(|i| self.item(*i).kind == ItemKind::Javelin && Some(*i) != self.wielded().0);
+            if let Some(next) = more.filter(|_| self.wielded().0.is_none()) {
+                self.detach(next);
+                self.reattach(next, ItemLocation::Equipped(EquipSlot::MainHand), None);
+                events.push(Event::Message(WORDS.another.clone()));
+            }
+        }
     }
 
     /// What a move does to a creature it hit and did not kill, beside the
@@ -672,7 +720,8 @@ impl World {
     pub(crate) fn move_cleaves(&self, m: WeaponMove) -> bool {
         let r = m.rule();
         r.takes == Takes::One
-            && !matches!(r.needs, Needs::Shot | Needs::Flight)
+            && !r.needs.is_shot()
+            && r.needs != Needs::Flight
             && self.perk(Perk::Cleave)
     }
 }
@@ -683,7 +732,6 @@ mod tests {
     use crate::action::Action;
     use crate::actor::ActorKind;
     use crate::background::Background;
-    use crate::entity::EquipSlot;
     use crate::melee::{Against, PartState};
     use crate::world::{Interaction, InteractionTarget};
 
@@ -709,11 +757,12 @@ mod tests {
         let id = w.spawn_item(kind, ItemLocation::Ground(HERE)).unwrap();
         w.detach(id);
         assert!(w.equip(id, EquipSlot::MainHand), "{kind:?} in hand");
-        if kind == ItemKind::Bow {
+        if let Some(shot) = kind.weapon().and_then(|w| w.ammunition()) {
             let bag = w.player_bag().unwrap();
             let into = ItemLocation::Container(bag);
-            let arrows = w.spawn_item(ItemKind::Arrows, into).unwrap();
-            w.items[arrows.0 as usize].count = 20;
+            let shots = w.spawn_item(shot, into).unwrap();
+            w.items[shots.0 as usize].count = 20;
+            w.items[id.0 as usize].fuel = u32::from(w.wielded().1.load > 0);
         }
         let p = w.player_mut();
         p.stamina = p.stamina_max();
@@ -780,7 +829,7 @@ mod tests {
             let tool = w.to_hit < 0;
             assert!(tool || moves.len() == 2, "{kind:?}");
             for m in moves {
-                assert_eq!(m.id.rule().needs == Needs::Shot, w.ranged, "{kind:?}");
+                assert_eq!(m.id.rule().needs.is_shot(), w.ranged, "{kind:?}");
                 assert!(!m.id.name().is_empty());
             }
         }
@@ -978,13 +1027,74 @@ mod tests {
     fn a_bow_draws_deep_or_looses_twice() {
         let mut w = armed(ItemKind::Bow, 2);
         let id = foe(&mut w, ActorKind::StoneWarden, 4, 0);
-        let had = w.item(w.arrows().unwrap()).count;
+        let had = w.item(w.shots().unwrap()).count;
         assert_eq!(rolls(&make(&mut w, id, WeaponMove::TwoArrows)), 2);
-        let left: u32 = w.arrows().map_or(0, |a| w.item(a).count);
+        let left: u32 = w.shots().map_or(0, |a| w.item(a).count);
         assert_eq!(left, had - 2);
         let before = w.time;
         assert_eq!(rolls(&make(&mut w, id, WeaponMove::FullDraw)), 1);
         assert_eq!(w.time - before, 2 * TURN);
+    }
+
+    #[test]
+    fn a_cast_javelin_is_followed_by_the_next() {
+        let mut w = armed(ItemKind::Javelin, 4);
+        let bag = w.player_bag().unwrap();
+        let next = w.spawn_item(ItemKind::Javelin, ItemLocation::Container(bag));
+        let first = w.wielded().0;
+        let id = foe(&mut w, ActorKind::StoneWarden, 4, 0);
+        assert_eq!(rolls(&make(&mut w, id, WeaponMove::Cast)), 1);
+        assert_eq!(w.wielded().0, next);
+        assert_ne!(first, next);
+        // And after the last one the hand is empty.
+        make(&mut w, id, WeaponMove::Cast);
+        assert_eq!(w.wielded().0, None);
+    }
+
+    #[test]
+    fn a_crossbow_let_off_close_throws_its_target_back() {
+        let (w, id, _) = until_hit(
+            ItemKind::Crossbow,
+            WeaponMove::PointBlank,
+            ActorKind::StoneWarden,
+            (2, 0),
+        );
+        assert!(w.must_load());
+        // A stone warden is too heavy to go anywhere.
+        assert_eq!(w.actor(id).pos, HERE.offset(2, 0));
+        let mut w = armed(ItemKind::Crossbow, 1);
+        let far = foe(&mut w, ActorKind::Wight, 3, 0);
+        assert!(w.move_barred(far, WeaponMove::PointBlank).is_some());
+        assert!(w.move_barred(far, WeaponMove::BracedShot).is_none());
+        let bow = w.wielded().0.unwrap();
+        w.items[bow.0 as usize].fuel = 0;
+        let why = w.move_barred(far, WeaponMove::BracedShot);
+        assert_eq!(why, Some(crate::shooting::words().not_ready.clone()));
+    }
+
+    #[test]
+    fn the_new_blows_land_where_they_say() {
+        for (weapon, m, part) in [
+            (ItemKind::Falchion, WeaponMove::Lop, Location::Arms),
+            (ItemKind::Quarterstaff, WeaponMove::LegSweep, Location::Legs),
+            (ItemKind::Estoc, WeaponMove::FindTheJoint, Location::Body),
+        ] {
+            let (w, id, _) = until_hit(weapon, m, ActorKind::Wight, (1, 0));
+            let (at, state) = w
+                .creature_parts(id)
+                .into_iter()
+                .find(|(_, s)| *s != PartState::Whole)
+                .unwrap();
+            assert_eq!(at, part, "{m:?}");
+            assert!(m != WeaponMove::Lop || state == PartState::Maimed);
+        }
+        let (w, id, _) = until_hit(
+            ItemKind::Flail,
+            WeaponMove::ChainWrap,
+            ActorKind::Wight,
+            (1, 0),
+        );
+        assert!(w.is_open(id));
     }
 
     #[test]
@@ -1017,7 +1127,7 @@ mod tests {
             let runs: Vec<_> = ItemKind::ALL
                 .iter()
                 .copied()
-                .filter(|k| k.weapon().is_some_and(|w| !w.ranged) && !moves_of(*k).is_empty())
+                .filter(|k| !moves_of(*k).is_empty())
                 .map(|weapon| {
                     s.spawn(move || {
                         let mut line = format!("{:<17}", weapon.name());
@@ -1064,7 +1174,14 @@ mod tests {
             let mut w = armed(weapon, seed);
             // One who can tell what is coming.
             rate(&mut w, Skill::Detection, 6);
-            for (kind, (dx, dy)) in kinds.iter().zip([(3, 0), (-3, 1), (0, 3)]) {
+            for (kind, (dx, dy)) in kinds
+                .iter()
+                .zip(if weapon.weapon().is_some_and(|w| w.ranged) {
+                    [(7, 0), (-7, 1), (6, 3)]
+                } else {
+                    [(3, 0), (-3, 1), (0, 3)]
+                })
+            {
                 let id = foe(&mut w, *kind, dx, dy);
                 w.actors[id.0 as usize].next_time = 0;
             }
@@ -1115,9 +1232,9 @@ mod tests {
                     let use_it = match m {
                         Lunge => !threat,
                         PartingCut | SlipPast => threat,
-                        Throw => false,
                         DriveBack | SendFlying => coming && !firm,
-                        RingingBlow | GroundShaker if coming => true,
+                        RingingBlow => coming,
+                        GroundShaker if coming => true,
                         GroundShaker | FullCircle => near.len() > 1 && !threat,
                         WideCut | RunThrough => !threat && w.struck_by(f, m.rule().takes).len() > 1,
                         Hook => !open && !threat && !firm && w.player().stamina >= 5,
@@ -1125,7 +1242,24 @@ mod tests {
                         Fell => !open && !threat && !w.is_maimed(f, Location::Legs),
                         BoneBreaker => !threat && w.player().stamina >= 6,
                         HalfSword => !open && !threat,
-                        _ => false,
+                        LegSweep => !threat && !firm && !w.is_maimed(f, Location::Legs),
+                        Lop => !open && !threat && !w.is_maimed(f, Location::Arms),
+                        ChainWrap => !open && !threat && !firm && w.player().stamina >= 5,
+                        FindTheJoint | SpikeSide => {
+                            let armour = w.combat_stats(f).map_or(0, |c| c.armour);
+                            !open && !threat && armour >= 3
+                        }
+                        Cast => !threat && near.is_empty(),
+                        PointBlank => !threat,
+                        HeadStone => coming,
+                        BracedShot | FullDraw | LongWhirl => {
+                            !threat
+                                && near.is_empty()
+                                && w.player().pos.distance(w.actor(f).pos) > 3
+                        }
+                        Skewer | TwoArrows => !threat && w.struck_by(f, m.rule().takes).len() > 1,
+                        SnapShot => threat,
+                        Throw => false,
                     };
                     if use_it && can(f, m) {
                         return hit(f, Blow::Move(m));
@@ -1150,6 +1284,14 @@ mod tests {
                 Some(d) if !turns => Action::Move(d),
                 _ => Action::Guard,
             };
+        }
+        if w.wielded().1.ranged {
+            let nearest = foes
+                .iter()
+                .copied()
+                .filter(|f| w.can_aim_at(*f))
+                .min_by_key(|f| here.distance(w.actor(*f).pos));
+            return nearest.map_or(Action::Guard, |f| hit(f, Blow::Shot));
         }
         if let Some(open) = near.iter().find(|f| w.is_open(**f)) {
             let heavy = w.player().stamina >= 6;

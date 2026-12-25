@@ -43,9 +43,38 @@ pub struct WeaponStats {
     /// Strikes two tiles away, and at whatever steps up to its wielder.
     #[serde(default)]
     pub reach: bool,
-    /// Shoots: uses Marksmanship and needs arrows.
+    /// Strikes three tiles away, and at whatever comes within two.
+    #[serde(default)]
+    pub long: bool,
+    /// Taken off a blow at something right beside its wielder, which is
+    /// inside the point.
+    #[serde(default)]
+    pub close: i32,
+    /// Damage it adds with both hands on it, for one that can be swung
+    /// with either one or two.
+    #[serde(default)]
+    pub both: i32,
+    /// Strength it asks for: each point short is 1 off the attack.
+    #[serde(default)]
+    pub strong: u8,
+    /// Goes round a shield.
+    #[serde(default)]
+    pub round: bool,
+    /// Shoots: uses Marksmanship and needs something to shoot.
     #[serde(default)]
     pub ranged: bool,
+    /// What it shoots, where that is not arrows.
+    #[serde(default)]
+    pub shoots: Option<ItemKind>,
+    /// Tiles it shoots without a penalty, and tiles for each point off
+    /// beyond that.
+    #[serde(default = "a_bowshot")]
+    pub range: (i32, i32),
+    /// Time to make it ready again after a shot, in hundredths of a turn.
+    /// A weapon that has any shoots with its own strength and not with
+    /// that of whoever holds it.
+    #[serde(default)]
+    pub load: u32,
     /// Quick in the hand: Agility serves as well as Strength, to hit and
     /// to parry.
     #[serde(default)]
@@ -68,6 +97,32 @@ fn a_turn() -> u32 {
     100
 }
 
+fn a_bowshot() -> (i32, i32) {
+    (5, 3)
+}
+
+impl WeaponStats {
+    /// How many tiles off it strikes.
+    pub fn tiles(&self) -> i32 {
+        match (self.long, self.reach) {
+            (true, _) => 3,
+            (_, true) => 2,
+            _ => 1,
+        }
+    }
+
+    /// What it shoots, if it shoots.
+    pub fn ammunition(&self) -> Option<ItemKind> {
+        self.ranged.then(|| self.shoots.unwrap_or(ItemKind::Arrows))
+    }
+
+    /// What the distance takes off a shot.
+    pub fn too_far(&self, tiles: i32) -> i32 {
+        let (free, step) = self.range;
+        ((tiles - free).max(0) + step - 1) / step
+    }
+}
+
 const fn weapon(damage: i32, edge: Edge) -> WeaponStats {
     WeaponStats {
         damage,
@@ -77,7 +132,15 @@ const fn weapon(damage: i32, edge: Edge) -> WeaponStats {
         parry: 0,
         to_hit: 0,
         reach: false,
+        long: false,
+        close: 0,
+        both: 0,
+        strong: 0,
+        round: false,
         ranged: false,
+        shoots: None,
+        range: (5, 3),
+        load: 0,
         light: false,
         aim: 0,
         pierce: 0,
