@@ -535,6 +535,11 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The sky tells of tomorrow, 25 December 2026 (save 87)
+
+- **The weather of a day matters** (rain drowns sound and fills low places, fog shuts in sight, wind eats torches), and nobody could plan for it. Whoever climbs a tree in the afternoon or at dusk now reads the next day's weather off the sky (`signs_of_tomorrow` in `treetop.rs`, `tomorrow` in `data/text/bushcraft.ron`).
+- **It is always right.** The weather of a day is settled by the seed, and a sign that lies would only send people back up the tree. The price is the climb: 60 turns, 4 stamina and the odd fall.
+
 ### Smoke and dew, 25 December 2026 (save 87)
 
 - **A fire of the looter's own burned without a sign of it above.** It now smokes as the hearths of the village do, and throws sparks. The smoke leans further on a windy day (`Life::Smoke` in the front end's `airs.rs`).

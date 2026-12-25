@@ -1,7 +1,8 @@
 //! Up a tree. In the woods nobody sees further than the next trunk, so a
 //! looter goes up one: an oak or a pine, by day, with no more on the back
 //! than they can climb with. From the top they see over the crowns the
-//! small places round about, roofs, water and what is feeding in the open.
+//! small places round about, roofs, water and what is feeding in the open,
+//! and late in the day what the sky says of tomorrow.
 //!
 //! The work itself is [`crate::bushcraft::Work::Climb`]. The numbers are
 //! in `data/bushcraft.ron`, the words in `data/text/bushcraft.ron`.
@@ -13,6 +14,7 @@ use crate::entity::StructureKind;
 use crate::field::SURFACE;
 use crate::geom::GridPos;
 use crate::homes::HomePart;
+use crate::light::{day_phase, DayPhase};
 use crate::road::Weather;
 use crate::rules::Skill;
 use crate::tile::{Growth, Tile};
@@ -45,6 +47,17 @@ pub(crate) struct TreeWords {
     water: String,
     /// More than one of each of [`BEASTS`].
     several: [String; 6],
+    tomorrow: Signs,
+}
+
+/// How the next day's weather shows in the sky.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Signs {
+    clear: String,
+    rain: String,
+    fog: String,
+    wind: String,
 }
 
 /// The animals that are told of from up there.
@@ -159,6 +172,22 @@ impl World {
                 .replace("{what}", &format!("{} and {last}", lines.join(", "))),
         };
         events.push(Event::Message(line));
+        events.extend(self.signs_of_tomorrow().map(Event::Message));
+    }
+
+    /// What the sky says of the next day, once this one is far enough gone.
+    fn signs_of_tomorrow(&self) -> Option<String> {
+        if !matches!(day_phase(self.turn()), DayPhase::Afternoon | DayPhase::Dusk) {
+            return None;
+        }
+        let t = &crate::bushcraft::tree_words().tomorrow;
+        let sign = match self.weather_on(self.today() + 1) {
+            Weather::Clear => &t.clear,
+            Weather::Rain => &t.rain,
+            Weather::Fog => &t.fog,
+            Weather::Wind => &t.wind,
+        };
+        Some(sign.clone())
     }
 }
 
@@ -168,6 +197,7 @@ mod tests {
     use crate::action::Action;
     use crate::bushcraft::Work;
     use crate::region::MemoryShelf;
+    use crate::schedule::TURN;
     use crate::wild::{self, tests::abroad};
     use crate::world::{Interaction, InteractionTarget};
     use crate::Dir8;
@@ -234,6 +264,26 @@ mod tests {
         for (what, p) in near.iter().filter(|(_, p)| here.distance(*p) > 5) {
             assert!(told.contains(what.as_str()), "{what} at {p:?}: {told}");
         }
+    }
+
+    #[test]
+    fn an_afternoon_sky_tells_of_tomorrow() {
+        let mut w = wood();
+        let t = &crate::bushcraft::tree_words().tomorrow;
+        let signs = [&t.clear, &t.rain, &t.fog, &t.wind];
+        assert_eq!(w.signs_of_tomorrow(), None, "too early to say");
+        let mut seen = std::collections::BTreeSet::new();
+        for day in 1..60 {
+            let day_long = crate::light::DAY_TURNS + crate::light::NIGHT_TURNS;
+            w.time = (day * day_long - crate::light::NIGHT_TURNS - 600) * TURN;
+            let told = w.signs_of_tomorrow().expect("late in the day");
+            // What it says is what comes.
+            w.time = (day * day_long + 60) * TURN;
+            let kind = Weather::ALL.iter().position(|k| *k == w.weather()).unwrap();
+            assert_eq!(&told, signs[kind], "day {day}");
+            seen.insert(kind);
+        }
+        assert_eq!(seen.len(), 4, "every kind of weather has its sign");
     }
 
     #[test]

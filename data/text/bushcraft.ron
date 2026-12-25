@@ -156,6 +156,13 @@
         roof: "smoke over a roof",
         water: "water shining",
         several: ("wolves", "bears", "wild boar", "elk", "a herd of deer", "a flock of sheep"),
+        // From noon on, what the sky says of the next day.
+        tomorrow: (
+            clear: "The sun is going down into nothing at all. Tomorrow will be clear.",
+            rain: "The far hills stand too close and too blue. There will be rain tomorrow.",
+            fog: "The air does not stir, and white is gathering in the low places already. Tomorrow will come up in fog.",
+            wind: "High up the clouds are combed out into long hairs, all one way. There will be a hard wind tomorrow.",
+        ),
     ),
     weave: ("Weave a withy trap", "{n} turns, out of the rods of this willow."),
     woven: "You cut the straightest rods, stick them in the turf in a ring and weave the rest round them. The second half goes better than the first.",
