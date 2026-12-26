@@ -408,7 +408,14 @@ impl IControl for HudUi {
                 c.draw_rect(area, BACKING);
                 page.outline(area, front::LINE);
                 if lines > 1 {
-                    page.paragraph(area.grow(-5.), &name, 11, front::GOLD);
+                    // The first line's baseline is the top of a paragraph.
+                    let text = front::rect(
+                        area.position.x + 5.,
+                        area.position.y + 17.,
+                        area.size.x - 10.,
+                        area.size.y - 10.,
+                    );
+                    page.paragraph(text, &name, 11, front::GOLD);
                 } else {
                     page.fit_center(area.grow(-5.), &name, 14, front::GOLD);
                 }

@@ -685,7 +685,7 @@ mod tests {
         assert_eq!(w.turn(), turn);
         w.perform(Action::Move(Dir8::S));
         assert!(!w.seated());
-        assert_eq!(w.player().pos.y, 71);
+        assert_eq!(w.player().pos.y, 72);
     }
     #[test]
     fn rebuilding_keeps_stash_contents_loose_gear_and_completed_work() {

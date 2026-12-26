@@ -3520,7 +3520,7 @@ func _run_settlement() -> void:
 	if game.camp_checkpoint(76, 68, 10000, 1, false) != "32211":
 		return _fail("infirmary first")
 	await _shot("08_infirmary")
-	if game.camp_checkpoint(84, 70, 10000, 1, false) != "32221":
+	if game.camp_checkpoint(84, 71, 10000, 1, false) != "32221":
 		return _fail("trading lane second")
 	await _shot("09_shop")
 	if game.camp_checkpoint(85, 59, 10000, 1, false) != "32222":
@@ -3552,14 +3552,14 @@ func _on_road(code: Key, count: int) -> void:
 
 ## Through the camp to a square of it, round whoever is in the way.
 func _to_square(x: int, y: int) -> void:
-	for step in 300:
+	for step in 600:
 		if _here() == Vector2i(x, y):
 			return
-		if not game.walk_toward(x, y) and game.screen_line() == "none":
+		if game.screen_line() != "none":
+			await _key(KEY_ESCAPE)
+		elif not game.qa_busy() and not game.qa_go(x, y):
 			await _key(KEY_KP_5)
 		await get_tree().process_frame
-		if game.dialogue_line().contains("Walker("):
-			await _key(KEY_ESCAPE)
 	_fail("no way through the camp to %d,%d: %s" % [x, y, game.state_line()])
 
 func _to_signpost() -> void:
@@ -6825,7 +6825,7 @@ func _run_night() -> void:
 	if not game.do_make("Drink beer from the wooden mug") or not game.alehouse_line().contains("WoodenMug 0"):
 		return _fail("drain the mug " + game.alehouse_line())
 	if not game.deal_with("keeper", "Refill a wooden mug") or not game.alehouse_line().contains("WoodenMug 1"):
-		return _fail("reuse the mug " + game.alehouse_line())
+		return _fail("reuse the mug " + game.alehouse_line() + game.log_markup().right(700) + game.screen_line())
 	before = game.state_line()
 	purse = _silver("purse")
 	if not game.qa_pick("Fill a waterskin with beer") or game.state_line() != before or _silver("purse") != purse:

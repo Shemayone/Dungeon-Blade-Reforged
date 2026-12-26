@@ -28,8 +28,8 @@ static func run(test: Node) -> void:
 	var before: String = game.state_line()
 	if not game.do_in_reach("Talk"):
 		return test._fail("The cook answers.")
-	if game.state_line() != before or not game.log_markup().contains("cook:"):
-		return test._fail("A word with the cook. " + game.state_line())
+	if game.state_line() != before or not game.log_markup().contains("Cook: "):
+		return test._fail("A word with the cook. " + game.log_markup())
 
 	# Nothing stands on the first day, and there is no work yet.
 	line = game.palisade_line("")
@@ -40,9 +40,8 @@ static func run(test: Node) -> void:
 		return test._fail("There is no timber yet.")
 
 	# On the third day there is.
-	for day in 2:
-		game.camp_life_line("at 100")
-	game.camp_life_line("at 110")
+	for turn in [200, 100, 110]:
+		game.camp_life_line("at %d" % turn)
 	game.camp_life_line("by 104,92")
 	await test._shot("04_the_works")
 	var purse: int = test._silver("purse")

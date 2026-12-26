@@ -62,12 +62,12 @@
             (at: 4600, to: (132, 65), does: Sleep),
         ]),
         (id: "guard", looks: ["man_at_arms"], from: (112, 103), day: [
-            (at: 10, to: (112, 95), does: Guard, left: true),
+            (at: 10, to: (112, 94), does: Guard, left: true),
             (at: 3640, to: (108, 76), does: Eat),
             (at: 4400, to: (112, 103), does: Sleep),
         ]),
         (id: "watchman", looks: ["torchbearer"], from: (130, 61), day: [
-            (at: 3560, to: (112, 95), does: Guard, left: true),
+            (at: 3560, to: (112, 94), does: Guard, left: true),
             (at: 8480, to: (130, 61), does: Sleep),
         ]),
         // ---- the ring ----

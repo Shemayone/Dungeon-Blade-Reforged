@@ -556,9 +556,9 @@ mod tests {
         w.time = 70 * crate::schedule::TURN;
         assert!(w.walkers().iter().any(|w| w.activity == Activity::Water));
         assert!(!w.walkers().iter().any(|w| w.activity == Activity::Mug));
-        w.player_mut().pos = pos(96, 62);
-        w.refresh_sight();
         for (x, activity, line) in [(95, Activity::Mug, "mug"), (98, Activity::BeerSkin, "beer")] {
+            w.player_mut().pos = pos(if x == 95 { 96 } else { 97 }, 62);
+            w.refresh_sight();
             let at = pos(x, 62);
             let customer = w.walkers().into_iter().find(|w| w.pos == at);
             let customer = customer.unwrap_or_else(|| panic!("{at:?}: {:?}", w.walkers()));
