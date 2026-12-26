@@ -1,4 +1,4 @@
-DUNGEON BLADE REFORGED, version 0.82
+DUNGEON BLADE REFORGED, version 0.83
 ====================================
 
 A turn-based game of robbing the old barrows on a haunted moor. You are
@@ -41,15 +41,19 @@ Tiles that glow red are about to be struck, by a foe or by a trap: step
 off them. Press 3 and 4 for the moves of the weapon in your hand.
 Ratings are raised by trainers, for silver. Press U for your leads.
 
-Returning from 0.8 or 0.81
---------------------------
+Unknown potions lie in the graves. Drink one, taste it, throw it, or pay
+the witch to name it. Which is which changes with every new game.
+
+Returning from an older version
+-------------------------------
 Choose Continue to load your old game. Make a copy of the save folder
-first if you may want to go back: the new game writes save format 89,
+first if you may want to go back: the new game writes save format 93,
 which older versions cannot read.
 
-Unspent development points become 100 silver each, held by the fence.
-Burial fields you have visited keep their layout. The others, and the
-open country, are made the new way.
+The camp has a new layout: look for the painted signs. Burial fields
+you have visited keep their layout. The others are made the new way.
+Coming from 0.8 or 0.81, unspent development points become 100 silver
+each, held by the fence.
 
 Keys
 ----

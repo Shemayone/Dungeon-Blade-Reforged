@@ -8,7 +8,7 @@ A remake of [Dungeon Blade](https://github.com/Shemayone/Dungeon-Blade-old-GML-p
 
 ## Playing
 
-Read [what’s new in 0.82](tools/release/notes/v0.82.md), including what happens to older saves.
+Read [what’s new in 0.83](tools/release/notes/v0.83.md), including what happens to older saves.
 
 Download the latest build from [Releases](https://github.com/Shemayone/Dungeon-Blade-Reforged/releases). Choose the ZIP ending in `-windows.zip` or `-linux.zip`. Unzip it anywhere and start `DungeonBlade.exe` (Windows) or `DungeonBlade.x86_64` (Linux). Nothing needs installing. `PLAYING.txt` in the zip says the same, with the first steps and where saves are kept.
 
@@ -18,7 +18,7 @@ The game starts fullscreen on first launch. Choose a window size under **Options
 
 Saves and settings are kept in `%APPDATA%\Godot\app_userdata\Dungeon Blade\` on Windows and `~/.local/share/godot/app_userdata/Dungeon Blade/` on Linux. The game saves when you go to the menu or quit, and there is one living looter at a time.
 
-The source build writes save version **89** and loads saves from version 48 onward.
+The source build writes save version **93** and loads saves from version 48 onward.
 
 ## Starting a looter
 
@@ -38,13 +38,13 @@ Type a name or choose **Reroll**. Press Enter or click **Begin** to [set out for
 
 **Radnar the Redhair** [walks up to you in camp](docs/play/radnar-approach.png). Pay 10 silver for a guided trip to the barrows or decline for free. His [first lesson](docs/play/radnar.png) explains what you’re after, how to move and how to use **X** and the mouse. He points out dangers as you reach them. Click him in the field to go over a lesson or press **F4** to review the ones you’ve heard, even after you part.
 
-For free advice, find Radnar just east of the red alehouse door after you decline or finish the trip. Ask about learning rites, the price of magic or who can help you in camp. During a lesson, click him in camp to ask the same questions.
+For free advice, find Radnar beside the alehouse after you decline or finish the trip. Ask about learning rites, the price of magic or who can help you in camp. During a lesson, click him in camp to ask the same questions.
 
 Loading an older save? If you’re out in the field, he’ll wait until you get back. The game keeps paid lessons and recorded refusals. Some older saves recorded a refusal the same way as an invitation you never got. In that case he may ask once more.
 
 **[Read the clock](docs/play/clock-midday.png)** at the top of the screen. Each day starts in early morning and ends just before dawn. The sun and moon show how far the day or night has gone. At dusk the light fades. By evening the moor is dark. Trail times are shown in hours and minutes.
 
-**Sleep in your tent** by clicking the bed on the left or using **X** beside it. Confirm to sleep until dawn for free and regain stamina. Stop any bleeding first. Camp provides food and water. Away from camp, keep rations and water in your pack for dawn. Hunger halves your stamina pool and thirst makes checks harder.
+**Sleep in your tent** by clicking your bed or using **X** beside it. Confirm to sleep until dawn for free and regain stamina. Stop any bleeding first. Camp provides food and water. Away from camp, keep rations and water in your pack for dawn. Hunger halves your stamina pool and thirst makes checks harder.
 
 **Light wounds heal in one day.** Sleep, travel and exploring all count. Press **T** to bandage a wound. Success lifts a light wound’s penalty at once and halves its remaining healing time. A serious wound needs treatment. After three days it becomes a bandaged light wound and closes twelve hours later. Press **C** to see [both recovery dates](docs/play/dressed-wounds.png).
 
@@ -52,11 +52,13 @@ Loading an older save? If you’re out in the field, he’ll wait until you get 
 
 Buy a beer in a wooden mug and press **B** to drink it. Keep the mug for a cheaper refill. Bring an empty waterskin for four servings of beer or free water. The keeper has a wash tub if you want to pour out spare water. You can also use **B** beside the camp well for free water. Check your supplies before setting out. Skins stay empty until you fill them, and beer lifts your spirits but leaves you thirsty.
 
-Passing burglars stop for a drink, fill their skins and turn in at the inn or in their own tents after dark. **Drink and dice** takes an hour. You can leave the table and keep playing. Choose a bed or the fireside to sleep until dawn.
+Passing burglars stop for a drink, fill their skins and turn in at their own tents after dark. **Drink and dice** takes an hour. You can leave the table and keep playing. Take a bed or a place by the fire for the night at the bar, or sleep in your own tent.
 
-The camp is a tent town on the road: the smith, the outfitter, the fence, the bonesetter, the witch, the old diggers who sell the way to new fields, the hiring post and the alehouse. Walk into a tent to trade. Leave by the south flap and take the trail at the signpost to the field of mounds.
+The camp is a tent town in half a circle below a bog: the smith, the outfitter, the fence, the bonesetter, the witch, the old diggers who sell the way to new fields, the hiring post and the alehouse. A painted sign hangs by every trade. Walk into a tent to trade. The signpost at the south gate opens the map of the country, or walk out over the moor in any direction.
 
-![The looters' tent town at dusk, lamps lit along the road](docs/play/camp.webp)
+Carts bring goods up the east road, fighters practise in the ring, and from the third day a palisade goes up. Aldith Crane at the timber pays a silver for a shift of four hours and a little for every stake you bring.
+
+![A cart unloading in the yard of the camp, the fighting ring beside it](docs/play/camp.webp)
 
 Look for [Varashi](docs/play/varashi.png), the half-orc with the sword, beside the hiring board. She’ll teach **Melee** and **Dodge** for silver, up to 3, or join your party for a daily wage and a share of sales. Everybody with a trade teaches something: ask them. You can learn one skill and raise one attribute per camp visit. Past 3 you need a master, and some of those have to be found first. If you want a lesson and a travelling companion, train before you hire her.
 

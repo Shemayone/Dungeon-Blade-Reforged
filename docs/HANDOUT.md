@@ -535,6 +535,14 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Preparing 0.83, 26 December 2026 (save version 93)
+
+Petr asked for the 0.83 release. It holds everything merged after 0.82, pull requests 205 to 212. The crates are 0.83.0, Godot shows 0.83 and the Windows file and product versions are 0.83.0.0. The save format stays at 93, and one save is kept under the tag name v0.83 beside the four older ones, which are unchanged. No rule changed.
+
+- **The notes lead with bodies, potions and the camp,** which is what a player meets first, and name the changed answers of the cairns after them.
+- **The readme** was still describing the camp before PR 208. Its directions and its picture of the camp were brought up to date.
+- **A trial build on both platforms comes before the tag.** The tag publishes, so Petr makes it.
+
 ### Potions nobody has named, and more to carry, 26 December 2026 (save version 93)
 
 Petr: "Can we add more consumables and potion system. With unknown potions findable in vials or potion flasks".
