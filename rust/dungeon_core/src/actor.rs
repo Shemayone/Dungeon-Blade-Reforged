@@ -4,7 +4,7 @@
 //! [`crate::World`]. The player is always the first actor.
 
 use crate::ai::{Mind, State};
-use crate::entity::ItemId;
+use crate::entity::{EquipSlot, ItemId};
 use crate::geom::GridPos;
 use crate::rules::Character;
 use crate::wound::Health;
@@ -252,7 +252,8 @@ pub struct Actor {
     pub name: String,
     pub pos: GridPos,
     pub facing_right: bool,
-    pub equipment: [Option<ItemId>; 8],
+    #[serde(with = "crate::clothes::slots")]
+    pub equipment: [Option<ItemId>; EquipSlot::COUNT],
     pub character: Character,
     /// Stamina left, out of the character's pool.
     pub stamina: i32,
@@ -311,7 +312,7 @@ impl Actor {
             name: String::new(),
             pos,
             facing_right: true,
-            equipment: [None; 8],
+            equipment: [None; EquipSlot::COUNT],
             stamina: character.stamina_pool(),
             rest: 0,
             character,

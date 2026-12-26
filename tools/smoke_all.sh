@@ -127,6 +127,7 @@ SECOND=(
   "below below below 7"
   "camp_life camp_life camp_life 7"
   "wanderers wanderers wanderers 7"
+  "clothes clothes clothes 7"
   "gate gate gate 7"
   "riddles riddles riddles 7"
   "story story story 7"

@@ -44,12 +44,13 @@ static func run(test: Node) -> void:
 	# The helm lights the way by itself, and can be covered.
 	for name in ["torch", "oil lamp"]:
 		game.qa_take_away(name)
-	var worn := [["lampbearer's helm", "helm_lamp"], ["mourner's hood", "helm_hood"],
-		["crown of the low door", "helm_crown"]]
+	var worn := [["lampbearer's helm", "helm_lamp", "LampbearersHelm"],
+		["mourner's hood", "helm_hood", "MournersHood"],
+		["crown of the low door", "helm_crown", "CrownOfTheLowDoor"]]
 	for n in worn.size():
 		await test._menu_of(worn[n][0])
 		await test._choose("Put it on")
-		if not game.dress_line().contains(worn[n][1]):
+		if not game.dress_line().contains(worn[n][2]):
 			return test._fail("%s is not to be seen: %s" % [worn[n][0], game.dress_line()])
 		await test._key(KEY_ESCAPE)
 		if n == 0 and not game.has_light():

@@ -1068,6 +1068,7 @@ impl World {
         if hurt > 0 {
             modifiers.push(Modifier::new("wounds", -hurt));
         }
+        modifiers.extend(self.nailed_soles());
         self.player_mut().stamina -= effort;
         self.toiling = true;
         if self.traps[id].lid_shut {

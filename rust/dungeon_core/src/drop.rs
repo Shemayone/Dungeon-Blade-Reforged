@@ -101,6 +101,7 @@ impl World {
         if self.sight().brightness(self.player().pos) == 0 || self.blinded() {
             out.push(Modifier::new("darkness", -3));
         }
+        out.extend(self.nailed_soles());
         out
     }
 

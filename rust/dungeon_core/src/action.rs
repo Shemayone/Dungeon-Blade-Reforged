@@ -816,13 +816,13 @@ impl World {
             _ => (Sound::Step, loud::WALK),
         };
         let sound = if rides { Sound::Hooves } else { sound };
-        let mut loudness = loudness + self.mail_worn() + self.hooves_loud();
+        let mut loudness = loudness + self.worn_loud() + self.hooves_loud();
         // Spore lung coughs at every step.
         if self.player().health.spore_lung {
             loudness += crate::roster::SPORE_NOISE;
         }
         if burden != crate::carry::Burden::Unburdened {
-            loudness = loudness.max(crate::carry::BURDENED_STEP + self.mail_worn());
+            loudness = loudness.max(crate::carry::BURDENED_STEP + self.worn_loud());
         }
         if !self.leaves_no_mark() {
             self.make_noise(target, loudness, sound, ActorId::PLAYER, true, events);
@@ -2262,9 +2262,11 @@ mod tests {
         assert_eq!(w.player().stamina, w.player().character.stamina_pool());
         assert_eq!(worn(&w, EquipSlot::MainHand), Some(ItemKind::Sword));
         assert_eq!(worn(&w, EquipSlot::OffHand), Some(ItemKind::Shield));
-        // The mail takes the place of the common tunic.
+        // The mail goes over the common tunic, and a surcoat over that.
         assert_eq!(worn(&w, EquipSlot::Body), Some(ItemKind::ChainmailCoat));
-        assert_eq!(worn(&w, EquipSlot::Feet), Some(ItemKind::Sandals));
+        assert_eq!(worn(&w, EquipSlot::Under), Some(ItemKind::LinenTunic));
+        assert_eq!(worn(&w, EquipSlot::Over), Some(ItemKind::Surcoat));
+        assert_eq!(worn(&w, EquipSlot::Feet), Some(ItemKind::LeatherBoots));
         let torches = carried_kinds(&w)
             .iter()
             .filter(|k| **k == ItemKind::Torch)
@@ -2286,7 +2288,9 @@ mod tests {
         // No background: the common kit and nothing in the hands.
         let w = World::new_practice(3, "Nobody", crate::rules::Character::default(), None);
         assert_eq!(worn(&w, EquipSlot::MainHand), None);
-        assert_eq!(worn(&w, EquipSlot::Body), Some(ItemKind::LinenTunic));
+        assert_eq!(worn(&w, EquipSlot::Body), None);
+        assert_eq!(worn(&w, EquipSlot::Under), Some(ItemKind::LinenTunic));
+        assert_eq!(worn(&w, EquipSlot::Feet), Some(ItemKind::Sandals));
         assert!(w.player_bag().is_some());
     }
 

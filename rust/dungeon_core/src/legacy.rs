@@ -440,6 +440,7 @@ impl World {
         character: Character,
         background: Option<Background>,
     ) {
+        self.remember_the_look();
         // The new looter, in the bed the last one left.
         let bed = self.camp_bed.unwrap_or(self.player().pos);
         let mut looter = Actor::new(ActorKind::Looter, bed, self.time);

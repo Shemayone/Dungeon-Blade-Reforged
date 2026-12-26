@@ -5,6 +5,7 @@ use dungeon_core::{Background, GridPos, World};
 use godot::{classes::CanvasItem, prelude::*};
 
 use crate::art::{background_slug, Art, Pose};
+use crate::figure::person;
 use crate::paint::TILE;
 
 type Bounds = (i32, i32, i32, i32);
@@ -109,11 +110,12 @@ impl Art {
             };
             self.blit_sheet(c, &format!("camp/{}", s.look), frame, origin, left);
         } else if sits {
-            let path = format!("camp/seated_{}", s.look);
+            let path = format!("camp/seated_{}", person(s.look, s.n as u64));
             self.blit_sheet(c, &path, (own / 3) % 2, origin, left);
         } else if class(s.look).is_some() {
             let pose = if hits { Pose::Strike } else { Pose::Idle };
-            self.player(c, origin, s.facing_right, own, Some(s.look), pose);
+            let look = person(s.look, s.n as u64);
+            self.player(c, origin, s.facing_right, own, Some(&look), pose);
         } else {
             let path = format!("creatures/{}", s.look);
             let frame = if hits { 2 } else { (own / 3) % 2 };
