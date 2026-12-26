@@ -5866,8 +5866,8 @@ func _run_hud() -> void:
 	await _shot("473_bars_hands_and_minimap")
 	var dress: String = game.dress_line()
 	print("dressed: ", dress)
-	if not dress.begins_with("thief_bare") or not dress.contains("held_dagger"):
-		return _fail("the thief is drawn bare with the dagger in hand: " + dress)
+	if not dress.begins_with("~man_") or not dress.contains("held_dagger"):
+		return _fail("the thief is laid together with the dagger in hand: " + dress)
 	await _key(KEY_1)
 	await _key(KEY_KP_5)
 	line = game.hud_line("")

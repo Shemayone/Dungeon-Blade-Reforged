@@ -440,6 +440,7 @@ impl World {
         character: Character,
         background: Option<Background>,
     ) {
+        self.remember_the_look();
         // The new looter, in the bed the last one left.
         let bed = self.camp_bed.unwrap_or(self.player().pos);
         let mut looter = Actor::new(ActorKind::Looter, bed, self.time);
@@ -456,7 +457,6 @@ impl World {
         self.beasts_pass_on();
         self.next_listener();
         let wards = std::mem::take(&mut self.sorcery.wards);
-        self.remember_the_look();
         self.outfit(name, character, background);
         self.sorcery.wards = wards;
         // The next looter owes nothing the last one borrowed; the witch
