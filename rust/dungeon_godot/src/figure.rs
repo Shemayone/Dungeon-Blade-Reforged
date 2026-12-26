@@ -29,6 +29,10 @@ const SIDE: usize = 64;
 const FRAMES: usize = 8;
 /// Where the middle of the face is on the sheet.
 const FACE: Vector2 = Vector2::new(33., 12.);
+/// The part of the sheet that faces are cut from, for the large ones, and
+/// how much finer those are.
+const BUST: (usize, usize) = (9, 48);
+const FINER: usize = 4;
 
 /// A beat of digging: the frame of the figure it is made from, whether it
 /// bends over, and where the hand is (`digging` in tools/art/diggers.py).
@@ -392,6 +396,36 @@ impl Sheet {
         out
     }
 
+    /// Twice as fine, with the stairs along every edge cut to half steps: a
+    /// corner takes the ink of its two outer neighbours where those agree.
+    fn finer(&self) -> Sheet {
+        let (wide, high) = (self.wide, self.high());
+        let px = |x: usize, y: usize| {
+            let i = 4 * (y.min(high - 1) * wide + x.min(wide - 1));
+            &self.pixels[i..i + 4]
+        };
+        let mut out = Sheet::empty(2 * wide, 2 * high);
+        for y in 0..high {
+            for x in 0..wide {
+                let (up, down) = (px(x, y.saturating_sub(1)), px(x, y + 1));
+                let (left, right) = (px(x.saturating_sub(1), y), px(x + 1, y));
+                for (n, (v, h)) in [(up, left), (up, right), (down, left), (down, right)]
+                    .into_iter()
+                    .enumerate()
+                {
+                    let ink = if v == h && up != down && left != right {
+                        v
+                    } else {
+                        px(x, y)
+                    };
+                    let i = 4 * ((2 * y + n / 2) * 2 * wide + 2 * x + n % 2);
+                    out.pixels[i..i + 4].copy_from_slice(ink);
+                }
+            }
+        }
+        out
+    }
+
     fn texture(&self) -> Option<Gd<Texture2D>> {
         let (w, h) = (self.wide as i32, self.high() as i32);
         let data = PackedByteArray::from(self.pixels.as_slice());
@@ -413,7 +447,7 @@ fn lay_soft(under: &mut [u8], over: &[u8], head: &[bool]) {
 
 impl Art {
     /// The sheet of a made figure: `player/~…_d`, `player/~…_act`,
-    /// `camp/seated_~…`, `camp/customer_~…`, `camp/digger_~…` or
+    /// `player/face_~…`, `camp/seated_~…`, `camp/customer_~…`, `camp/digger_~…` or
     /// `creatures/rider_~…`.
     pub(crate) fn made(&self, path: &str) -> Option<Gd<Texture2D>> {
         let (place, rest) = path.split_once(MADE)?;
@@ -431,6 +465,12 @@ impl Art {
                     out.lay(&whole(n)?, (0, 0), (6 * SIDE, SIDE), (0, 0));
                     out
                 }
+            }
+            "player/face_" => {
+                let (left, side) = BUST;
+                let mut out = Sheet::empty(side, side);
+                out.lay(&whole(&rest)?, (left, 0), (side, side), (0, 0));
+                out.finer().finer()
             }
             "camp/seated_" => {
                 let mut legs = self.raw("seat", 0)?;
@@ -586,15 +626,23 @@ impl Art {
     }
 
     /// The face of a figure in a square: so many whole pixels to one of the
-    /// sheet as fit.
+    /// sheet as fit. A large one is drawn finer.
     pub(crate) fn face(&self, c: &mut Gd<CanvasItem>, figure: &str, dest: Rect2) -> bool {
-        let Some(texture) = self.sheet(&format!("player/{figure}_d")) else {
-            return false;
-        };
         let scale = (dest.size.x / 23.).floor().max(1.);
         let size = dest.size / scale;
-        let corner = (FACE - size / 2.).floor().coord_max(Vector2::ZERO);
-        c.draw_texture_rect_region(&texture, dest, Rect2::new(corner, size));
+        let mut part = Rect2::new((FACE - size / 2.).floor().coord_max(Vector2::ZERO), size);
+        let large = scale >= FINER as f32;
+        let sheet = if large {
+            part.position.x -= BUST.0 as f32;
+            part = Rect2::new(part.position * FINER as f32, part.size * FINER as f32);
+            self.sheet(&format!("player/face_{figure}"))
+        } else {
+            self.sheet(&format!("player/{figure}_d"))
+        };
+        let Some(texture) = sheet else {
+            return false;
+        };
+        c.draw_texture_rect_region(&texture, dest, part);
         true
     }
 }
@@ -712,5 +760,25 @@ mod tests {
         let over = [1, 1, 1, 254, 1, 1, 1, 254, 2, 2, 2, 255];
         lay_soft(&mut under, &over, &[true, false, true]);
         assert_eq!(under, [9, 9, 9, 255, 1, 1, 1, 255, 2, 2, 2, 255]);
+    }
+
+    #[test]
+    fn a_large_face_has_its_stairs_cut() {
+        // A slope of one ink on another, and a lone pixel, which stays.
+        let (ink, bare) = ([9, 9, 9, 255], [0, 0, 0, 0]);
+        let rows = ["#...", "##..", "###.", "...."];
+        let sheet = Sheet {
+            wide: 4,
+            pixels: rows
+                .iter()
+                .flat_map(|r| r.chars().flat_map(|c| if c == '#' { ink } else { bare }))
+                .collect(),
+        };
+        let fine = sheet.finer();
+        assert_eq!((fine.wide, fine.high()), (8, 8));
+        let at = |x: usize, y: usize| fine.pixels[4 * (y * 8 + x) + 3] == 255;
+        // The corner in the step is filled on the near side only.
+        assert!(at(2, 1) && !at(3, 0));
+        assert!(at(0, 0) && at(3, 4) && !at(7, 7));
     }
 }
