@@ -152,6 +152,9 @@ impl World {
         {
             return Err(&t.blocked);
         }
+        if let Some(taken) = self.dug_by_others(at) {
+            return Err(taken);
+        }
         if self.dug.contains(&at) {
             return Err(&t.spent);
         }

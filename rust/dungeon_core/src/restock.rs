@@ -869,13 +869,27 @@ impl World {
                 .any(|room| room.zone == zone && room.holds(pos))
     }
 
-    /// They got no further than the first accessible cache. A closed
-    /// burial is reckoned once and the abandoned share stays in it.
+    /// They got no further than the first accessible cache.
     fn partial_dig(&mut self, r: usize, m: usize) -> Raid {
         self.open_mouth(m);
         let mouth = self.mounds[m].0;
+        let Some(take) = self.skim_burial(m) else {
+            self.raid_trace(r, mouth, Raid::Fail);
+            return Raid::Fail;
+        };
+        self.rivals[r].haul += take;
+        self.expeditions.digs += 1;
+        self.raid_trace(r, mouth, Raid::Partial);
+        Raid::Partial
+    }
+
+    /// Somebody has been into the first burial of a mound and gone off with
+    /// part of it. A closed burial is reckoned once and the abandoned share
+    /// stays in it. Returns the whole silver taken.
+    pub(crate) fn skim_burial(&mut self, m: usize) -> Option<u32> {
+        let mouth = self.mounds[m].0;
         let zone = self.zone_at(mouth);
-        let first = self
+        let id = self
             .structures()
             .filter(|(_, s)| {
                 !s.gone
@@ -886,12 +900,8 @@ impl World {
                     && self.in_recorded_room(zone, s.pos)
             })
             .min_by_key(|(_, s)| (s.pos.x - mouth.x).abs() + (s.pos.y - mouth.y).abs())
-            .map(|(id, _)| id);
-        let Some(id) = first else {
-            self.raid_trace(r, mouth, Raid::Fail);
-            return Raid::Fail;
-        };
-        let burial = self.structures[id.0 as usize].burial.take().unwrap();
+            .map(|(id, _)| id)?;
+        let burial = self.structures[id.0 as usize].burial.take()?;
         let worth = self.reckoned_at(burial, self.structure(id).pos).max(2);
         let st = &mut self.structures[id.0 as usize];
         st.cache = None;
@@ -899,10 +909,7 @@ impl World {
         st.locked = false;
         let take = (worth * raids::rules().partial_percent / 100).clamp(1, worth - 1);
         self.stock(id, loot::coins((worth - take) as i32));
-        self.rivals[r].haul += take;
-        self.expeditions.digs += 1;
-        self.raid_trace(r, mouth, Raid::Partial);
-        Raid::Partial
+        Some(take)
     }
 
     /// A gang opens a mound and strips its crypt. Returns the silver it

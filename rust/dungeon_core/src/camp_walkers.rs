@@ -4,7 +4,7 @@
 
 use crate::light::{turn_of_day, DAY_TURNS, NIGHT_TURNS};
 use crate::settlement::Plot;
-use crate::{Background, Dir8, GridPos, Tile, World};
+use crate::{Background, Dir8, GridPos, World};
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::sync::OnceLock;
@@ -25,6 +25,23 @@ pub enum Activity {
     BeerSkin,
     Water,
     Sleep,
+    // Out on a burial field.
+    /// A trial pit in the open ground.
+    Dig,
+    /// At a mound's entrance, in earth and in stone.
+    Unearth,
+    Break,
+    Carry,
+    /// At the door with a torch to light.
+    Ready,
+    /// At the door while a mate is inside.
+    Mind,
+    Search,
+    Sort,
+    /// Something is moving in there.
+    Wary,
+    /// By the fire.
+    Camp,
 }
 
 struct Circuit {
@@ -236,116 +253,16 @@ pub(crate) fn class_of(route: usize) -> Background {
     }
 }
 
-#[derive(serde::Deserialize)]
-struct FieldWalks {
-    every: usize,
-    trail: Vec<(i32, i32)>,
-    barrow: Vec<(i32, i32)>,
-}
-
-fn field_walks() -> &'static FieldWalks {
-    static WALKS: OnceLock<FieldWalks> = OnceLock::new();
-    WALKS.get_or_init(|| {
-        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/field_walkers.ron");
-        let source = if cfg!(debug_assertions) && file.exists() {
-            std::fs::read_to_string(file).expect("reading data/field_walkers.ron")
-        } else {
-            include_str!("../../../data/field_walkers.ron").into()
-        };
-        let walks: FieldWalks = ron::from_str(&source).expect("data/field_walkers.ron");
-        assert!(walks.every > 0);
-        for lane in [&walks.trail, &walks.barrow] {
-            // Leave room to use the post or entrance without hailing a walker.
-            assert!(lane.len() > 1 && lane[0].1.abs() >= 3);
-            assert!(lane.windows(2).all(|s| s[1] == (s[0].0 + 1, s[0].1)));
-        }
-        walks
-    })
-}
-
 impl World {
-    /// Only generated fields have passing burglars. Keep the lanes a
-    /// function of the terrain, independent of the player's sight and
-    /// movement. An unseen walker cannot be drawn, hailed or traded with.
+    /// The other burglars in sight: the street crowd of the camp, or those
+    /// out on a burial field (`wanderers.rs`). An unseen walker cannot be
+    /// drawn, hailed or traded with.
     pub fn walkers(&self) -> Vec<CampWalker> {
-        if self.at_camp() {
-            let mut crowd = self.camp_walkers();
-            crowd.retain(|w| !self.covered(w.pos));
-            return crowd;
+        if !self.at_camp() {
+            return self.wanderers_in_sight();
         }
-        let mut crowd = Vec::new();
-        // Nor does anybody pass a lone cairn: no crew knows of it.
-        let wild = self.in_the_wild().is_some();
-        if self.player().pos.level != 0 || self.mound_info(0).is_none() || wild {
-            return crowd;
-        }
-        let walks = field_walks();
-        let posts = self.camp.trailhead.map(|p| (p, &walks.trail));
-        let mouths = self
-            .mounds()
-            .iter()
-            .step_by(walks.every)
-            .map(|&(p, _)| (p, &walks.barrow));
-        let field = self.region().map_or(0, |r| r.here);
-        let level = self.current_level();
-        let ghost = self.whisperer_in_view();
-        for (i, (anchor, lane)) in posts.into_iter().chain(mouths).enumerate() {
-            let at = |&(x, y): &(i32, i32)| anchor.offset(x, y);
-            if !lane.iter().any(|offset| self.is_visible(at(offset))) {
-                continue;
-            }
-            // The camp uses small circuit indices. Field accounts use a
-            // nonzero field number, the visit and the lane within the field.
-            let route = ((u64::from(self.camp.visit) << 24) | ((field as u64 + 1) << 12) | i as u64)
-                as usize;
-            if self.walker_recruited(route) {
-                continue;
-            }
-            let closed = |offset: &(i32, i32)| {
-                let p = at(offset);
-                !level.cell(p.x, p.y).is_some_and(|c| {
-                    matches!(c.tile, Tile::Grass { .. } | Tile::Path) && c.structures.is_empty()
-                })
-            };
-            let Some(clear) = lane
-                .split(closed)
-                .filter(|s| s.len() > 1)
-                .max_by_key(|s| s.len())
-            else {
-                continue;
-            };
-            let end = clear.len() - 1;
-            let phase = (self.turn() as usize + end / 2 + i) % (2 * end);
-            let x = phase.min(2 * end - phase);
-            let pos = at(&clear[x]);
-            if !self.is_visible(pos) {
-                continue;
-            }
-            // Step round a hand, a player or loose loot on the side away
-            // from the entrance. Wait in the lane if the shoulder is full.
-            let shoulder = pos.offset(0, clear[x].1.signum());
-            let Some(pos) = [pos, shoulder, pos.offset(-1, 0), pos.offset(1, 0)]
-                .into_iter()
-                .find(|&p| {
-                    self.is_visible(p)
-                        && Some(p) != ghost
-                        && !crowd.iter().any(|w: &CampWalker| w.pos == p)
-                        && level.cell(p.x, p.y).is_some_and(|c| {
-                            matches!(c.tile, Tile::Grass { .. } | Tile::Path) && !c.has_entities()
-                        })
-                        && self.actor_at(p).is_none()
-                })
-            else {
-                continue;
-            };
-            crowd.push(CampWalker {
-                route,
-                pos,
-                background: class_of(route),
-                facing_right: phase > 0 && phase <= end,
-                activity: Activity::Walking,
-            });
-        }
+        let mut crowd = self.camp_walkers();
+        crowd.retain(|w| !self.covered(w.pos));
         crowd
     }
 
@@ -530,7 +447,7 @@ mod tests {
                             assert_eq!(w.camp_tile(p), Some('1'));
                             assert!(beds.insert(p));
                         }
-                        Walking => (),
+                        _ => assert_eq!(current.activity, Walking),
                     }
                 }
                 assert_eq!(purchases(i, turn), paid);
@@ -650,72 +567,5 @@ mod tests {
         assert_eq!(save, postcard::to_allocvec(&w).unwrap());
         w.perform(Action::Wait);
         assert_ne!(w.camp_walkers(), crowd);
-    }
-
-    #[test]
-    fn moor_walkers_follow_clear_lanes_and_stay_out_of_the_fog() {
-        assert!(practice().walkers().is_empty());
-        let bg = Background::Thief;
-        let mut w = World::new_region_game(7, "Ansa", bg.character(), Some(bg), &mut |_| {});
-        let post = w.player().pos;
-        let first = w.walkers()[0];
-        assert!(first.route >= circuits().len());
-        assert_eq!(first.pos.y, post.y - 3);
-        assert!(w.route_to(first.pos.x, first.pos.y).is_some());
-        let mut previous = first;
-        let mut turned = false;
-        for turn in 1..=field_walks().trail.len() * 2 {
-            w.time = turn as u64 * crate::schedule::TURN;
-            let crowd = w.walkers();
-            let next = crowd[0];
-            assert_eq!(first.route, next.route);
-            assert!(next.pos.is_adjacent(previous.pos));
-            assert_ne!(next.pos, previous.pos);
-            assert_eq!(next.facing_right, next.pos.x > previous.pos.x);
-            turned |= next.facing_right != first.facing_right;
-            for (j, walker) in crowd.iter().enumerate() {
-                let p = walker.pos;
-                assert!(w.is_visible(p) && w.is_passable(p));
-                assert!(!w.current_level().cell(p.x, p.y).unwrap().has_entities());
-                assert_eq!(w.actor_at(p), None);
-                assert!(!crowd[..j]
-                    .iter()
-                    .any(|a| a.pos == p || a.route == walker.route));
-            }
-            previous = next;
-        }
-        assert!(turned);
-        let p = previous.pos;
-        w.player_mut().pos = p;
-        w.refresh_sight();
-        assert!(!w.walkers().iter().any(|a| a.pos == p));
-        w.player_mut().pos = post;
-        w.spawn_item(ItemKind::Dagger, ItemLocation::Ground(p))
-            .unwrap();
-        w.refresh_sight();
-        assert!(!w.walkers().iter().any(|a| a.pos == p));
-        let far = w
-            .mounds()
-            .iter()
-            .step_by(field_walks().every)
-            .max_by_key(|(mouth, _)| mouth.distance(post))
-            .unwrap()
-            .0;
-        w.player_mut().pos = far.offset(0, 2);
-        w.refresh_sight();
-        let far_crowd = w.walkers();
-        assert!(far_crowd.iter().any(|a| a.pos.distance(far) <= 5));
-        assert!(far_crowd
-            .iter()
-            .all(|a| a.route != first.route && w.is_visible(a.pos)));
-        w.player_mut().pos = post;
-        w.refresh_sight();
-        w.camp.visit += 1;
-        let new_visit = w.walkers()[0];
-        assert_ne!(new_visit.route, first.route);
-        w.region.as_mut().unwrap().here += 1;
-        assert_ne!(w.walkers()[0].route, new_visit.route);
-        w.player_mut().pos.level = 1;
-        assert!(w.walkers().is_empty());
     }
 }

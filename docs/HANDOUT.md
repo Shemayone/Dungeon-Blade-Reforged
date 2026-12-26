@@ -535,6 +535,21 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The burglars out on the moor, 26 December 2026 (save version 91)
+
+Petr: "Wandering npcs at cairns need some more depth, some will be digging between cairns. Some will explore cairns or dig their entrance." Until now one passer walked up and down before every fourth mound and that was all they did.
+
+- **Every second mound has somebody,** and what they are there for follows from the day and from how the mound stands. Three shut mounds of a field have a pair at the door. Of ten who stand by an open one seven explore it. Most of the others dig. A few still only pass.
+- **Diggers open five trial pits a day in the ground between the mounds,** on the lines from their own mound to its neighbours, because that is where a grave would lie that somebody wanted near the others and not seen. A pit deepens while the looter watches, stays when they go on to the next, and is slumped and wet the day after. The looter cannot dig there again.
+- **A pair at a shut door really opens it.** One digs or breaks stone and one carries the spoil to a heap. Their work goes into the same count as the looter's, so who lends a hand gets in sooner and who waits gets in for nothing. Earth takes them up to seven hours, stone under two, and part of it was done before the looter came. They work only while the looter is on that field: what happens to mounds between visits is the rival gangs' business (`restock.rs`) and stays in its balance.
+- **Those who explore go in with a torch and come out with a sack,** and can be followed down and met there. Where anything is alive below they are out again at once and watch the door from a way off.
+- **What they say is true.** Somebody who has been in names what is up and about down there and how many chambers there are. A pair says how long the door will hold. A digger may have felt the soft ground of a grave with no mound (`unmarked.rs`): a friend gives the paces and the direction, a stranger only the direction.
+- **They take little.** In one visit at most two of them come out of an unguarded, untouched mound with half the silver of its first burial. The rest stays in the box.
+- **A cairn can be had from a pair** for three to seven silver, or by staring them down (Willpower, one try). They go and dig somewhere else. Whoever signs on with the looter leaves the work to the other.
+- **After dark they sit by small fires** that can be seen across the moor and light the ground about them. They cannot be fought, as before: whoever is to be fought on the moor is a gang.
+- **Nearly all of it is read off the ground and the clock.** Saved for one visit only: who gave way, who would not, which doors they opened, and what was taken.
+- **Owed:** nothing. Petr has not said how it plays.
+
 ### A camp that is lived in, 25 December 2026 (save version 90)
 
 Petr asked "how can we refine the tent camp so it is more readable for new player and looks lived in (horses with carts arriving, loading and unloading goods, new arrivals, people hanging near ther tents or training combat in small arena)", and after that for clutter and unevenness, no palisade at first and a part of it built every day, with work on it for one silver per four hours or for wood brought, an alehouse half the size with tables in the open before it, and a rougher layout on a hexagon with the camp in the middle, a half circle with bog to the north and some tents sprawling further. Built: `camp_land.rs`, `camp_life.rs`, `palisade.rs`, their files under `data`, two files in the front end, three art scripts, two articles, the smoke scenario `camp_life`.

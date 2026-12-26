@@ -613,6 +613,8 @@ after a change to any of them.
 | `camp/buildings.png` | 64x64, each covers 2x2 tiles: fence_wagon, smithy, outfitter_stall, alehouse, rumour_table, healer_tent, witch_hut, hiring_post, player_tent, palisade_gate |
 | `camp/props.png` | 32x32: palisade_h, palisade_v, palisade_corner, anvil, barrel, crates, sacks, lantern_post_a, lantern_post_b, bench, well, hitching_post |
 | `camp/cart.png` | 192x96, from `camp_life.py`: a cart full, half full and empty, and a covered wagon, four turns of the wheel each, headed right with the shafts in front. `creatures/horse_harness.png` and `mule_harness.png` go between them |
+| `camp/diggers.png` | 64x64, from `diggers.py`: four for each background in player order. Bent over the shovel, lifting the earth, the pick raised, the pick down |
+| `surface/pits.png` | 64x64, from `diggers.py`: a trial pit at four depths with its heap, a pit of the day before, a spoil heap in three sizes |
 | `camp/life.png` | 64x64: sack, crate, cask, dummy, dummy struck, butt, weapon rack, hay, trough, washing, pot |
 | `camp/ring.png` | 64x64: sixteen posts and ropes by which neighbours they join (up 1, right 2, down 4, left 8), then four pieces of sand |
 | `camp/tables.png`, `camp/signs.png` | The tables before the alehouse, 192x64. The trade signs, 64x96, in the order of `SIGNS` |

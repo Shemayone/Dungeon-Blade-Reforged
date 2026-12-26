@@ -1535,6 +1535,17 @@
                     heading: "The crown of a field",
                     text: ["The richest mounds of a field stand together away from the trail. The [[bogwalker|bogwalkers]] keep to the outer rings around them."],
                 ),
+                (
+                    heading: "Others at work",
+                    text: [
+                        "On most days there are burglars from the camp out on a field. They are nobody's gang and want no trouble. After dark they sit by small fires.",
+                    ],
+                    list: [
+                        "Some dig trial pits in the ground between the mounds. A pit stays open for the day, and there is nothing more to be found in it.",
+                        "Some work in pairs at a shut door until it is open. Work on the same door counts together, whoever does it. For a few silver they leave the cairn to a looter, and there are looters they leave it to for nothing.",
+                        "Some go into the open ones, and can be met below. Whoever has just been in can say how many chambers there are and whether anything in them is still up and about.",
+                    ],
+                ),
             ],
             see_also: ["ways_in", "reading_a_cairn", "burials"],
         ),

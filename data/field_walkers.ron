@@ -1,8 +1,54 @@
-// One passing burglar at the trail and one for every nth mound.
-// Each lane is a row of cells relative to the signpost or barrow mouth.
-// Walk the longest clear stretch in both directions, away from the doors.
+// The burglars of the camp who are out on a burial field by themselves:
+// one at the head of the trail and one at every nth mound. Who does what
+// is read off the clock and the ground (wanderers.rs). Times are turns,
+// and those of a day run from dawn (360 turns are an hour).
 (
-    every: 4,
-    trail: [(-4,-3), (-3,-3), (-2,-3), (-1,-3), (0,-3), (1,-3), (2,-3), (3,-3), (4,-3)],
-    barrow: [(-3,3), (-2,3), (-1,3), (0,3), (1,3), (2,3), (3,3)],
+    every: 2,
+    // Those who are only passing walk up and down a row of tiles, counted
+    // from the signpost or from the mouth of the mound. They keep to its
+    // longest clear stretch, away from the doors.
+    trail: [
+        (-4, -3), (-3, -3), (-2, -3), (-1, -3), (0, -3), (1, -3), (2, -3),
+        (3, -3), (4, -3),
+    ],
+    barrow: [
+        (-3, 3), (-2, 3), (-1, 3), (0, 3), (1, 3), (2, 3), (3, 3),
+    ],
+
+    // When they set to in the morning and lay down their tools. Outside
+    // these hours they sit by a fire near their mound.
+    hours: (100, 3420),
+    // Of a hundred at a mound that stands open, so many explore it. Of all
+    // the rest, so many dig between the mounds. The others only pass.
+    explore: 70,
+    dig: 80,
+
+    // Trial pits: how many in a day, and how far from the mound at most.
+    pits: 5,
+    reach: 24,
+
+    // How many shut mounds of a field have a pair at the door. They put
+    // in a turn of work every so many turns, on earth and on stone, and
+    // some of it was done before the looter came, in percent.
+    openers: 3,
+    pace: (2, 4),
+    begun: (10, 60),
+
+    // A round of somebody who explores: at the door with the torch, under
+    // the mound, and over what they brought up. Where something moves
+    // below they are out again after `fright`.
+    round: (all: 460, ready: 40, below: 210, fright: 24, sort: 90),
+    // How many of them in one visit find a burial nobody has touched.
+    finds: 2,
+
+    // How far a fire lights the ground after dark.
+    fire_light: 4,
+    // And how far the torch of whoever is under a mound.
+    torch: 4,
+
+    // What a pair takes to leave a cairn to the looter, in tenths of
+    // silver: from a friend, from a stranger, and more for every tier.
+    claim: (20, 40, 10),
+    // Staring them down instead: for a friend, for a stranger.
+    stare: (Standard, Hard),
 )

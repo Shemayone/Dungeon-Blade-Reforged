@@ -28,6 +28,8 @@ pub enum Subject {
     Advice,
     More,
     Raids(usize),
+    /// What somebody out on a field is at.
+    Work,
 }
 
 #[derive(Deserialize)]
@@ -172,7 +174,10 @@ impl World {
                     .replace("{trade}", w.background.name())
             }
             Activity::Sleep => &book().sleeper,
-            other => &book().customers[&other].0,
+            other => match self.work_words(&w) {
+                Some((caption, _)) => caption,
+                None => &book().customers[&other].0,
+            },
         };
         line.replace("{trade}", w.background.name())
             .replace("{name}", &self.walker_name(w.route))
@@ -186,6 +191,9 @@ impl World {
     }
 
     fn walker_greeting(&self, w: crate::CampWalker) -> String {
+        if let Some((_, line)) = self.work_words(&w) {
+            return line.into();
+        }
         let b = book();
         b.customers
             .get(&w.activity)
@@ -474,27 +482,39 @@ impl World {
                 let route = walker.route;
                 let own = self.walker_manner(&walker);
                 let (friendly, _) = self.visitor(bg);
+                let partner = crate::burglars::Partner::Walker(self.camp.visit, route);
+                let work = self.work_question(&walker);
+                if *subject == Subject::Work {
+                    replies.extend(partner.claim(self.claim_question(route)));
+                    replies.push(personal(&own.ask));
+                }
                 if more || matches!(subject, Subject::Personal) {
                     if more {
-                        replies.push(personal(&own.ask));
+                        // First things first: whoever has a shovel in hand
+                        // is asked about the hole.
+                        replies.push(match work {
+                            Some(ask) => plain(ask, page(Subject::Work)),
+                            None => personal(&own.ask),
+                        });
                     }
                     if friendly {
                         replies.push(plain(&b.warning, page(Subject::Advice)));
                     }
                     if more {
-                        let who = crate::burglars::Partner::Walker(self.camp.visit, route);
-                        replies.extend(who.invitations());
+                        replies.extend(partner.invitations());
                     }
                 }
                 let line = match subject {
                     Subject::Advice if friendly => own.ahead.clone(),
                     Subject::More => self.walker_greeting(walker),
+                    Subject::Work => self.work_answer(&walker, friendly)?,
                     _ => own.answer.clone(),
                 };
                 let mood = if friendly { &b.friendly } else { &b.neutral };
+                let place = self.work_place(&walker).unwrap_or(&b.street);
                 (
                     self.walker_name(route),
-                    format!("{} · {} · {}", bg.name(), b.street, mood),
+                    format!("{} · {place} · {mood}", bg.name()),
                     Portrait::Looter(Some(bg)),
                     line,
                 )
