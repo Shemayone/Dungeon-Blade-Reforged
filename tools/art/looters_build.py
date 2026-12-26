@@ -18,6 +18,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import bodies
+import diggers
 import garments
 import grubstake
 import heroes
@@ -66,6 +67,7 @@ def on_each(fn):
 def jobs():
     yield "seat", ("whole", seat)
     yield "counter", ("whole", counter)
+    yield "digging", ("whole", diggers.tools)
     yield "skin_trunk", ("each", bodies.trunk)
     yield "skin_arms", ("each", bodies.arms)
     for face in bodies.MEN + bodies.WOMEN:

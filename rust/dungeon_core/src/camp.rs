@@ -1679,6 +1679,7 @@ impl World {
         self.plan_raids(events);
         self.start_expeditions(events);
         self.bogwalkers_turn();
+        self.wanderers_turn(self.turn(), events);
         events.push(Event::Travelled { to_camp: false });
         self.refresh_sight();
     }

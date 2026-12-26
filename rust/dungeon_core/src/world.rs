@@ -367,6 +367,7 @@ pub struct World<
     Stalls = crate::beasts::Stable,
     Works = crate::engines::Engines,
     Pales = crate::palisade::Palisade,
+    Diggers = crate::wanderers::Wanderers,
     Appearance = crate::look::Looks,
 > {
     pub levels: Vec<Level>,
@@ -681,6 +682,9 @@ pub struct World<
     pub(crate) engines: Works,
     /// How far the palisade round the camp has got. It goes with the looter.
     pub(crate) pales: Pales,
+    /// What the burglars out on this field have done on this visit
+    /// (`wanderers.rs`).
+    pub(crate) wanderers: Diggers,
     /// What the looter looks like (`look.rs`). It goes with them.
     pub(crate) looks: Appearance,
 }
@@ -837,6 +841,7 @@ impl World {
             stable: Default::default(),
             engines: Default::default(),
             pales: Default::default(),
+            wanderers: Default::default(),
             looks: Default::default(),
         }
     }

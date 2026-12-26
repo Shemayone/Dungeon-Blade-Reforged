@@ -357,6 +357,7 @@ impl World {
             self.count_act();
             self.pass_time(spent, &mut events);
             self.bogwalkers_turn();
+            self.wanderers_turn(before_turn, &mut events);
             self.wildlife_turn();
             self.finish_work(before_day);
             self.interrupt_task(&mut events);

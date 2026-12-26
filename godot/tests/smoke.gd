@@ -29,6 +29,8 @@ extends Node
 ## `--scenario=cup` finds a cup of fresh blood, learns from Radnar how it
 ## is poured, brings him elven blood in a skin and stands by while he
 ## looks for the rest of his mother's people.
+## `--scenario=wanderers` looks at the burglars out on the field: a pit
+## between the mounds, a pair at a shut door, one followed down, a night.
 ## `--scenario=camp_life` spends a day in the camp: a cart in the yard, the
 ## ring, four hours on the palisade, and over the edge onto the moor and back.
 ## `--scenario=below` sits down in the lit room, leaves a body at the three
@@ -169,6 +171,9 @@ func _ready() -> void:
 		return
 	if scenario == "cup":
 		await preload("res://tests/cup.gd").run(self)
+		return
+	if scenario == "wanderers":
+		await preload("res://tests/wanderers.gd").run(self)
 		return
 	if scenario == "clothes":
 		await preload("res://tests/clothes.gd").run(self)

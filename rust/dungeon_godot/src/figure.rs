@@ -30,6 +30,38 @@ const FRAMES: usize = 8;
 /// Where the middle of the face is on the sheet.
 const FACE: Vector2 = Vector2::new(33., 12.);
 
+/// A beat of digging: the frame of the figure it is made from, whether it
+/// bends over, and where the hand is (`digging` in tools/art/diggers.py).
+struct Dig {
+    frame: usize,
+    leans: bool,
+    fist: (usize, usize),
+}
+
+/// The spade sunk and lifted, the pick raised and brought down.
+const DIGGING: [Dig; 4] = [
+    Dig {
+        frame: 6,
+        leans: true,
+        fist: (47, 22),
+    },
+    Dig {
+        frame: 0,
+        leans: false,
+        fist: (40, 28),
+    },
+    Dig {
+        frame: 6,
+        leans: false,
+        fist: (44, 18),
+    },
+    Dig {
+        frame: 6,
+        leans: true,
+        fist: (47, 22),
+    },
+];
+
 /// A piece that is worn, its colour, and whether it is of bronze where the
 /// sheet has it of iron.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -347,6 +379,19 @@ impl Sheet {
         }
     }
 
+    /// The body above the hips goes forward and down, row by row.
+    fn leaning(&self) -> Sheet {
+        const HIP: usize = 42;
+        const DROP: usize = 4;
+        let mut out = Sheet::empty(SIDE, SIDE);
+        out.lay(self, (0, HIP), (SIDE, SIDE - HIP), (0, HIP));
+        for y in 0..=HIP - DROP {
+            let shift = ((HIP - y) as f32 * 0.16).round() as usize;
+            out.lay(self, (0, y), (SIDE - shift, 1), (shift, y + DROP));
+        }
+        out
+    }
+
     fn texture(&self) -> Option<Gd<Texture2D>> {
         let (w, h) = (self.wide as i32, self.high() as i32);
         let data = PackedByteArray::from(self.pixels.as_slice());
@@ -368,7 +413,8 @@ fn lay_soft(under: &mut [u8], over: &[u8], head: &[bool]) {
 
 impl Art {
     /// The sheet of a made figure: `player/~…_d`, `player/~…_act`,
-    /// `camp/seated_~…`, `camp/customer_~…` or `creatures/rider_~…`.
+    /// `camp/seated_~…`, `camp/customer_~…`, `camp/digger_~…` or
+    /// `creatures/rider_~…`.
     pub(crate) fn made(&self, path: &str) -> Option<Gd<Texture2D>> {
         let (place, rest) = path.split_once(MADE)?;
         let rest = format!("{MADE}{rest}");
@@ -414,6 +460,26 @@ impl Art {
                         out.lay(&figure, (20, 0), (24, 20), (i * SIDE + 20, 5));
                     }
                     out.lay(&over, (i * SIDE, 0), (SIDE, SIDE), (i * SIDE, 0));
+                }
+                out
+            }
+            "camp/digger_" => {
+                let (figure, over) = (whole(&rest)?, self.raw("digging", 0)?);
+                let mut out = Sheet::empty(4 * SIDE, SIDE);
+                for (i, dig) in DIGGING.iter().enumerate() {
+                    let (from, at) = (dig.frame * SIDE, i * SIDE);
+                    if dig.leans {
+                        let mut body = Sheet::empty(SIDE, SIDE);
+                        body.lay(&figure, (from, 0), (SIDE, SIDE), (0, 0));
+                        out.lay(&body.leaning(), (0, 0), (SIDE, SIDE), (at, 0));
+                    } else {
+                        out.lay(&figure, (from, 0), (SIDE, SIDE), (at, 0));
+                    }
+                    let body = out.clone();
+                    out.lay(&over, (at, 0), (SIDE, SIDE), (at, 0));
+                    // The hand again, over what it holds.
+                    let fist = (at + dig.fist.0, dig.fist.1);
+                    out.lay(&body, fist, (8, 8), fist);
                 }
                 out
             }
@@ -586,6 +652,7 @@ mod tests {
         assert!(worn > 40, "{worn}");
         assert_eq!(size("seat"), Some((128, 64)));
         assert_eq!(size("counter"), Some((384, 64)));
+        assert_eq!(size("digging"), Some((256, 64)));
         assert_eq!(size("rider"), Some((192, 96)));
     }
 

@@ -5,10 +5,11 @@ use crate::{
     paint::TILE,
 };
 use dungeon_core::{
-    camp_walkers::Activity,
+    camp_walkers::{Activity, CampWalker},
     data::data,
     light::{day_phase, DayPhase},
     settlement::{Plot, Site},
+    wanderers::Trace,
     GridPos, World,
 };
 use godot::{classes::CanvasItem, prelude::*};
@@ -61,6 +62,9 @@ impl Art {
             let frame = beat.wrapping_add(i as u32);
             let who = world.walker_name(walker.route);
             let look = figure::named(world, &who, Some(walker.background));
+            if self.at_work(c, &walker, &look, frame) {
+                continue;
+            }
             if walker.activity == Activity::Walking {
                 self.player(
                     c,
@@ -117,6 +121,53 @@ impl Art {
             let row = background as u32 * 6;
             self.blit_sheet(c, "camp/customers", row + frame, at, left);
         }
+    }
+
+    /// Somebody out on a burial field with a tool or a torch in hand, or
+    /// sitting down. False for those who are only passing.
+    fn at_work(&self, c: &mut Gd<CanvasItem>, w: &CampWalker, look: &str, frame: u32) -> bool {
+        let (p, left) = (at(w.pos.x, w.pos.y), !w.facing_right);
+        // Two beats bent over it, one to lift or to draw back.
+        let swing = u32::from((frame / 2) % 3 == 2);
+        let does = match w.activity {
+            // Nobody walks about under a mound without a torch.
+            Activity::Walking if w.pos.level == 1 => Activity::Search,
+            does => does,
+        };
+        let (sheet, first) = if look.starts_with(figure::MADE) {
+            (format!("camp/digger_{look}"), 0)
+        } else {
+            ("camp/diggers".to_string(), w.background as u32 * 4)
+        };
+        let bare = crate::game::bare(look);
+        match does {
+            Activity::Dig | Activity::Unearth => self.blit_sheet(c, &sheet, first + swing, p, left),
+            Activity::Break => self.blit_sheet(c, &sheet, first + 3 - swing, p, left),
+            Activity::Carry => {
+                // Both hands are on the sack.
+                self.player_dressed(c, p, w.facing_right, frame, &[&bare], Pose::Idle);
+                self.blit_sheet(c, "camp/life", 0, p, left)
+            }
+            Activity::Ready | Activity::Search | Activity::Wary => {
+                let sheets = [bare.as_str(), "held_torch"];
+                self.player_dressed(c, p, w.facing_right, frame, &sheets, Pose::Idle)
+            }
+            Activity::Sort | Activity::Camp => {
+                self.blit_sheet(c, &format!("camp/seated_{look}"), (frame / 3) % 2, p, left)
+            }
+            _ => false,
+        }
+    }
+
+    /// A pit, a spoil heap or a fire of those people.
+    pub(crate) fn trace(&self, c: &mut Gd<CanvasItem>, what: Trace, beat: u32, at: Vector2) {
+        let (sheet, frame) = match what {
+            Trace::Pit(depth) => ("surface/pits", u32::from(depth)),
+            Trace::Old => ("surface/pits", 4),
+            Trace::Heap(size) => ("surface/pits", 5 + u32::from(size)),
+            Trace::Fire => ("surface/features", 12 + beat % 2),
+        };
+        self.blit_sheet(c, sheet, frame, at, false);
     }
 
     pub(crate) fn camp_glow(
@@ -342,6 +393,30 @@ impl Art {
                     }
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::art::background_slug;
+    use dungeon_core::Background;
+
+    /// How many frames of 64 pixels a sheet holds, from its PNG header.
+    fn frames(sheet: &str) -> u32 {
+        let art = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/art/");
+        let png = std::fs::read(format!("{art}{sheet}.png")).expect("the sheet is there");
+        u32::from_be_bytes(png[16..20].try_into().unwrap()) / 64
+    }
+
+    #[test]
+    fn everybody_at_work_on_the_moor_has_a_picture() {
+        assert!(frames("camp/diggers") >= 4 * Background::ALL.len() as u32);
+        assert_eq!(frames("surface/pits"), 8);
+        for b in Background::ALL {
+            let look = background_slug(b);
+            assert!(frames(&format!("player/{look}_bare_d")) > 0);
+            assert_eq!(frames(&format!("camp/seated_{look}")), 2, "{look}");
         }
     }
 }

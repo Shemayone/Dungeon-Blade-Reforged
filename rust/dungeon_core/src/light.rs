@@ -306,6 +306,11 @@ impl World {
         if let Some((pos, radius)) = self.guest_light().filter(|l| l.0.level == here.level) {
             cast(pos, radius, LightKind::Flame);
         }
+        for (pos, radius) in self.wanderers_fires() {
+            if pos.distance(here) as i32 <= SIGHT_RADIUS + radius + DIM_RING {
+                cast(pos, radius, LightKind::Flame);
+            }
+        }
         // Only nearby braziers and torchbearers can affect sight.
         let nearby = |pos: GridPos, radius| {
             let limit = SIGHT_RADIUS + radius + DIM_RING;

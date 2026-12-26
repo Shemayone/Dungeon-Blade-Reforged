@@ -25,6 +25,8 @@ pub enum Page {
     Hire,
     Share,
     Raids(usize),
+    /// Whose cairn it is.
+    Claim,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -36,6 +38,9 @@ pub enum Offer {
     Join(u32),
     HaggleShare,
     JoinForShare(u32),
+    /// Leave a cairn to the looter, for so much.
+    StandAside(u32),
+    StareDown,
 }
 
 impl Offer {
@@ -46,6 +51,7 @@ impl Offer {
             Self::Exchange(_) => Page::Rumours,
             Self::Haggle | Self::Join(_) => Page::Hire,
             Self::HaggleShare | Self::JoinForShare(_) => Page::Share,
+            Self::StandAside(_) | Self::StareDown => Page::Claim,
         }
     }
 }
@@ -231,6 +237,11 @@ impl Partner {
         ]
     }
 
+    /// Asking for the cairn somebody is at, if there is one to ask for.
+    pub(crate) fn claim(self, question: Option<&str>) -> Option<Reply> {
+        question.map(|words| self.link(words, Page::Claim))
+    }
+
     fn link(self, label: &str, page: Page) -> Reply {
         reply(
             label,
@@ -238,11 +249,11 @@ impl Partner {
         )
     }
 
-    fn offer(self, label: &str, action: Offer) -> Reply {
+    pub(crate) fn offer(self, label: &str, action: Offer) -> Reply {
         reply(label, Next::Act(Action::BargainWith(self, action)))
     }
 
-    fn payment(self, label: &str, action: Offer, affordable: bool) -> Reply {
+    pub(crate) fn payment(self, label: &str, action: Offer, affordable: bool) -> Reply {
         if affordable {
             self.offer(label, action)
         } else {
@@ -453,6 +464,7 @@ impl World {
                     Next::Page(Topic::Dealings(who, Page::Raids(i), String::new()))
                 })?
             }
+            Page::Claim => self.claim_terms(who, c.friendly, &mut d.replies)?,
             Page::Hire | Page::Share => self.terms_for(who, &c, a, page, &mut d.replies),
         };
         if !response.is_empty() {
@@ -463,6 +475,27 @@ impl World {
         }
         d.replies.push(exit);
         Some(d)
+    }
+
+    /// How a check in the middle of a talk would go.
+    pub(crate) fn deal_preview(&self, skill: Skill, difficulty: Difficulty) -> Preview {
+        let character = &self.player().character;
+        let mods = self.dialogue_modifiers();
+        Preview {
+            label: if skill == Skill::Guts {
+                skill.attribute().name()
+            } else {
+                skill.name()
+            },
+            skill,
+            difficulty,
+            chance: check::chance(character, skill, difficulty, &mods),
+            modifier: check::standing_modifiers(character, skill)
+                .iter()
+                .chain(&mods)
+                .map(|m| m.value)
+                .sum(),
+        }
     }
 
     fn terms_for(
@@ -532,21 +565,8 @@ impl World {
         replies.push(sign);
         // One negotiation per partner, even when switching between forms of pay.
         if account.bargained.is_none() {
-            let skill = Skill::Bargain;
             let difficulty = if c.friendly { t.bargain.1 } else { t.bargain.0 };
-            let character = &self.player().character;
-            let mods = self.dialogue_modifiers();
-            counter.check = Some(Preview {
-                label: skill.name(),
-                skill,
-                difficulty,
-                chance: check::chance(character, skill, difficulty, &mods),
-                modifier: check::standing_modifiers(character, skill)
-                    .iter()
-                    .chain(&mods)
-                    .map(|m| m.value)
-                    .sum(),
-            });
+            counter.check = Some(self.deal_preview(Skill::Bargain, difficulty));
             replies.push(counter);
         }
         replies.push(alternative);
@@ -650,6 +670,41 @@ impl World {
                     self.burglar_page(who, next, "").unwrap().line
                 )
             }
+            Offer::StandAside(_) | Offer::StareDown => {
+                let Partner::Walker(_, route) = who else {
+                    events.push(Event::Blocked);
+                    return 0;
+                };
+                let mut paid = false;
+                if let Offer::StandAside(price) = offer {
+                    self.pay(price, events);
+                    events.push(Event::Paid);
+                    paid = true;
+                } else {
+                    let preview = page.replies.iter_mut().find_map(|r| r.check.take());
+                    let preview = preview.expect("a stare is a check");
+                    let mods = self.dialogue_modifiers();
+                    let character = self.player().character.clone();
+                    let roll = check::check(
+                        &mut self.play_rng,
+                        &character,
+                        preview.skill,
+                        preview.difficulty,
+                        mods,
+                    );
+                    let won = roll.success;
+                    events.push(Event::Check(roll));
+                    if !won {
+                        self.stand_their_ground(route);
+                        let line = self.burglar_page(who, next, "").map(|d| d.line);
+                        let line = line.unwrap_or_default();
+                        events.push(Event::Dialogue(Topic::Dealings(who, next, line)));
+                        return 0;
+                    }
+                }
+                let line = self.leave_the_cairn(route, paid, events);
+                format!("{}: \"{line}\"", c.name)
+            }
             Offer::Join(amount) | Offer::JoinForShare(amount) => {
                 let id = match who {
                     Partner::Walker(..) => {
@@ -692,7 +747,11 @@ impl World {
         if !matches!(offer, Offer::Exchange(_)) {
             events.push(Event::Message(response.clone()));
         }
-        if !matches!(offer, Offer::Join(_) | Offer::JoinForShare(_)) {
+        let parted = matches!(
+            offer,
+            Offer::Join(_) | Offer::JoinForShare(_) | Offer::StandAside(_) | Offer::StareDown
+        );
+        if !parted {
             events.push(Event::Dialogue(Topic::Dealings(who, next, response)));
         }
         match who {

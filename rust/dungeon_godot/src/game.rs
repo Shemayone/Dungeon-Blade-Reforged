@@ -726,6 +726,7 @@ impl INode2D for Game {
 
         let beat = (self.anim_time * 4.0) as u32;
         let camp = self.world.at_camp();
+        let traces = self.world.wanderers_traces();
         if camp {
             self.art
                 .camp_plots(&mut canvas, &self.world, beat, (x0, y0, x1, y1))
@@ -992,6 +993,9 @@ impl INode2D for Game {
                         );
                     }
                 }
+                for (_, what) in traces.iter().filter(|(p, _)| *p == pos && visible) {
+                    self.art.trace(&mut canvas, *what, beat, at);
+                }
                 if pos.level == 0 && self.world.unmarked_at(pos) {
                     crate::engines::turf(&self.art, &mut canvas, at);
                 }
@@ -1099,7 +1103,8 @@ impl INode2D for Game {
                 (x0, y0, x1, y1),
             );
         }
-        if camp || self.world.player().pos.level == 0 {
+        // Out on the moor, and under a mound after one of them.
+        if camp || self.world.player().pos.level <= 1 {
             self.art
                 .walkers(&mut canvas, &self.world, beat, (x0, y0, x1, y1));
         }
@@ -4976,6 +4981,16 @@ impl Game {
     #[func]
     fn camp_life_line(&mut self, what: GString) -> GString {
         let line = self.world.qa_camp_life(&what.to_string());
+        self.qa_moved(Vec::new());
+        self.refresh_ui();
+        GString::from(line.as_str())
+    }
+
+    /// The burglars out on the field: `what` is as `World::qa_wanderers`
+    /// tells. For the test scripts.
+    #[func]
+    fn wanderers_line(&mut self, what: GString) -> GString {
+        let line = self.world.qa_wanderers(&what.to_string());
         self.qa_moved(Vec::new());
         self.refresh_ui();
         GString::from(line.as_str())
@@ -10359,10 +10374,7 @@ impl Game {
                     pins.push(Pin {
                         cell: (walker.pos.x, walker.pos.y),
                         kind: PinKind::Burglar,
-                        text: dungeon_core::text::text()
-                            .camp
-                            .passer_by
-                            .replace("{trade}", walker.background.name()),
+                        text: self.world.walker_description(walker),
                     });
                 }
             }
@@ -10816,6 +10828,10 @@ impl Game {
             if let Some(walker) = self.world.walkers().iter().find(|w| w.pos == pos && idle) {
                 let line = self.world.walker_description(*walker);
                 self.log(&line);
+                return;
+            }
+            if let Some(mark) = self.world.wanderers_mark(pos).filter(|_| idle) {
+                self.log(mark);
                 return;
             }
             if let Some(v) = self.villager_seen(pos).filter(|_| idle) {
