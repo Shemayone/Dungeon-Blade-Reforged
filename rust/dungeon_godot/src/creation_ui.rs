@@ -195,6 +195,7 @@ impl IControl for CreationUi {
             652.,
             98.,
             &match &self.after {
+                _ if self.looks => "For the eye only. It changes no roll.".to_string(),
                 Some(dead) => format!(
                     "{} points. You follow {}.",
                     self.budget,
@@ -346,11 +347,16 @@ impl CreationUi {
         let figure = figure::in_kit(&self.look, self.background);
         let mut sheets = vec![figure.clone()];
         for (kind, place) in whole_kit(self.background) {
-            let held = match place {
-                KitPlace::Worn(EquipSlot::MainHand) => crate::game::held_sheet(kind, false),
-                _ => None,
-            };
-            sheets.extend(held.map(|h| format!("held_{h}")));
+            match place {
+                KitPlace::Worn(EquipSlot::MainHand) => {
+                    let held = crate::game::held_sheet(kind, false);
+                    sheets.extend(held.map(|h| format!("held_{h}")));
+                }
+                KitPlace::Worn(EquipSlot::OffHand) if kind == ItemKind::Shield => {
+                    sheets.insert(1, "off_shield".to_string());
+                }
+                _ => {}
+            }
         }
         let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
         // A sheet is 64 pixels to the side and drawn on a tile of 32.
@@ -389,17 +395,7 @@ impl CreationUi {
                     Color::from_rgba8((ink >> 16) as u8, (ink >> 8) as u8, ink as u8, 255),
                 );
                 p.outline(spot, LINE);
-                p.fit_left(
-                    rect(
-                        middle.position.x + 22.,
-                        middle.position.y,
-                        78.,
-                        middle.size.y,
-                    ),
-                    &word,
-                    15,
-                    LIGHT,
-                );
+                p.text(middle.position.x + 22., y + 5., &word, 15, LIGHT);
             } else {
                 p.fit_center(middle, &word, 15, LIGHT);
             }

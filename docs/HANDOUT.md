@@ -535,6 +535,24 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Bodies of one's own, and armor in layers, 26 December 2026 (save version 92)
+
+Petr asked: "We need more armor types and I would like to make layered clothing and armor visible on characters. Also we should go with general body type arpoaches and not sprites for every classs - male and female with three body types each, selecting hair and head type, selecting colour of hair and etc." They saw the figures first and chose to use them in place of the class sprites.
+
+- **A looter is a body and what is on it.** Six bodies (a man or a woman, lean, strong or heavy), five heads for each, twelve heads of hair in seven colors, beards, marks, five skins and four colors of eyes. A background brings a trade, a kit and a look to begin with; nobody has to keep the look. It changes no roll.
+- **The figure is laid together in the game** and not stored: there are more combinations than could ever be drawn. Every piece of clothing has its own sheets, cut to the six bodies.
+- **Everybody else has a body too:** the burglars about the camp and out on the fields, those at the tables and in the beds, retired looters, and the dead looter who walks again. A name always has the same look. People with a picture of their own keep it.
+- **Eleven slots.** A shirt goes under what is on the body and a cloak or a surcoat over it, and the arms have a slot. Before, a coat of mail took the place of the shirt.
+- **Thirty-one pieces:** wool tunic, padded jack, hide vest, robe, studded coat, scale coat, mail hauberk, cuirass, breastplate, wool, dark and fur cloaks, surcoat, bracers, armguards, mail mittens, gauntlets, wool trousers, hide kilt, greaves, leg plates, fur and nailed boots, felt hat, wool hood, wolf hood, skullcap, nasal, horned, crested and great helms.
+- **What a piece costs is not only silver.** Mail and plates are heard; a surcoat muffles one loud piece. Plates are stiff and take from Dodge. A great helm narrows the sight. Fur and wool are warm, a dark cloak helps to hide, nailed soles hold on a slope and are heard. Layers on one place add up, so a padded jack under mail is worth its weight.
+- **An arm is in the way of one blow to the body in three,** and what is on the arms counts then. Wounds have no arms of their own: a seventh place to be hurt would have changed every wound rule for little.
+- **Cloth has eight colors.** The color is kept in the piece. Plates of bronze look like bronze.
+- **In graves,** new armor lies in place of an old piece of the same size and about the same price, by dice of its own, so that the worth of a field did not move. The smith and the outfitter sell most of it. Hides and furs are made into a vest, a kilt, a hood, cloaks and boots.
+- **Starting kits changed** so that each background is dressed for its trade. The warrior first had greaves as well, and could no longer carry three quarters of a first haul home; they have bracers instead.
+- **The painted portraits stay** where a background is chosen. A looter's own face is a cut of their figure.
+- **The old art style** keeps its ten painted figures. It shows no layers and no picked look.
+- **Owed:** nothing. All numbers were chosen without Petr, who has not said how it plays.
+
 ### The burglars out on the moor, 26 December 2026 (save version 91)
 
 Petr: "Wandering npcs at cairns need some more depth, some will be digging between cairns. Some will explore cairns or dig their entrance." Until now one passer walked up and down before every fourth mound and that was all they did.

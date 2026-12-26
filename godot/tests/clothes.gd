@@ -5,6 +5,7 @@ extends RefCounted
 # are of the page of looks, of the figure on the ground and in the pack.
 static func run(test: Node) -> void:
 	var game: Node = test.game
+	await test._key(KEY_ENTER)
 	var line: String = game.looks_line("open")
 	if not line.begins_with("Body Man, Build Lean, Face Gaunt"):
 		return test._fail("The thief as he comes. " + line)
@@ -21,7 +22,6 @@ static func run(test: Node) -> void:
 		return test._fail("Another trade changed the figure. " + line)
 	game.looks_line("Cloak or hood 1")
 	await test._shot("02_a_knight_of_ones_own")
-	await test._key(KEY_ENTER)
 	await test._key(KEY_ENTER)
 	await test._decline_guide()
 

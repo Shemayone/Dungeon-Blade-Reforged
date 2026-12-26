@@ -631,10 +631,10 @@ one warm fire from the front, near black behind, a thin cold edge. While
 takes `heroic/<path>.png` before `<path>.png`. Old shows the sheets
 described in the rest of this file, so keep both when a looter changes.
 
-`python3 tools/art/heroes_build.py` writes them all (it needs numpy;
-about a minute and a half), or one looter with the name after it.
+`python3 tools/art/heroes_build.py` writes them all but the looters (it needs
+numpy; about a minute), or one with the name after it.
 `sculpt.py` models a body four times finer than the sheet and reduces it,
-`heroes.py` holds the looters and their gear, `folk.py` the people and
+`heroes.py` holds what is held in a hand, `folk.py` the people and
 `beasts.py` the creatures. `FALLEN` in `beasts.py` names those that do
 not fall on their backs. `company.py` holds the hired hands, the man at the
 hiring post, Maelis (chained, asleep and awake) and the three Whisperers,
@@ -642,14 +642,41 @@ whose frames are still, speaking, kneeling and watching. Not redrawn: the Wyrm.
 
 - Same names, frames and sizes as the old sheets, except that there is no
   `_a`: the game mirrors `_d`.
-- Armour and helms are cut to each looter:
-  `heroic/player/<slug>_armour_mail_d.png`, and so on.
 - The forward fist is at (44, 32), where everything held is drawn.
 - A sheet that is not in `heroic/` falls back to the old one.
 
+### The looters: `heroic/looter/`
+
+There is no picture of a whole looter. The game lays one together from a body,
+a head, hair and what is worn (`figure.rs` in the front end), in the colors that
+were picked. `python3 tools/art/looters_build.py` writes the sheets, all of them
+in half a minute or those whose names begin with the words after it.
+
+- A sheet has eight frames of 64 pixels: six at rest, the blow, the fallen. It
+  has one row, or six for the bodies in the order lean, strong and heavy man,
+  then lean, strong and heavy woman.
+- `<kind>_<plane>.png` is one plane of a garment. The planes from the back:
+  `back`, `trunk`, `arms`, `front`, `head`. `bodies.py` draws the bodies, heads,
+  hair, beards and marks, `garments.py` the clothes. Both model a figure once for
+  all planes, so that a sleeve lies over a coat and under a bracer.
+- On a plane, clothes lie in this order: trousers, boots, leg armour, shirt,
+  coat, bracers, cloak or surcoat.
+- Skin is drawn in the ramp `skin`, hair in `hair`, cloth that comes in colors in
+  `dye`, eyes in one ink. The game puts other ramps of `sculpt.py` in their place.
+- The outline of hair and beards has an alpha of 254: it is left out where the
+  head is behind it.
+- `seat.png` is the log and the legs of who sits on it, `counter.png` a mug, a
+  skin and a blanket over a figure, `digging.png` spade and pick
+  (`tools/art/diggers.py`), `rider.png` the near leg in the saddle
+  (`tools/art/horses.py --leg`). The legs are in `dye` and the shins in `skin`.
+- The icons of these clothes are cut from the same models (`items_worn.py`), in
+  the ramp `wool`, which the game puts into the color of the piece.
+
 ## Player: `player/`
 
-One set per starting background in `data/backgrounds.ron`, slug = the
+The figures of the old art style, and the portraits that stand for a background
+on the creation screen in both. One set per starting background in
+`data/backgrounds.ron`, slug = the
 background id in lower case: thief, ranger, warrior, knight, barbarian,
 mage, sorcerer, gravedigger, necromancer. The blank slate uses `wanderer`.
 
@@ -682,8 +709,7 @@ draws the sheets that go over it, frame for frame (6 idle frames, the
 | --- | --- |
 | `armour_leather_*`, `armour_mail_*` | a leather or mail coat is worn |
 | `helm_cap_*`, `helm_coif_*` | a leather cap or mail coif is worn |
-| `helm_lamp_*`, `helm_hood_*`, `helm_crown_*` (only cut to each looter, `heroic/player`) | the lampbearer's helm, the mourner's hood or the crown of the low door is worn |
-| `held_<kind>_*` (sword, greatsword, dagger, spear, pole, axe, greataxe, mace, maul, pick, shovel, crowbar, bow, torch, lamp, blade, hungry, speaking, shortsword, longsword, falchion, estoc, pike, halberd, javelin, warhammer, flail, staff, hornbow, longbow, handbow, crossbow, heavybow, sling) | in the main hand |
+| `held_<kind>_*` (sword, greatsword, dagger, spear, pole, axe, greataxe, mace, maul, pick, shovel, crowbar, bow, torch, lamp, blade, hungry, speaking, shortsword, longsword, falchion, estoc, pike, halberd, javelin, warhammer, flail, staff, hornbow, longbow, handbow, crossbow, heavybow, sling; `flame` only in `heroic/`, for a mage or sorcerer with empty hands) | in the main hand |
 | `off_shield_*`, `off_torch_*`, `off_lamp_*` | in the off hand |
 
 `Art::player_dressed` lays them in that order; `game.dress_line()` names

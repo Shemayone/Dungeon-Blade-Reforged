@@ -1818,6 +1818,18 @@ mod tests {
     }
 
     #[test]
+    fn version_91_has_the_look_of_its_background() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 91, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.look(), crate::look::Look::of(old.background()));
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 91, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
     fn version_89_has_no_stakes_set() {
         let (mut old, _) = played(7, 0);
         old.start_at_camp(30);
