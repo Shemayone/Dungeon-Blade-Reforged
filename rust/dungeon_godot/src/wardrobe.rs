@@ -144,7 +144,7 @@ pub fn recoloured(texture: &Gd<Texture2D>, swaps: &[(&Ramp, &Ramp)]) -> Option<G
 
 /// The same on the bytes of a picture, four to a pixel.
 pub fn swap_inks(pixels: &mut [u8], swaps: &[(&Ramp, &Ramp)]) {
-    for px in pixels.chunks_exact_mut(4) {
+    for px in pixels.as_chunks_mut::<4>().0 {
         let ink = u32::from_be_bytes([0, px[0], px[1], px[2]]);
         let new = swaps.iter().find_map(|(from, to)| {
             let i = from.iter().position(|c| *c == ink)?;

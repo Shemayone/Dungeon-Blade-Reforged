@@ -403,7 +403,7 @@ impl Sheet {
 /// Lays hair or a beard on a figure: its soft outline only shows where the
 /// head is not behind it.
 fn lay_soft(under: &mut [u8], over: &[u8], head: &[bool]) {
-    for (i, px) in over.chunks_exact(4).enumerate() {
+    for (i, px) in over.as_chunks::<4>().0.iter().enumerate() {
         if px[3] == 255 || (px[3] > 127 && !head[i]) {
             under[4 * i..4 * i + 3].copy_from_slice(&px[..3]);
             under[4 * i + 3] = 255;
@@ -521,7 +521,7 @@ impl Art {
             swap_inks(&mut sheet.pixels, &layer.swaps);
             if layer.head {
                 let (from, to) = (EYES.to_be_bytes(), eyes(look.eyes).to_be_bytes());
-                for (i, px) in sheet.pixels.chunks_exact_mut(4).enumerate() {
+                for (i, px) in sheet.pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                     head[i] = px[3] > 0;
                     if px[..3] == from[1..] {
                         px[..3].copy_from_slice(&to[1..]);

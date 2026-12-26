@@ -548,7 +548,7 @@ Petr asked: "We need more armor types and I would like to make layered clothing 
 - **An arm is in the way of one blow to the body in three,** and what is on the arms counts then. Wounds have no arms of their own: a seventh place to be hurt would have changed every wound rule for little.
 - **Cloth has eight colors.** The color is kept in the piece. Plates of bronze look like bronze.
 - **In graves,** new armor lies in place of an old piece of the same size and about the same price, by dice of its own, so that the worth of a field did not move. The smith and the outfitter sell most of it. Hides and furs are made into a vest, a kilt, a hood, cloaks and boots.
-- **Starting kits changed** so that each background is dressed for its trade. The warrior first had greaves as well, and could no longer carry three quarters of a first haul home; they have bracers instead.
+- **Starting kits changed** so that each background is dressed for its trade. The warrior was to have greaves and bracers as well, and could then no longer carry three quarters of a first haul home; the arms and shins are left for them to buy.
 - **The painted portraits stay** where a background is chosen. A looter's own face is a cut of their figure.
 - **The old art style** keeps its ten painted figures. It shows no layers and no picked look.
 - **Owed:** nothing. All numbers were chosen without Petr, who has not said how it plays.

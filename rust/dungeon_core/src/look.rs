@@ -609,9 +609,8 @@ mod tests {
             loop {
                 look.turn(part, 1);
                 seen += 1;
-                assert_eq!(
+                assert!(
                     Face::choices(look.body.woman()).contains(&look.face),
-                    true,
                     "{part:?}"
                 );
                 if look == start {
@@ -635,6 +634,10 @@ mod tests {
             ..w.look()
         };
         w.set_look(look);
+        w.over = Some(crate::DeathReport {
+            cause: "a test".into(),
+            turn: 0,
+        });
         w.next_looter("Osric", Default::default(), None);
         assert_eq!(w.look(), Look::of(None));
         assert_eq!(w.look_of("Ysolde", Some(b)), look);

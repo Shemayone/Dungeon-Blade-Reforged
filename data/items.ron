@@ -277,6 +277,6 @@
     (id: Skullcap, name: "skullcap", category: Wearable, size: (1, 1), slots: [Head], weight: 15, price: 45, wears: true, armour: [(Head, 2)]),
     (id: NasalHelm, name: "nasal helm", category: Wearable, size: (2, 2), slots: [Head], weight: 25, price: 150, wears: true, armour: [(Head, 3)]),
     (id: HornedHelm, name: "horned helm", category: Wearable, size: (2, 2), slots: [Head], weight: 35, price: 170, wears: true, armour: [(Head, 3)]),
-    (id: CrestedHelm, name: "crested helm", category: Wearable, size: (2, 2), slots: [Head], weight: 20, price: 80, wears: true, metal: Bronze, armour: [(Head, 2)]),
+    (id: CrestedHelm, name: "crested helm", category: Wearable, size: (2, 2), slots: [Head], weight: 15, price: 80, wears: true, metal: Bronze, armour: [(Head, 2)]),
     (id: GreatHelm, name: "great helm", category: Wearable, size: (2, 2), slots: [Head], weight: 45, price: 300, wears: true, armour: [(Head, 4)], worn: (dim: 1, loud: 1)),
 ]

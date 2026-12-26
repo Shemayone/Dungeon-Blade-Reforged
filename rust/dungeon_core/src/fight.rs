@@ -1976,7 +1976,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             [
                 (p, west, Impact::Hit(1)),
-                (east, p, Impact::Graze(2)),
+                (east, p, Impact::Graze(4)),
                 (north, p, Impact::Fumble),
                 (p, north, Impact::Hit(1)),
             ]

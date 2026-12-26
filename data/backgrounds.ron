@@ -38,7 +38,7 @@
             description: "A hired spear who knows how to hold a doorway and how to last a long fight.",
             attributes: [(Strength, 3), (Agility, 3), (Endurance, 3)],
             skills: [(Melee, 4), (Dodge, 3), (Stamina, 3), (Might, 2), (Brawn, 2), (Guts, 2), (Toil, 2), (Healing, 2)],
-            kit: [(Spear, Worn(MainHand)), (Shield, Worn(OffHand)), (LeatherCoat, Worn(Body)), (CrestedHelm, Worn(Head)), (LeatherBracers, Worn(Arms))],
+            kit: [(Spear, Worn(MainHand)), (Shield, Worn(OffHand)), (LeatherCoat, Worn(Body)), (CrestedHelm, Worn(Head))],
             cloth: (Undyed, Red),
             silver: 30,
         ),
