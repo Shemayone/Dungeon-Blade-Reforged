@@ -5,7 +5,6 @@ use crate::actor::ActorKind;
 use crate::check::{Modifier, DEGREE_STEP};
 use crate::entity::ItemKind;
 use crate::rng::Rng;
-use crate::wound::Location;
 
 /// How a weapon bites. Bone shrugs off edges and points.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -156,11 +155,6 @@ impl ItemKind {
     /// What the item does when swung, if it can be.
     pub fn weapon(self) -> Option<WeaponStats> {
         self.def().weapon
-    }
-
-    /// The body part the item protects and how much damage it stops.
-    pub fn armour(self) -> Option<(Location, i32)> {
-        self.def().armour
     }
 
     /// Added to Defence when held.
@@ -412,6 +406,7 @@ pub fn against_bone(damage: i32, edge: Edge) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::wound::Location;
 
     #[test]
     fn weapons_follow_the_table() {
@@ -429,9 +424,9 @@ mod tests {
         assert!(ItemKind::Spear.weapon().unwrap().reach);
         assert!(ItemKind::Bow.weapon().unwrap().ranged);
         assert_eq!(ItemKind::Coins.weapon(), None);
-        assert_eq!(ItemKind::ChainmailCoat.armour(), Some((Location::Body, 3)));
-        assert_eq!(ItemKind::LeatherCap.armour(), Some((Location::Head, 1)));
-        assert_eq!(ItemKind::LinenTunic.armour(), None);
+        assert_eq!(ItemKind::ChainmailCoat.armour(), [(Location::Body, 3)]);
+        assert_eq!(ItemKind::LeatherCap.armour(), [(Location::Head, 1)]);
+        assert_eq!(ItemKind::LinenTunic.armour(), []);
         assert_eq!(ItemKind::Shield.shield_bonus(), 2);
     }
 

@@ -491,7 +491,7 @@ impl World {
             from,
             to,
         });
-        let loudness = loud::WALK + self.mail_worn();
+        let loudness = loud::WALK + self.worn_loud();
         self.make_noise(to, loudness, Sound::Step, ActorId::PLAYER, true, events);
         self.tread(from, false, events);
         self.refresh_sight();

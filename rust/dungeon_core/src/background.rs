@@ -46,7 +46,7 @@ impl Background {
         Self::Necromancer,
     ];
 
-    fn def(self) -> &'static crate::data::BackgroundDef {
+    pub(crate) fn def(self) -> &'static crate::data::BackgroundDef {
         crate::data::data().background(self)
     }
 

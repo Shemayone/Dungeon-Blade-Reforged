@@ -148,8 +148,14 @@ fn item_detail(world: &World, item: ItemId) -> String {
                 .into(),
             );
         }
-    } else if let Some((_, stops)) = it.kind.armour() {
-        parts.push(format!("Base armour {stops}"));
+    } else if !it.kind.armour().is_empty() {
+        let at: Vec<String> = it
+            .kind
+            .armour()
+            .iter()
+            .map(|(at, stops)| format!("{stops} {}", at.name()))
+            .collect();
+        parts.push(format!("Base armour {}", at.join(", ")));
     } else if it.kind.shield_bonus() > 0 {
         parts.push(format!("Defence +{}", it.kind.shield_bonus()));
     } else if let Some(id) = it.container {

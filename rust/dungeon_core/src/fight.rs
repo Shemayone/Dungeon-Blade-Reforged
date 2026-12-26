@@ -231,21 +231,6 @@ impl World {
         self.player().equipment[slot.index()]
     }
 
-    /// Damage stopped at a location by what the looter wears there.
-    pub fn armour_at(&self, location: Location) -> i32 {
-        self.player()
-            .equipment
-            .iter()
-            .flatten()
-            .filter_map(|i| {
-                let item = self.item(*i);
-                let (place, stops) = item.kind.armour()?;
-                (place == location)
-                    .then(|| (stops + item.quality.map_or(0, |q| q.armour_modifier())).max(0))
-            })
-            .sum()
-    }
-
     /// Living creatures set on the looter and standing next to them.
     pub fn adjacent_enemies(&self) -> Vec<ActorId> {
         let here = self.player().pos;
@@ -273,7 +258,8 @@ impl World {
         }
         let mut parts = Vec::new();
         let dodge = ch.attribute(Attribute::Agility) as i32 + ch.skill(Skill::Dodge) as i32
-            - self.iron_penalty();
+            - self.iron_penalty()
+            - self.worn_stiff();
         if self.arcane_defence() != 0 {
             parts.push(Modifier::new(
                 crate::spells::Spell::SpellShield.name(),
@@ -1524,7 +1510,7 @@ impl World {
             events.push(Event::Message("Pain wakes you.".into()));
         }
         let armour = if armoured {
-            self.armour_at(location) + self.iron_armour()
+            self.armour_met(location) + self.iron_armour()
         } else {
             0
         };

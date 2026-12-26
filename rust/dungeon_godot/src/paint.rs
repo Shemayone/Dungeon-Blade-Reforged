@@ -844,18 +844,47 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
             }
         }
         // Body armour and clothes: a coat shape in the cloth's colour.
-        K::ChainmailCoat | K::LeatherCoat | K::LinenTunic => {
+        K::ChainmailCoat
+        | K::MailHauberk
+        | K::ScaleCoat
+        | K::Breastplate
+        | K::Cuirass
+        | K::LeatherCoat
+        | K::StuddedCoat
+        | K::HideVest
+        | K::PaddedJack
+        | K::WoolTunic
+        | K::Robe
+        | K::WoolCloak
+        | K::DarkCloak
+        | K::FurCloak
+        | K::Surcoat
+        | K::LinenTunic => {
             let col = match kind {
-                K::ChainmailCoat => mail,
-                K::LeatherCoat => leather,
+                K::Cuirass => gold,
+                kind if kind.is_metal_armour() => mail,
+                K::LeatherCoat | K::StuddedCoat | K::HideVest | K::FurCloak => leather,
                 _ => linen,
             };
             c.draw_rect(boxed(0.25, 0.15, 0.5, 0.7), col);
             c.draw_rect(boxed(0.08, 0.15, 0.84, 0.22), col);
             c.draw_rect(boxed(0.4, 0.15, 0.2, 0.1), rgb(60, 62, 70));
         }
-        K::ChainmailCoif | K::LeatherCap => {
-            let col = if kind == K::ChainmailCoif {
+        K::ChainmailCoif
+        | K::Skullcap
+        | K::NasalHelm
+        | K::HornedHelm
+        | K::CrestedHelm
+        | K::GreatHelm
+        | K::FeltHat
+        | K::WoolHood
+        | K::WolfHood
+        | K::LeatherBracers
+        | K::Armguards
+        | K::MailMittens
+        | K::Gauntlets
+        | K::LeatherCap => {
+            let col = if kind.is_metal_armour() {
                 mail
             } else {
                 leather
@@ -863,8 +892,13 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
             c.draw_circle(p(0.5, 0.5), unit * 0.3, col);
             c.draw_rect(boxed(0.2, 0.5, 0.6, 0.3), col);
         }
-        K::ChainmailLegs | K::LeatherLegs => {
-            let col = if kind == K::ChainmailLegs {
+        K::ChainmailLegs
+        | K::Greaves
+        | K::LegPlates
+        | K::WoolTrousers
+        | K::HideKilt
+        | K::LeatherLegs => {
+            let col = if kind.is_metal_armour() {
                 mail
             } else {
                 leather
@@ -873,9 +907,9 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
             c.draw_rect(boxed(0.2, 0.1, 0.25, 0.8), col);
             c.draw_rect(boxed(0.55, 0.1, 0.25, 0.8), col);
         }
-        K::LeatherBoots | K::LinenBoots | K::Sandals => {
+        K::LeatherBoots | K::FurBoots | K::NailedBoots | K::LinenBoots | K::Sandals => {
             let col = match kind {
-                K::LeatherBoots => leather,
+                K::LeatherBoots | K::FurBoots | K::NailedBoots => leather,
                 K::LinenBoots => linen,
                 _ => wood,
             };

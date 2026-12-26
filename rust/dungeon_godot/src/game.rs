@@ -11362,20 +11362,30 @@ pub(crate) fn dress(world: &World, look: &str) -> (Option<String>, Vec<String>) 
     let worn = |slot: EquipSlot| world.player().equipment[slot.index()].map(|i| (i, world.item(i)));
     let main = worn(EquipSlot::MainHand);
     let mut layers = Vec::new();
-    if let Some((_, it)) = worn(EquipSlot::Body) {
-        match it.kind {
-            K::ChainmailCoat => layers.push("armour_mail".to_string()),
-            K::LeatherCoat => layers.push("armour_leather".to_string()),
-            _ => {}
-        }
-    }
+    // Two coats and five things for the head stand for all there are.
+    let coats = [EquipSlot::Body, EquipSlot::Under];
+    let coat = coats.into_iter().find_map(|slot| {
+        worn(slot).and_then(|(_, it)| match it.kind {
+            K::ChainmailCoat | K::MailHauberk | K::ScaleCoat | K::Breastplate | K::Cuirass => {
+                Some("armour_mail")
+            }
+            K::LeatherCoat | K::StuddedCoat | K::HideVest | K::PaddedJack => Some("armour_leather"),
+            _ => None,
+        })
+    });
+    layers.extend(coat.map(str::to_string));
     if let Some((_, it)) = worn(EquipSlot::Head) {
         match it.kind {
-            K::ChainmailCoif => layers.push("helm_coif".to_string()),
+            K::ChainmailCoif
+            | K::Skullcap
+            | K::NasalHelm
+            | K::HornedHelm
+            | K::CrestedHelm
+            | K::GreatHelm => layers.push("helm_coif".to_string()),
             K::LampbearersHelm => layers.push("helm_lamp".to_string()),
-            K::MournersHood => layers.push("helm_hood".to_string()),
+            K::MournersHood | K::WoolHood | K::WolfHood => layers.push("helm_hood".to_string()),
             K::CrownOfTheLowDoor => layers.push("helm_crown".to_string()),
-            K::LeatherCap => layers.push("helm_cap".to_string()),
+            K::LeatherCap | K::FeltHat => layers.push("helm_cap".to_string()),
             _ => {}
         }
     }

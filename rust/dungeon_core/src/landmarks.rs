@@ -963,7 +963,7 @@ impl World {
             return cost::FREE;
         }
         let spent = d.climb_turns * cost::STEP;
-        let result = self.gather_check(Skill::Dodge, Difficulty::Standard, events);
+        let result = self.climb_check(Difficulty::Standard, events);
         if result.fumble {
             say(events, &t.climb_fail);
             self.add_wound(Location::Legs, Severity::Light, events);

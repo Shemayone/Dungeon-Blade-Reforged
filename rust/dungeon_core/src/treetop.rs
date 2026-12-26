@@ -16,7 +16,6 @@ use crate::geom::GridPos;
 use crate::homes::HomePart;
 use crate::light::{day_phase, DayPhase};
 use crate::road::Weather;
-use crate::rules::Skill;
 use crate::tile::{Growth, Tile};
 use crate::world::{Event, World};
 use crate::wound::{Location, Severity};
@@ -96,7 +95,7 @@ impl World {
     pub(crate) fn climb_tree(&mut self, at: GridPos, events: &mut Vec<Event>) {
         let (r, t) = (crate::bushcraft::climbing(), crate::bushcraft::tree_words());
         self.player_mut().stamina -= r.stamina;
-        let result = self.gather_check(Skill::Dodge, Difficulty::Easy, events);
+        let result = self.climb_check(Difficulty::Easy, events);
         if result.fumble {
             events.push(Event::Message(t.fall.clone()));
             self.add_wound(Location::Legs, Severity::Light, events);

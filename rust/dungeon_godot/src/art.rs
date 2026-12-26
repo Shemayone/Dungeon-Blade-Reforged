@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use dungeon_core::below::Dweller;
 use dungeon_core::bushcraft::Raised;
+use dungeon_core::clothes::Dye;
 use dungeon_core::gate::Fallen;
 use dungeon_core::jobs::Sought;
 use dungeon_core::spots::Spot;
@@ -25,6 +26,7 @@ use godot::prelude::*;
 use crate::crypt::Style;
 use crate::flora::{worn_look, worn_square, Worn};
 use crate::paint::TILE;
+use crate::wardrobe::{cloth, recoloured, WOOL};
 
 /// File stem and width of one frame in pixels.
 const SPRITES: &[(&str, f32)] = &[
@@ -745,6 +747,17 @@ impl Art {
     fn stored(&self, full: &str) -> Option<Gd<Texture2D>> {
         if let Some(known) = self.sheets.borrow().get(full) {
             return known.clone();
+        }
+        // `items/robe_inv@red.png` is `items/robe_inv.png` in red.
+        if let Some((plain, dye)) = full.strip_suffix(".png").and_then(|p| p.split_once('@')) {
+            let texture = self.stored(&format!("{plain}.png")).and_then(|t| {
+                let dye = Dye::ALL.into_iter().find(|d| d.name() == dye)?;
+                recoloured(&t, &[(&WOOL, cloth(dye))])
+            });
+            self.sheets
+                .borrow_mut()
+                .insert(full.to_string(), texture.clone());
+            return texture;
         }
         let texture = if ResourceLoader::singleton().exists(full) {
             try_load::<Texture2D>(full).ok()
@@ -1703,7 +1716,10 @@ impl Art {
                 return made;
             }
         }
-        format!("items/{plain}{ending}")
+        match item.dye() {
+            Some(dye) => format!("items/{plain}{ending}@{}", dye.name()),
+            None => format!("items/{plain}{ending}"),
+        }
     }
 
     pub fn ground_item(

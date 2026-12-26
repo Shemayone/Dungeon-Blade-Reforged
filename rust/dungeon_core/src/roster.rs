@@ -68,12 +68,10 @@ pub fn burns_away(kind: ItemKind) -> bool {
             | ItemKind::ArcaneSpellbook
             | ItemKind::BloodSpellbook
             | ItemKind::NecromancySpellbook
-            | ItemKind::LinenBoots
-            | ItemKind::LinenTunic
             | ItemKind::Bandage
             | ItemKind::FamilyPapers
             | ItemKind::GraveCloth
-    )
+    ) || kind.worn().cloth
 }
 
 impl World {

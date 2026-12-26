@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::actor::{Actor, ActorId};
 use crate::camp::{silver, CampState};
 use crate::container::{Container, ContainerId};
-use crate::entity::{Item, ItemId, ItemLocation, StructureKind};
+use crate::entity::{EquipSlot, Item, ItemId, ItemLocation, StructureKind};
 use crate::field::FieldParams;
 use crate::geom::GridPos;
 use crate::hand::HandKind;
@@ -394,7 +394,7 @@ pub struct Traveller {
     player: Actor,
     recovery: Vec<Option<u64>>,
     /// The looter's hands and slots, as numbers of the parcel.
-    equipment: [Option<u32>; 8],
+    equipment: [Option<u32>; EquipSlot::COUNT],
     parcel: Parcel,
     /// What lay on the camp's ground: where, and its number.
     lying: Vec<((i32, i32), u32)>,
@@ -453,6 +453,7 @@ pub struct Traveller {
     /// Horses and mules, their bags as numbers of the parcel.
     stable: crate::beasts::Stable,
     pales: crate::palisade::Palisade,
+    look: crate::look::Look,
     /// The ground they left, as [`World::here_slot`] numbers it.
     slot: u16,
 }
@@ -784,7 +785,7 @@ impl World {
         if let Some(c) = &mut magic.necro.travelling_pack {
             *c = ContainerId(lift.container(*c));
         }
-        let mut equipment = [None; 8];
+        let mut equipment = [None; EquipSlot::COUNT];
         for (slot, item) in self.player().equipment.iter().enumerate() {
             equipment[slot] = item.map(|i| lift.item(i));
         }
@@ -952,6 +953,7 @@ impl World {
             kennel: std::mem::take(&mut self.kennel),
             stable,
             pales: self.pales.clone(),
+            look: self.look,
             slot: self.here_slot(),
         }
     }
@@ -1051,6 +1053,7 @@ impl World {
             ..t.camp
         };
         self.pales = t.pales;
+        self.look = t.look;
         self.palisade_turn();
         self.seat_old_hands();
         let stones = std::mem::take(&mut self.lore.stones);
@@ -1247,7 +1250,7 @@ mod tests {
     use super::*;
     use crate::action::Action;
     use crate::background::Background;
-    use crate::entity::{EquipSlot, ItemKind};
+    use crate::entity::ItemKind;
     use crate::world::{Interaction, InteractionTarget};
 
     fn start(seed: u64) -> World {

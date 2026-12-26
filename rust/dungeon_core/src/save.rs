@@ -22,7 +22,10 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 90;
+pub const VERSION: u32 = 91;
+/// Clothes go on in layers from here on, and a looter has a look (`look.rs`). The slots themselves say in what
+/// form they were written (`clothes::slots`).
+const LAYERS: u32 = 91;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -130,11 +133,16 @@ const MIGRATIONS: &[Migration] = &[
     before_the_horses,
     before_the_engines,
     before_the_palisade_in_parts,
+    before_the_layers,
 ];
 
 // How far the palisade has got is appended. A camp pitched on the old map is
 // pitched again on the new one once the world is read.
 fn before_the_palisade_in_parts(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
+
+fn before_the_layers(body: &[u8]) -> Result<Vec<u8>, String> {
     Ok(body.to_vec())
 }
 
@@ -918,6 +926,10 @@ fn decode_world_from(bytes: &[u8], dir: Option<&Path>) -> Result<World, SaveErro
         world.rebuild_camp().map_err(SaveError::Corrupt)?;
         world.adopt_palisade();
     }
+    if header.version < LAYERS {
+        world.sort_layers();
+        world.look = crate::look::Look::of(world.background());
+    }
     if header.version < 53 {
         world.restore_voice();
     }
@@ -1214,6 +1226,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1275,6 +1288,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(88, crate::beasts::Stable);
     field!(89, crate::engines::Engines);
     field!(90, crate::palisade::Palisade);
+    field!(91, crate::look::Look);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1302,6 +1316,10 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
     }
     if version < 82 {
         replay.start.redeem_points();
+    }
+    if version < LAYERS {
+        replay.start.sort_layers();
+        replay.start.look = crate::look::Look::of(replay.start.background());
     }
     Ok(replay)
 }
@@ -1543,6 +1561,9 @@ mod tests {
         }
         if version < 90 {
             tail.extend(postcard::to_allocvec(&w.pales).unwrap());
+        }
+        if version < 91 {
+            tail.extend(postcard::to_allocvec(&w.look).unwrap());
         }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();

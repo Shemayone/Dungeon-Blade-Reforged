@@ -43,6 +43,11 @@ RAMPS = {
     "blue": "0a0c18 141a30 202c4e 30457a 47659c 6b8dba 9dbad6 d8e6f0",
     "umber": "140809 26110f 40201a 5e3324 804a30 a56a44 ca9264 eec493",
     "blond": "24100c 4a2412 7c4518 b0742a d6a040 efc767 fbe59a fff9d8",
+    "dye": "150a13 310e23 551440 7f1e5c ab2f78 cf5593 ea8ab4 fcc6da",
+    "wool": "150e0b 2a1c14 45301f 634730 846142 a68059 c8a57b e6cca6",
+    "copper": "1c0806 3d120a 6e210f a03a16 cb5a22 e8843c f7b066 ffdca0",
+    "ash": "0f0d12 1f1c23 34303a 4d4852 6d6771 8f8990 b4aeb0 d8d3d0",
+    "white": "26232c 47434f 6d6976 95919c b7b4bb d3d1d3 eae8e6 fffdf8",
     "ivory": "1e1418 40302f 6b5449 977a63 bfa384 dfc8a6 f4e6c8 fffbea",
     "hesk": "0b1224 14263f 1f3f63 375e82 508aab 74b9d1 a8e4ee f5ffff",
     "bronzed": "08181f 0f2a32 17404b 256069 438c8a 64bdaf 9debcf f4fffb",
@@ -449,6 +454,7 @@ class Fig:
             for x in range(1, 34):
                 if live[y, x] and not solid[y, x - 1] and MATS[top[y, x]] in cold and idx[y, x] < 3:
                     out[y, x, :3] = RAMPS["hair"][cold[MATS[top[y, x]]]]
+        self.edge = np.zeros((N, N), bool)    # the outline alone
         for y in range(N):
             for x in range(N):
                 if solid[y, x] or self.in_hole(x, y - (n % 6 in (2, 3))):
@@ -461,4 +467,5 @@ class Fig:
                             best = c
                 if best is not None:
                     out[y, x] = (*best, 255)
+                    self.edge[y, x] = True
         return Image.fromarray(out, "RGBA")

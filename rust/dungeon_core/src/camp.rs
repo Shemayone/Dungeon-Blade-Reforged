@@ -2066,7 +2066,7 @@ impl World {
             }
             Trader::Smith => {
                 let gear = matches!(item.kind.category(), ItemCategory::Weapon)
-                    || item.kind.armour().is_some();
+                    || !item.kind.armour().is_empty();
                 let sound = item
                     .quality
                     .is_none_or(|q| q.condition >= Condition::Average);

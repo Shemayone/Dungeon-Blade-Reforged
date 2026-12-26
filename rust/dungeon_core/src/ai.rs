@@ -7,7 +7,7 @@
 use crate::action::cost;
 use crate::actor::{ActorId, ActorKind};
 use crate::check::{self, Modifier};
-use crate::entity::{ItemKind, OpenState, StructureKind, Stuck};
+use crate::entity::{OpenState, StructureKind, Stuck};
 use crate::geom::{Dir8, GridPos};
 use crate::noise::{self, loud, Distance, NoiseMap, Passage, Sound};
 use crate::path;
@@ -583,22 +583,6 @@ impl World {
 
     // ---- noticing ------------------------------------------------------
 
-    /// Pieces of chainmail the looter wears: each is a point of noise
-    /// on every step and a point off Stealth.
-    pub fn mail_worn(&self) -> i32 {
-        self.player()
-            .equipment
-            .iter()
-            .flatten()
-            .filter(|i| {
-                matches!(
-                    self.item(**i).kind,
-                    ItemKind::ChainmailCoat | ItemKind::ChainmailCoif | ItemKind::ChainmailLegs
-                )
-            })
-            .count() as i32
-    }
-
     /// Whether the looter has a shield in either hand.
     pub fn shield_held(&self) -> bool {
         self.player()
@@ -623,10 +607,11 @@ impl World {
                 bonus,
             ));
         }
-        let mail = self.mail_worn();
-        if mail > 0 {
-            out.push(Modifier::new("chainmail", -mail));
+        let loud = self.worn_loud();
+        if loud > 0 {
+            out.push(Modifier::new("noisy armour", -loud));
         }
+        out.extend(self.dark_clothes());
         out.extend(self.burden_modifier());
         if self.actor(id).mind.state == State::Investigating {
             out.push(Modifier::new("it is distracted", 2));
@@ -1281,6 +1266,7 @@ mod tests {
     use super::*;
     use crate::action::Action;
     use crate::background::Background;
+    use crate::entity::ItemKind;
     use crate::entity::{EquipSlot, ItemLocation};
     use crate::world::{Interaction, InteractionTarget};
 
@@ -1709,7 +1695,7 @@ mod tests {
         let id = w.spawn_actor(ActorKind::Shambler, at(8, 1)).unwrap();
         let total = |w: &World| w.stealth_modifiers(id).iter().map(|m| m.value).sum::<i32>();
         // In the dark, in a mail coat.
-        assert_eq!(w.mail_worn(), 1);
+        assert_eq!(w.worn_loud(), 1);
         assert_eq!(total(&w), 2 - 1);
         light_up(&mut w);
         assert_eq!(total(&w), -2 - 1);

@@ -569,10 +569,16 @@ pub enum EquipSlot {
     Trinket = 5,
     Legs = 6,
     Feet = 7,
+    /// A shirt or a padded jack, beneath what is on the body.
+    Under = 8,
+    /// A cloak or a surcoat, over it.
+    Over = 9,
+    Arms = 10,
 }
 
 impl EquipSlot {
-    pub const ALL: [EquipSlot; 8] = [
+    pub const COUNT: usize = 11;
+    pub const ALL: [EquipSlot; Self::COUNT] = [
         Self::MainHand,
         Self::Head,
         Self::Body,
@@ -581,6 +587,9 @@ impl EquipSlot {
         Self::Trinket,
         Self::Legs,
         Self::Feet,
+        Self::Under,
+        Self::Over,
+        Self::Arms,
     ];
 
     pub fn index(self) -> usize {
@@ -597,6 +606,9 @@ impl EquipSlot {
             Self::Trinket => "Trinket",
             Self::Legs => "Legs",
             Self::Feet => "Feet",
+            Self::Under => "Shirt",
+            Self::Over => "Cloak",
+            Self::Arms => "Arms",
         }
     }
 }
@@ -851,6 +863,39 @@ pub enum ItemKind {
     SlingStones,
     /// A stake for the palisade of the camp, cut and pointed.
     Stake,
+    // More to wear, in layers (`clothes.rs`). The fuel of cloth that comes
+    // in colours is its dye.
+    WoolTunic,
+    PaddedJack,
+    HideVest,
+    Robe,
+    StuddedCoat,
+    ScaleCoat,
+    MailHauberk,
+    Cuirass,
+    Breastplate,
+    WoolCloak,
+    DarkCloak,
+    FurCloak,
+    Surcoat,
+    LeatherBracers,
+    Armguards,
+    MailMittens,
+    Gauntlets,
+    WoolTrousers,
+    HideKilt,
+    Greaves,
+    LegPlates,
+    FurBoots,
+    NailedBoots,
+    FeltHat,
+    WoolHood,
+    WolfHood,
+    Skullcap,
+    NasalHelm,
+    HornedHelm,
+    CrestedHelm,
+    GreatHelm,
 }
 
 impl ItemKind {
@@ -1055,6 +1100,37 @@ impl ItemKind {
         ItemKind::Bolts,
         ItemKind::SlingStones,
         ItemKind::Stake,
+        ItemKind::WoolTunic,
+        ItemKind::PaddedJack,
+        ItemKind::HideVest,
+        ItemKind::Robe,
+        ItemKind::StuddedCoat,
+        ItemKind::ScaleCoat,
+        ItemKind::MailHauberk,
+        ItemKind::Cuirass,
+        ItemKind::Breastplate,
+        ItemKind::WoolCloak,
+        ItemKind::DarkCloak,
+        ItemKind::FurCloak,
+        ItemKind::Surcoat,
+        ItemKind::LeatherBracers,
+        ItemKind::Armguards,
+        ItemKind::MailMittens,
+        ItemKind::Gauntlets,
+        ItemKind::WoolTrousers,
+        ItemKind::HideKilt,
+        ItemKind::Greaves,
+        ItemKind::LegPlates,
+        ItemKind::FurBoots,
+        ItemKind::NailedBoots,
+        ItemKind::FeltHat,
+        ItemKind::WoolHood,
+        ItemKind::WolfHood,
+        ItemKind::Skullcap,
+        ItemKind::NasalHelm,
+        ItemKind::HornedHelm,
+        ItemKind::CrestedHelm,
+        ItemKind::GreatHelm,
     ];
 
     /// The kind's row in the item file.
@@ -1455,7 +1531,7 @@ impl Item {
             kind,
             location: ItemLocation::Gone,
             container: None,
-            quality: kind.has_quality().then_some(Quality::PLAIN),
+            quality: kind.has_quality().then(|| kind.cast(Quality::PLAIN)),
             lit: false,
             fuel: match kind {
                 ItemKind::Waterskin | ItemKind::BeerSkin => crate::provisions::rules().skin_drinks,
@@ -1606,7 +1682,10 @@ impl Item {
                 q.material.name(),
                 kind.name()
             ),
-            None => kind.name().to_string(),
+            None => match self.dye() {
+                Some(dye) => format!("{} {}", dye.name(), kind.name()),
+                None => kind.name().to_string(),
+            },
         })
     }
 

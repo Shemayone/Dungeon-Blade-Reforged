@@ -26,7 +26,13 @@
 //          (5, 3)), load (time to make it ready before each shot; a weapon
 //          with a load adds no Strength to its damage).
 //          data/melee.ron has what edges, points and blunt weapons do.
-// armour:  the body part it covers and the damage it stops.
+// armour:  the body parts it covers and the damage it stops at each.
+// worn:    what else a piece does to whoever wears it. loud (noise on every
+//          step and off Stealth), hush (takes that away from what is under
+//          it), dark (on Stealth), stiff (off Dodge), dim (off Detection),
+//          grip (on climbing and footing), warm (tenths of a point of cold
+//          a turn); dyed (comes in colours), cloth (burns).
+// metal:   the one metal it is ever made of, where that is so.
 // shield:  added to Defence when held.
 [
     // Weapons
@@ -130,16 +136,16 @@
     (id: SleepDust, name: "sleep dust", category: Tool, size: (1, 1), weight: 0, price: 30),
     (id: ProbingPole, name: "probing pole", category: Tool, size: (1, 4), slots: [MainHand, OffHand], weight: 20, price: 2, weapon: (damage: 1, edge: Blunt, to_hit: -1)),
     // Wearables
-    (id: ChainmailCoat, name: "chainmail coat", category: Wearable, size: (2, 3), slots: [Body], weight: 120, price: 400, wears: true, armour: (Body, 3)),
-    (id: ChainmailCoif, name: "chainmail coif", category: Wearable, size: (2, 2), slots: [Head], weight: 30, price: 120, wears: true, armour: (Head, 3)),
-    (id: ChainmailLegs, name: "chainmail legs", category: Wearable, size: (2, 2), slots: [Legs], weight: 60, price: 200, wears: true, armour: (Legs, 3)),
-    (id: LeatherCap, name: "leather cap", category: Wearable, size: (1, 1), slots: [Head], weight: 10, price: 10, armour: (Head, 1)),
-    (id: LeatherCoat, name: "leather coat", category: Wearable, size: (2, 2), slots: [Body], weight: 40, price: 40, armour: (Body, 1)),
-    (id: LeatherLegs, name: "leather legs", category: Wearable, size: (1, 2), slots: [Legs], weight: 20, price: 20, armour: (Legs, 1)),
+    (id: ChainmailCoat, name: "chainmail coat", category: Wearable, size: (2, 3), slots: [Body], weight: 120, price: 400, wears: true, armour: [(Body, 3)], worn: (loud: 1)),
+    (id: ChainmailCoif, name: "chainmail coif", category: Wearable, size: (2, 2), slots: [Head], weight: 30, price: 120, wears: true, armour: [(Head, 3)], worn: (loud: 1)),
+    (id: ChainmailLegs, name: "chainmail legs", category: Wearable, size: (2, 2), slots: [Legs], weight: 60, price: 200, wears: true, armour: [(Legs, 3)], worn: (loud: 1)),
+    (id: LeatherCap, name: "leather cap", category: Wearable, size: (1, 1), slots: [Head], weight: 10, price: 10, armour: [(Head, 1)]),
+    (id: LeatherCoat, name: "leather coat", category: Wearable, size: (2, 2), slots: [Body], weight: 40, price: 40, armour: [(Body, 1)]),
+    (id: LeatherLegs, name: "leather legs", category: Wearable, size: (1, 2), slots: [Legs], weight: 20, price: 20, armour: [(Legs, 1)]),
     (id: LeatherBoots, name: "leather boots", category: Wearable, size: (1, 1), slots: [Feet], weight: 10, price: 10),
-    (id: LinenBoots, name: "linen boots", category: Wearable, size: (1, 1), slots: [Feet], weight: 5, price: 3),
+    (id: LinenBoots, name: "linen boots", category: Wearable, size: (1, 1), slots: [Feet], weight: 5, price: 3, worn: (cloth: true)),
     (id: Sandals, name: "sandals", category: Wearable, size: (1, 1), slots: [Feet], weight: 5, price: 2),
-    (id: LinenTunic, name: "linen tunic", category: Wearable, size: (2, 2), slots: [Body], weight: 10, price: 5),
+    (id: LinenTunic, name: "linen tunic", category: Wearable, size: (2, 2), slots: [Under], weight: 10, price: 5, worn: (cloth: true)),
     // Loot
     (id: Coins, name: "coins", category: Loot, size: (1, 1), weight: 0, price: 1, stack: 100),
     (id: Chalice, name: "chalice", category: Loot, size: (1, 1), weight: 5, price: 5, makes: (5, 10, 40, 150)),
@@ -209,7 +215,7 @@
     (id: TitheScales, name: "tithe scales", category: Tool, size: (1, 1), weight: 5, price: 0),
     (id: OtterClasp, name: "otter clasp", category: Tool, size: (1, 1), slots: [Trinket], weight: 2, price: 0),
     (id: HearthRing, name: "hearth ring", category: Tool, size: (1, 1), slots: [Trinket], weight: 0, price: 0),
-    (id: LampbearersHelm, name: "lampbearer's helm", category: Wearable, size: (2, 2), slots: [Head], weight: 25, price: 0, armour: (Head, 3)),
+    (id: LampbearersHelm, name: "lampbearer's helm", category: Wearable, size: (2, 2), slots: [Head], weight: 25, price: 0, armour: [(Head, 3)]),
     (id: ReedWhistle, name: "reed whistle", category: Tool, size: (1, 1), weight: 0, price: 0),
     (id: SmithKingsNail, name: "smith-king's nail", category: Tool, size: (1, 1), weight: 5, price: 0),
     (id: ReckonersTally, name: "reckoner's tally", category: Tool, size: (1, 1), weight: 2, price: 0),
@@ -217,7 +223,7 @@
     (id: OldStandfast, name: "old standfast", category: Weapon, size: (1, 4), slots: [MainHand, OffHand], weight: 40, price: 0, weapon: (damage: 5, edge: Pointed, to_hit: 2, reach: true, light: true)),
     (id: GravewifesThimble, name: "gravewife's thimble", category: Tool, size: (1, 1), weight: 0, price: 0),
     (id: MournersHood, name: "mourner's hood", category: Wearable, size: (1, 1), slots: [Head], weight: 5, price: 0),
-    (id: CrownOfTheLowDoor, name: "crown of the low door", category: Wearable, size: (2, 1), slots: [Head], weight: 10, price: 0, armour: (Head, 1)),
+    (id: CrownOfTheLowDoor, name: "crown of the low door", category: Wearable, size: (2, 1), slots: [Head], weight: 10, price: 0, armour: [(Head, 1)]),
     // The second lot of weapons, and what two of them shoot
     (id: HornBow, name: "horn bow", category: Weapon, size: (1, 2), slots: [MainHand], weight: 10, price: 70, weapon: (damage: 2, edge: Pointed, two_handed: true, ranged: true, turns_x100: 75, range: (4, 3))),
     (id: LongBow, name: "long bow", category: Weapon, size: (1, 4), slots: [MainHand], weight: 30, price: 90, weapon: (damage: 4, edge: Pointed, two_handed: true, ranged: true, range: (8, 4), strong: 3, pierce: 1)),
@@ -240,4 +246,37 @@
     (id: SlingStones, name: "sling stones", category: Tool, size: (1, 1), weight: 10, price: 2, bundle: 20, stack: 20),
     // Wood for the palisade of the camp: no trader wants it
     (id: Stake, name: "stake", category: Tool, size: (1, 4), weight: 20, price: 1, stack: 2),
+    // Clothes and armour in layers (clothes.rs). The greaves, the cuirass, the
+    // armguards and the crested helm are the work of another age, in bronze.
+    (id: WoolTunic, name: "wool tunic", category: Wearable, size: (2, 2), slots: [Under], weight: 10, price: 10, worn: (warm: 1, dyed: true, cloth: true)),
+    (id: PaddedJack, name: "padded jack", category: Wearable, size: (2, 2), slots: [Under], weight: 25, price: 35, armour: [(Body, 1)], worn: (warm: 1, cloth: true)),
+    (id: HideVest, name: "hide vest", category: Wearable, size: (2, 2), slots: [Body], weight: 20, price: 20, armour: [(Body, 1)], worn: (warm: 2)),
+    (id: Robe, name: "robe", category: Wearable, size: (2, 2), slots: [Body], weight: 15, price: 15, worn: (warm: 1, dyed: true, cloth: true)),
+    (id: StuddedCoat, name: "studded coat", category: Wearable, size: (2, 2), slots: [Body], weight: 60, price: 110, armour: [(Body, 2)]),
+    (id: ScaleCoat, name: "scale coat", category: Wearable, size: (2, 3), slots: [Body], weight: 110, price: 280, wears: true, armour: [(Body, 3)], worn: (loud: 1, stiff: 1)),
+    (id: MailHauberk, name: "mail hauberk", category: Wearable, size: (2, 3), slots: [Body], weight: 160, price: 750, wears: true, armour: [(Body, 3), (Arms, 2), (Legs, 1)], worn: (loud: 1, stiff: 1)),
+    (id: Cuirass, name: "cuirass", category: Wearable, size: (2, 3), slots: [Body], weight: 80, price: 400, wears: true, metal: Bronze, armour: [(Body, 3)], worn: (stiff: 1)),
+    (id: Breastplate, name: "breastplate", category: Wearable, size: (2, 3), slots: [Body], weight: 110, price: 900, wears: true, armour: [(Body, 4)], worn: (loud: 1, stiff: 1)),
+    (id: WoolCloak, name: "wool cloak", category: Wearable, size: (2, 2), slots: [Over], weight: 10, price: 12, worn: (warm: 2, dyed: true, cloth: true)),
+    (id: DarkCloak, name: "dark cloak", category: Wearable, size: (2, 2), slots: [Over], weight: 10, price: 40, worn: (dark: 1, warm: 1, cloth: true)),
+    (id: FurCloak, name: "fur cloak", category: Wearable, size: (2, 2), slots: [Over], weight: 40, price: 60, worn: (warm: 4)),
+    (id: Surcoat, name: "surcoat", category: Wearable, size: (2, 2), slots: [Over], weight: 5, price: 25, worn: (hush: 1, dyed: true, cloth: true)),
+    (id: LeatherBracers, name: "leather bracers", category: Wearable, size: (1, 1), slots: [Arms], weight: 5, price: 12, armour: [(Arms, 1)]),
+    (id: Armguards, name: "armguards", category: Wearable, size: (1, 1), slots: [Arms], weight: 15, price: 80, wears: true, metal: Bronze, armour: [(Arms, 2)]),
+    (id: MailMittens, name: "mail mittens", category: Wearable, size: (1, 1), slots: [Arms], weight: 15, price: 90, wears: true, armour: [(Arms, 2)]),
+    (id: Gauntlets, name: "gauntlets", category: Wearable, size: (1, 1), slots: [Arms], weight: 25, price: 170, wears: true, armour: [(Arms, 3)], worn: (loud: 1)),
+    (id: WoolTrousers, name: "wool trousers", category: Wearable, size: (2, 2), slots: [Legs], weight: 5, price: 4, worn: (cloth: true)),
+    (id: HideKilt, name: "hide kilt", category: Wearable, size: (1, 1), slots: [Legs], weight: 5, price: 6, worn: (warm: 1)),
+    (id: Greaves, name: "greaves", category: Wearable, size: (2, 2), slots: [Legs], weight: 25, price: 80, wears: true, metal: Bronze, armour: [(Legs, 2)]),
+    (id: LegPlates, name: "leg plates", category: Wearable, size: (2, 2), slots: [Legs], weight: 60, price: 420, wears: true, armour: [(Legs, 4)], worn: (loud: 1, stiff: 1)),
+    (id: FurBoots, name: "fur boots", category: Wearable, size: (1, 1), slots: [Feet], weight: 10, price: 14, worn: (warm: 2)),
+    (id: NailedBoots, name: "nailed boots", category: Wearable, size: (1, 1), slots: [Feet], weight: 15, price: 16, worn: (loud: 1, grip: 1)),
+    (id: FeltHat, name: "felt hat", category: Wearable, size: (1, 1), slots: [Head], weight: 3, price: 4, worn: (cloth: true)),
+    (id: WoolHood, name: "wool hood", category: Wearable, size: (1, 1), slots: [Head], weight: 3, price: 5, worn: (warm: 1, dyed: true, cloth: true)),
+    (id: WolfHood, name: "wolf hood", category: Wearable, size: (1, 1), slots: [Head], weight: 10, price: 30, armour: [(Head, 1)], worn: (warm: 2)),
+    (id: Skullcap, name: "skullcap", category: Wearable, size: (1, 1), slots: [Head], weight: 15, price: 45, wears: true, armour: [(Head, 2)]),
+    (id: NasalHelm, name: "nasal helm", category: Wearable, size: (2, 2), slots: [Head], weight: 25, price: 150, wears: true, armour: [(Head, 3)]),
+    (id: HornedHelm, name: "horned helm", category: Wearable, size: (2, 2), slots: [Head], weight: 35, price: 170, wears: true, armour: [(Head, 3)]),
+    (id: CrestedHelm, name: "crested helm", category: Wearable, size: (2, 2), slots: [Head], weight: 20, price: 80, wears: true, metal: Bronze, armour: [(Head, 2)]),
+    (id: GreatHelm, name: "great helm", category: Wearable, size: (2, 2), slots: [Head], weight: 45, price: 300, wears: true, armour: [(Head, 4)], worn: (dim: 1, loud: 1)),
 ]

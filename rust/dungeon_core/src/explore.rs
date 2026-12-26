@@ -215,6 +215,7 @@ impl World {
         if self.sight().brightness(self.player().pos) <= crate::light::DIM_LIGHT {
             out.push(Modifier::new("poor light", -1));
         }
+        out.extend(self.narrow_sight());
         out
     }
 

@@ -1645,6 +1645,7 @@ impl World {
         } else if hide {
             n -= c.hide;
         }
+        n -= self.worn_warm();
         if night {
             n -= self.dog_warms();
         }

@@ -3864,8 +3864,10 @@
             title: "Armour and clothing",
             group: "About items",
             lead: [
-                "Armour is taken off the damage of a blow that lands where it covers. Where a blow lands is rolled: head on 1, body on 2 to 4 and legs on 5 or 6. Each slot holds one piece, and an empty slot has armour 0. Boots and wraps cover nothing, and are worn for what else they do.",
-                "Mail is the best protection that can be bought and the heaviest. A full suit of coif, coat and legs weighs 21 stones, which a strong looter can wear and still carry home a fair haul, and a weak one cannot.",
+                "Armour is taken off the damage of a blow that lands where it covers. Where a blow lands is rolled: head on 1, body on 2 to 4 and legs on 5 or 6. Each slot holds one piece, and an empty slot has armour 0.",
+                "Clothes go on in layers. A shirt or a padded jack goes under the coat and a cloak over it, and the armour of all of them adds up. An arm is in the way of one blow in three to the body, and what is worn on the arms counts too for that blow.",
+                "Metal is loud and plate is stiff, while cloaks, furs and wool keep off the cold of a night in the open.",
+                "A full suit of mail, with coif, coat and legs, weighs 21 stones, which a strong looter can wear and still carry home a fair haul, and a weak one cannot.",
             ],
             sections: [
                 (
@@ -4346,9 +4348,9 @@
             id: "chainmail_coat",
             kind: Item,
             lead: [
-                "The chainmail coat covers the body, which takes half of all blows, with armour 3. It is the most expensive thing the smith sells and weighs 12 stones, more than most hauls of loot.",
+                "The chainmail coat covers the body, which takes half of all blows, with armour 3. It weighs 12 stones, more than most hauls of loot, and rings with every step: 1 off [[stealth|Stealth]], as with every piece of mail.",
             ],
-            see_also: ["chainmail_coif", "chainmail_legs", "armour"],
+            see_also: ["chainmail_coif", "chainmail_legs", "surcoat", "mail_hauberk", "armour"],
         ),
         (
             id: "chainmail_coif",
@@ -4394,7 +4396,7 @@
             id: "leather_boots",
             kind: Item,
             lead: [
-                "Leather boots are the dearest footwear the outfitter sells. Like all footwear they give no armour.",
+                "Leather boots are plain good boots. Like all footwear they give no armour.",
             ],
             see_also: ["linen_boots", "sandals"],
         ),
@@ -4418,8 +4420,274 @@
             id: "linen_tunic",
             kind: Item,
             lead: [
-                "The linen tunic is worn on the body and gives no armour. With [[crafting|Crafting]] it can be torn into four [[bandage|bandages]].",
+                "The linen tunic is worn as a shirt, under whatever is on the body. It gives no armour. With [[crafting|Crafting]] it can be torn into four [[bandage|bandages]].",
             ],
+        ),
+        (
+            id: "wool_tunic",
+            kind: Item,
+            lead: [
+                "The wool tunic is worn as a shirt, under whatever is on the body. It gives no armour and keeps off a little of the cold. It comes in several colours.",
+            ],
+            see_also: ["linen_tunic", "armour"],
+        ),
+        (
+            id: "padded_jack",
+            kind: Item,
+            lead: [
+                "The padded jack is worn as a shirt and gives armour 1 on the body. It adds to the armour of the coat over it, so it is the cheapest way to a better coat.",
+            ],
+            see_also: ["leather_coat", "chainmail_coat"],
+        ),
+        (
+            id: "hide_vest",
+            kind: Item,
+            lead: [
+                "The hide vest gives armour 1 on the body and is warm. It weighs half as much as a [[leather_coat|leather coat]] and is sold by the outfitter, or sewn from a [[deer_hide|deer hide]] with [[crafting|Crafting]].",
+            ],
+            see_also: ["leather_coat"],
+        ),
+        (
+            id: "robe",
+            kind: Item,
+            lead: [
+                "The robe is worn on the body and gives no armour. It leaves room for a shirt beneath it and a cloak over it. Mages, sorcerers and necromancers set out in one.",
+            ],
+            see_also: ["wool_cloak"],
+        ),
+        (
+            id: "studded_coat",
+            kind: Item,
+            lead: [
+                "The studded coat gives armour 2 on the body and is quiet. It stands between the [[leather_coat|leather coat]] and mail in price and in weight.",
+            ],
+            see_also: ["leather_coat", "scale_coat"],
+        ),
+        (
+            id: "scale_coat",
+            kind: Item,
+            lead: [
+                "The scale coat gives armour 3 on the body for two thirds of the price of a [[chainmail_coat|chainmail coat]]. It is as loud as mail, and stiff enough to take 1 off Dodge.",
+            ],
+            see_also: ["chainmail_coat", "mail_hauberk"],
+        ),
+        (
+            id: "mail_hauberk",
+            kind: Item,
+            lead: [
+                "The mail hauberk is a mail coat with sleeves and skirts. It gives armour 3 on the body, 2 on the arms and 1 on the legs, and what is worn on the arms and legs adds to that. It takes 1 off Dodge and weighs 16 stones.",
+            ],
+            notes: [
+                "It makes no more noise than a [[chainmail_coat|chainmail coat]], where the same armour in separate pieces is louder.",
+            ],
+            see_also: ["chainmail_coat", "breastplate"],
+        ),
+        (
+            id: "cuirass",
+            kind: Item,
+            lead: [
+                "The cuirass is a breast and back of bronze from the age of the barrows. It gives armour 3 on the body without the noise of mail, and takes 1 off Dodge. No smith makes one now, so it is found only in graves.",
+            ],
+            see_also: ["greaves", "armguards", "crested_helm"],
+        ),
+        (
+            id: "breastplate",
+            kind: Item,
+            lead: [
+                "The breastplate gives armour 4 on the body, the most of any single piece. It is loud and stiff: 1 off Stealth and 1 off Dodge.",
+            ],
+            notes: [
+                "The smith sells it once [camp] has grown.",
+            ],
+            see_also: ["mail_hauberk", "leg_plates"],
+        ),
+        (
+            id: "wool_cloak",
+            kind: Item,
+            lead: [
+                "The wool cloak goes over everything else on the body. It gives no armour and keeps off a good part of the cold of a night in the open. It comes in several colours.",
+            ],
+            see_also: ["fur_cloak", "dark_cloak"],
+        ),
+        (
+            id: "dark_cloak",
+            kind: Item,
+            lead: [
+                "The dark cloak adds 1 to [[stealth|Stealth]]. Thieves set out in one.",
+            ],
+            notes: [
+                "It goes over mail, but the mail still rings. A [[surcoat]] is the thing for that.",
+            ],
+            see_also: ["wool_cloak", "surcoat"],
+        ),
+        (
+            id: "fur_cloak",
+            kind: Item,
+            lead: [
+                "The fur cloak is the warmest thing that can be worn, and heavy for a cloak. The outfitter sells it, and it can be sewn from two [[wolf_pelt|wolf pelts]] or one [[bear_pelt|bear pelt]] with [[crafting|Crafting]].",
+            ],
+            see_also: ["wool_cloak", "wolf_hood"],
+        ),
+        (
+            id: "surcoat",
+            kind: Item,
+            lead: [
+                "The surcoat is worn over armour and quiets one piece of it: the noise and the 1 off [[stealth|Stealth]] of a mail coat are gone while it is on. It has no armour of its own.",
+            ],
+            notes: [
+                "It takes the place of a cloak, so it is mail and quiet or a cloak and warm.",
+            ],
+            see_also: ["chainmail_coat", "dark_cloak"],
+        ),
+        (
+            id: "leather_bracers",
+            kind: Item,
+            lead: [
+                "Leather bracers give armour 1 on the arms. An arm is in the way of one blow in three to the body, and what is worn on it is added to the armour of the body for that blow.",
+            ],
+            see_also: ["mail_mittens", "armour"],
+        ),
+        (
+            id: "armguards",
+            kind: Item,
+            lead: [
+                "Armguards give armour 2 on the arms. They are of bronze and as old as the barrows, and they are found only in graves.",
+            ],
+            see_also: ["leather_bracers", "cuirass"],
+        ),
+        (
+            id: "mail_mittens",
+            kind: Item,
+            lead: [
+                "Mail mittens give armour 2 on the arms, and are small enough to make no noise.",
+            ],
+            see_also: ["gauntlets", "leather_bracers"],
+        ),
+        (
+            id: "gauntlets",
+            kind: Item,
+            lead: [
+                "Gauntlets give armour 3 on the arms. They are the best arm guards the smith sells, and they rattle: 1 off [[stealth|Stealth]].",
+            ],
+            see_also: ["mail_mittens", "breastplate"],
+        ),
+        (
+            id: "wool_trousers",
+            kind: Item,
+            lead: [
+                "Wool trousers are part of the common kit of a new looter. They give no armour and do nothing but be worn.",
+            ],
+            see_also: ["leather_legs"],
+        ),
+        (
+            id: "hide_kilt",
+            kind: Item,
+            lead: [
+                "The hide kilt gives no armour and is a little warm. Barbarians set out in one, and it can be cut from a [[deer_hide|deer hide]].",
+            ],
+            see_also: ["wool_trousers"],
+        ),
+        (
+            id: "greaves",
+            kind: Item,
+            lead: [
+                "Greaves give armour 2 on the legs, which are struck on a roll of 5 or 6. They are of bronze and quiet. No smith makes them now. Warriors set out in a worn pair, and others are found in graves.",
+            ],
+            see_also: ["leg_plates", "chainmail_legs"],
+        ),
+        (
+            id: "leg_plates",
+            kind: Item,
+            lead: [
+                "Leg plates give armour 4 on the legs, more than mail. They are loud, and take 1 off Dodge.",
+            ],
+            notes: [
+                "The smith sells them once [camp] has grown.",
+            ],
+            see_also: ["chainmail_legs", "breastplate"],
+        ),
+        (
+            id: "fur_boots",
+            kind: Item,
+            lead: [
+                "Fur boots are warm and give no armour. They can be sewn from two [[rabbit_skin|rabbit skins]] and a [[fox_pelt|fox pelt]].",
+            ],
+            see_also: ["leather_boots"],
+        ),
+        (
+            id: "nailed_boots",
+            kind: Item,
+            lead: [
+                "Nailed boots add 1 to climbing and to keeping a footing, on a tree, a tower, the side of a pit or a plank over a drop. They make every step a point louder.",
+            ],
+            see_also: ["leather_boots"],
+        ),
+        (
+            id: "felt_hat",
+            kind: Item,
+            lead: [
+                "The felt hat gives no armour. Gravediggers set out in one.",
+            ],
+            see_also: ["leather_cap"],
+        ),
+        (
+            id: "wool_hood",
+            kind: Item,
+            lead: [
+                "The wool hood gives no armour and is a little warm. It comes in several colours.",
+            ],
+            see_also: ["wolf_hood"],
+        ),
+        (
+            id: "wolf_hood",
+            kind: Item,
+            lead: [
+                "The wolf hood gives armour 1 on the head, as a [[leather_cap|leather cap]] does, and is warm. It can be made from a [[wolf_pelt|wolf pelt]].",
+            ],
+            see_also: ["fur_cloak", "leather_cap"],
+        ),
+        (
+            id: "skullcap",
+            kind: Item,
+            lead: [
+                "The skullcap is the plainest metal helmet, with armour 2 on the head. It takes one cell, where every better helmet takes four.",
+            ],
+            see_also: ["leather_cap", "nasal_helm"],
+        ),
+        (
+            id: "nasal_helm",
+            kind: Item,
+            lead: [
+                "The nasal helm gives armour 3 on the head without the noise of a [[chainmail_coif|chainmail coif]], and costs a little more.",
+            ],
+            see_also: ["chainmail_coif", "great_helm"],
+        ),
+        (
+            id: "horned_helm",
+            kind: Item,
+            lead: [
+                "The horned helm gives armour 3 on the head. It is heavier and dearer than a [[nasal_helm|nasal helm]] and stops no more. People buy it anyway.",
+            ],
+            see_also: ["nasal_helm"],
+        ),
+        (
+            id: "crested_helm",
+            kind: Item,
+            lead: [
+                "The crested helm is a bronze helmet from the age of the barrows, with armour 2 on the head. Warriors set out in a worn one, and others are found in graves.",
+            ],
+            see_also: ["greaves", "cuirass"],
+        ),
+        (
+            id: "great_helm",
+            kind: Item,
+            lead: [
+                "The great helm gives armour 4 on the head, more than any other. The wearer sees through a slot: 1 off [[detection|Detection]], and it is loud.",
+            ],
+            notes: [
+                "The smith sells it once [camp] has grown.",
+            ],
+            see_also: ["nasal_helm", "breastplate"],
         ),
         (
             id: "pickaxe",

@@ -5,10 +5,12 @@
 // attributes and skills are the ratings bought above the starting values;
 // together they must cost exactly the creation points. The first three
 // skills are the ones the background is known for. kit goes on top of
-// common_kit, and replaces common gear in the same slot. silver is the
+// common_kit, and replaces common gear in the same slot; without is common
+// gear that a background does not have. cloth is the colour of the clothes
+// that come in colours, and then of the cloak and the hood. silver is the
 // purse a new looter reaches camp with.
 (
-    common_kit: [(Bag, Worn(Bag)), (LinenTunic, Worn(Body)), (Sandals, Worn(Feet)), (Torch, Pack), (Torch, Pack), (Bandage, Pack), (Bandage, Pack), (Bandage, Pack), (Rations, Pack), (Waterskin, Pack)],
+    common_kit: [(Bag, Worn(Bag)), (LinenTunic, Worn(Under)), (WoolTrousers, Worn(Legs)), (Sandals, Worn(Feet)), (Torch, Pack), (Torch, Pack), (Bandage, Pack), (Bandage, Pack), (Bandage, Pack), (Rations, Pack), (Waterskin, Pack)],
     backgrounds: [
         (
             id: Thief,
@@ -16,7 +18,8 @@
             description: "Quiet feet and sharp eyes. Gets past what others must break, and carries the crowbar for what will not be passed.",
             attributes: [(Agility, 4), (Wits, 3)],
             skills: [(Stealth, 4), (Detection, 3), (Dodge, 3), (Bargain, 2), (Crafting, 2), (Lore, 2), (Empathy, 2)],
-            kit: [(Dagger, Worn(MainHand)), (LeatherCap, Worn(Head)), (Crowbar, Pack), (Rope, Pack)],
+            kit: [(Dagger, Worn(MainHand)), (WoolHood, Worn(Head)), (LeatherBracers, Worn(Arms)), (DarkCloak, Worn(Over)), (Crowbar, Pack), (Rope, Pack)],
+            cloth: (Brown, Black),
             silver: 30,
         ),
         (
@@ -25,7 +28,8 @@
             description: "A hunter turned robber. Sees trouble early and answers it from a distance.",
             attributes: [(Agility, 4), (Wits, 3)],
             skills: [(Marksmanship, 4), (Detection, 3), (Stealth, 3), (Healing, 2), (Stamina, 2), (Dodge, 2), (Brawn, 2)],
-            kit: [(Bow, Worn(MainHand)), (LeatherCoat, Worn(Body)), (Arrows, Pack), (Handaxe, Pack)],
+            kit: [(Bow, Worn(MainHand)), (LeatherCoat, Worn(Body)), (WoolCloak, Worn(Over)), (LeatherBoots, Worn(Feet)), (Arrows, Pack), (Handaxe, Pack)],
+            cloth: (Undyed, Green),
             silver: 30,
         ),
         (
@@ -34,7 +38,8 @@
             description: "A hired spear who knows how to hold a doorway and how to last a long fight.",
             attributes: [(Strength, 3), (Agility, 3), (Endurance, 3)],
             skills: [(Melee, 4), (Dodge, 3), (Stamina, 3), (Might, 2), (Brawn, 2), (Guts, 2), (Toil, 2), (Healing, 2)],
-            kit: [(Spear, Worn(MainHand)), (Shield, Worn(OffHand)), (LeatherCoat, Worn(Body))],
+            kit: [(Spear, Worn(MainHand)), (Shield, Worn(OffHand)), (LeatherCoat, Worn(Body)), (CrestedHelm, Worn(Head)), (Greaves, Worn(Legs))],
+            cloth: (Undyed, Red),
             silver: 30,
         ),
         (
@@ -43,7 +48,8 @@
             description: "Trained, armoured and unafraid. The mail leaves little room for anything else.",
             attributes: [(Strength, 4), (Willpower, 3)],
             skills: [(Melee, 4), (Guts, 3), (Brawn, 3), (Might, 2), (Stamina, 2), (Empathy, 2), (Bargain, 2)],
-            kit: [(Sword, Worn(MainHand)), (Shield, Worn(OffHand)), (ChainmailCoat, Worn(Body))],
+            kit: [(Sword, Worn(MainHand)), (Shield, Worn(OffHand)), (ChainmailCoat, Worn(Body)), (Surcoat, Worn(Over)), (LeatherBoots, Worn(Feet))],
+            cloth: (Undyed, Red),
             silver: 30,
         ),
         (
@@ -52,7 +58,8 @@
             description: "Raw strength and a hide like oak. Doors and lids give way, and so do most things that stand in front.",
             attributes: [(Strength, 4), (Endurance, 4)],
             skills: [(Might, 4), (Brawn, 3), (Stamina, 3), (Melee, 2), (Guts, 2)],
-            kit: [(TwoHandedAxe, Worn(MainHand))],
+            kit: [(TwoHandedAxe, Worn(MainHand)), (HideKilt, Worn(Legs)), (FurBoots, Worn(Feet)), (LeatherBracers, Worn(Arms))],
+            without: [LinenTunic],
             silver: 30,
         ),
         (
@@ -61,7 +68,8 @@
             description: "Learned in the old writing. Reads what the dead left and pays for sorcery with offerings.",
             attributes: [(Wisdom, 4), (Wits, 3)],
             skills: [(Lore, 4), (Witchcraft, 4), (Crafting, 2), (Detection, 2), (Healing, 2), (Poisons, 2)],
-            kit: [(Knife, Worn(MainHand)), (OilLamp, Pack), (OilFlask, Pack), (Scroll, Pack), (Scroll, Pack)],
+            kit: [(Knife, Worn(MainHand)), (Robe, Worn(Body)), (LeatherBoots, Worn(Feet)), (OilLamp, Pack), (OilFlask, Pack), (Scroll, Pack), (Scroll, Pack)],
+            cloth: (Violet, Violet),
             silver: 30,
         ),
         (
@@ -70,7 +78,8 @@
             description: "Has made a bargain with something in the dark, and has the nerve to keep it.",
             attributes: [(Willpower, 4), (Wisdom, 3)],
             skills: [(Witchcraft, 4), (Guts, 3), (Poisons, 3), (Lore, 2), (Empathy, 2), (Brawn, 2), (Stealth, 2)],
-            kit: [(Knife, Worn(MainHand)), (Scroll, Pack)],
+            kit: [(Knife, Worn(MainHand)), (Robe, Worn(Body)), (WoolCloak, Worn(Over)), (LeatherBoots, Worn(Feet)), (Scroll, Pack)],
+            cloth: (Red, Black),
             silver: 30,
         ),
         (
@@ -79,7 +88,8 @@
             description: "Has dug more graves than they have robbed, so far. Tireless with pick and shovel, and packs a load well.",
             attributes: [(Strength, 3), (Endurance, 4)],
             skills: [(Toil, 4), (Packing, 3), (Stamina, 3), (Might, 2), (Brawn, 2), (Crafting, 2), (Bargain, 2)],
-            kit: [(Pickaxe, Worn(MainHand)), (Shovel, Pack), (Torch, Pack), (Torch, Pack), (Torch, Pack)],
+            kit: [(Pickaxe, Worn(MainHand)), (WoolTunic, Worn(Under)), (FeltHat, Worn(Head)), (NailedBoots, Worn(Feet)), (Shovel, Pack), (Torch, Pack), (Torch, Pack), (Torch, Pack)],
+            cloth: (Grey, Brown),
             silver: 30,
         ),
         (
@@ -88,7 +98,8 @@
             description: "Binds the dead into service. A knife for cutting sinew, a skull for a spy and a bundle of bones for company.",
             attributes: [(Wisdom, 4), (Willpower, 3)],
             skills: [(Witchcraft, 4), (Healing, 3), (Lore, 3), (Guts, 2), (Crafting, 2), (Detection, 2), (Stealth, 2)],
-            kit: [(Knife, Worn(MainHand)), (Scroll, Pack)],
+            kit: [(Knife, Worn(MainHand)), (Robe, Worn(Body)), (WoolHood, Worn(Head)), (LeatherBoots, Worn(Feet)), (Scroll, Pack)],
+            cloth: (Black, Black),
             silver: 30,
         ),
     ],

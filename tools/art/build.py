@@ -79,6 +79,7 @@ def main() -> None:
             if not only or table.get("__module__") == only or slug in only.split(","):
                 built.append((slug, inv, frames))
     built += build_makes(out_dir, only)
+    built += build_worn(out_dir, only)
     print(f"{len(built)} items")
 
     if preview:
@@ -107,6 +108,20 @@ def build_makes(out_dir, only=None):
             strip(frames).save(out_dir / f"{slug}_{make}.png")
             if not only or slug in only.split(","):
                 built.append((f"{slug}_{make}", inv, frames))
+    return built
+
+
+def build_worn(out_dir, only=None):
+    """What is worn in layers, cut from the model of the figure."""
+    from items_worn import pictures
+
+    built = []
+    for slug, size, pack, floor in pictures():
+        inv, frames = fit(pack, *size), ground_frames(fit(floor, 32, 32))
+        inv.image.save(out_dir / f"{slug}_inv.png")
+        strip(frames).save(out_dir / f"{slug}.png")
+        if not only or only == "items_worn" or slug in only.split(","):
+            built.append((slug, inv, frames))
     return built
 
 

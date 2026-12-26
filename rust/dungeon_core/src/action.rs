@@ -815,13 +815,13 @@ impl World {
             _ => (Sound::Step, loud::WALK),
         };
         let sound = if rides { Sound::Hooves } else { sound };
-        let mut loudness = loudness + self.mail_worn() + self.hooves_loud();
+        let mut loudness = loudness + self.worn_loud() + self.hooves_loud();
         // Spore lung coughs at every step.
         if self.player().health.spore_lung {
             loudness += crate::roster::SPORE_NOISE;
         }
         if burden != crate::carry::Burden::Unburdened {
-            loudness = loudness.max(crate::carry::BURDENED_STEP + self.mail_worn());
+            loudness = loudness.max(crate::carry::BURDENED_STEP + self.worn_loud());
         }
         if !self.leaves_no_mark() {
             self.make_noise(target, loudness, sound, ActorId::PLAYER, true, events);

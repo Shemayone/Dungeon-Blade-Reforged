@@ -90,10 +90,16 @@ pub enum RecipeId {
     FleeceBlanket,
     CrossbowStock,
     Bolts,
+    HideVest,
+    HideKilt,
+    WolfHood,
+    WolfCloak,
+    BearCloak,
+    FurBoots,
 }
 
 impl RecipeId {
-    pub const ALL: [RecipeId; 28] = [
+    pub const ALL: [RecipeId; 34] = [
         Self::HealingDraught,
         Self::Antidote,
         Self::BrightOil,
@@ -122,6 +128,12 @@ impl RecipeId {
         Self::FleeceBlanket,
         Self::CrossbowStock,
         Self::Bolts,
+        Self::HideVest,
+        Self::HideKilt,
+        Self::WolfHood,
+        Self::WolfCloak,
+        Self::BearCloak,
+        Self::FurBoots,
     ];
 
     pub fn def(self) -> &'static RecipeDef {
@@ -524,8 +536,28 @@ impl World {
         difficulty: Difficulty,
         events: &mut Vec<Event>,
     ) -> check::CheckResult {
+        self.gather_check_with(skill, difficulty, None, events)
+    }
+
+    /// The same for a climb: nailed soles help.
+    pub(crate) fn climb_check(
+        &mut self,
+        difficulty: Difficulty,
+        events: &mut Vec<Event>,
+    ) -> check::CheckResult {
+        self.gather_check_with(Skill::Dodge, difficulty, self.nailed_soles(), events)
+    }
+
+    fn gather_check_with(
+        &mut self,
+        skill: Skill,
+        difficulty: Difficulty,
+        more: Option<Modifier>,
+        events: &mut Vec<Event>,
+    ) -> check::CheckResult {
         let character = self.player().character.clone();
         let mut modifiers: Vec<Modifier> = self.sight_modifier().into_iter().collect();
+        modifiers.extend(more);
         let hurt = self.player().health.penalty();
         if hurt > 0 {
             modifiers.push(Modifier::new(self.player().health.penalty_label(), -hurt));

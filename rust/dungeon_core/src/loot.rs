@@ -284,7 +284,7 @@ impl Find {
     pub fn plain(kind: ItemKind) -> Self {
         Self {
             kind,
-            quality: kind.has_quality().then_some(Quality::PLAIN),
+            quality: kind.has_quality().then(|| kind.cast(Quality::PLAIN)),
             make: kind.has_make().then_some(Make::Copper),
             gem: None,
             count: kind.bundle(),
@@ -464,8 +464,14 @@ fn good_from(
     // swap any earlier would change all that is laid after it.
     let mut spare = budget - spent(&out);
     for find in &mut out {
+        let kind = cousin(rng, find.kind);
         let new = Find {
-            kind: cousin(rng, find.kind),
+            kind,
+            // Some are of bronze whatever the old one was of.
+            quality: find
+                .quality
+                .filter(|_| kind.has_quality())
+                .map(|q| kind.cast(q)),
             ..*find
         };
         let dearer = new.value() - find.value();
@@ -714,7 +720,7 @@ pub fn notable(rng: &mut Rng, burial: Burial) -> Find {
     find
 }
 
-/// The weapon that lies in the ground in place of an old one now and then:
+/// The weapon or the armour that lies in the ground in place of an old one now and then:
 /// one much like it, and worth about as much on the whole. A dearer one lies
 /// there only if the roll can pay for it (`good_from`). It has dice of its
 /// own beside `rng`, which is left where it was, and it takes as many cells
@@ -729,6 +735,24 @@ fn cousin(rng: &Rng, kind: ItemKind) -> ItemKind {
         TwoHandedAxe if own.percent(10) => GreatSword,
         Mace if own.percent(25) => Javelin,
         Dagger if own.percent(20) => ShortSword,
+        ChainmailCoat => own.choose(&[
+            ChainmailCoat,
+            ScaleCoat,
+            ScaleCoat,
+            Cuirass,
+            Cuirass,
+            Cuirass,
+            MailHauberk,
+        ]),
+        ChainmailCoif => own.choose(&[
+            ChainmailCoif,
+            NasalHelm,
+            CrestedHelm,
+            CrestedHelm,
+            HornedHelm,
+        ]),
+        ChainmailLegs => own.choose(&[ChainmailLegs, ChainmailLegs, Greaves]),
+        LeatherCap => own.choose(&[LeatherCap, LeatherCap, LeatherBracers, WoolHood, FeltHat]),
         other => other,
     }
 }

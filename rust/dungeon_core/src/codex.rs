@@ -1364,11 +1364,17 @@ fn item_facts(kind: ItemKind) -> Vec<(String, String)> {
             rows.push(("To load".to_string(), turns(w.load)));
         }
     }
-    if let Some((at, armour)) = d.armour {
-        rows.push((
-            "Armour".to_string(),
-            format!("{armour}, {}", format!("{at:?}").to_lowercase()),
-        ));
+    if !d.armour.is_empty() {
+        let parts: Vec<String> = d
+            .armour
+            .iter()
+            .map(|(at, armour)| format!("{armour}, {}", at.name()))
+            .collect();
+        rows.push(("Armour".to_string(), parts.join("; ")));
+    }
+    let does = kind.wear_words();
+    if !does.is_empty() {
+        rows.push(("Worn".to_string(), does.join(", ")));
     }
     if d.shield != 0 {
         rows.push(("Defence".to_string(), format!("+{}", d.shield)));
@@ -1701,10 +1707,9 @@ fn table(name: &str, known: &Known) -> Option<Block> {
                     row(&[
                         link(&item_id(k), &capital(k.name())),
                         d.slots.first().map_or(s("-"), |x| s(x.name())),
-                        match (d.armour, d.shield) {
-                            (Some((_, a)), _) => a.to_string(),
-                            (None, sh) if sh > 0 => format!("+{sh} Defence"),
-                            _ => s("0"),
+                        match (k.best_armour(), d.shield) {
+                            (0, sh) if sh > 0 => format!("+{sh} Defence"),
+                            (a, _) => a.to_string(),
                         },
                         format!("{} by {}", d.size.0, d.size.1),
                         stones(d.weight),

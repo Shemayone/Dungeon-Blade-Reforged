@@ -121,5 +121,18 @@
          needs: [(CrossbowWorks, 1), (Plank, 1)], makes: (Crossbow, 1), fire: false, turns: 200, fumble: Nothing),
         (id: Bolts, name: "bolts", skill: Crafting, difficulty: Standard,
          needs: [(Feathers, 1), (Firewood, 1)], makes: (Bolts, 5), fire: false, turns: 80, fumble: Nothing),
+        // Clothes of hide and fur.
+        (id: HideVest, name: "a hide vest", skill: Crafting, difficulty: Easy,
+         needs: [(DeerHide, 1)], makes: (HideVest, 1), fire: false, turns: 150, fumble: Nothing),
+        (id: HideKilt, name: "a hide kilt", skill: Crafting, difficulty: Easy,
+         needs: [(DeerHide, 1)], makes: (HideKilt, 1), fire: false, turns: 80, fumble: Nothing),
+        (id: WolfHood, name: "a wolf hood", skill: Crafting, difficulty: Standard,
+         needs: [(WolfPelt, 1)], makes: (WolfHood, 1), fire: false, turns: 150, fumble: Nothing),
+        (id: WolfCloak, name: "a fur cloak from wolf pelts", skill: Crafting, difficulty: Standard,
+         needs: [(WolfPelt, 2)], makes: (FurCloak, 1), fire: false, turns: 250, fumble: Nothing),
+        (id: BearCloak, name: "a fur cloak from a bear pelt", skill: Crafting, difficulty: Standard,
+         needs: [(BearPelt, 1)], makes: (FurCloak, 1), fire: false, turns: 250, fumble: Nothing),
+        (id: FurBoots, name: "fur boots", skill: Crafting, difficulty: Standard,
+         needs: [(FoxPelt, 1), (RabbitSkin, 2)], makes: (FurBoots, 1), fire: false, turns: 150, fumble: Nothing),
     ],
 )
