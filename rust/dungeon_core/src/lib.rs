@@ -146,6 +146,8 @@ pub mod steal;
 pub mod story;
 pub mod strife;
 mod summons;
+#[cfg(test)]
+mod survey;
 mod swim;
 pub mod talk;
 pub mod task;

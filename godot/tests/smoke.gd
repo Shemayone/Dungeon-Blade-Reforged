@@ -33,6 +33,12 @@ extends Node
 ## between the mounds, a pair at a shut door, one followed down, a night.
 ## `--scenario=camp_life` spends a day in the camp: a cart in the yard, the
 ## ring, four hours on the palisade, and over the edge onto the moor and back.
+## `--scenario=stand` meets footpads and one of the dead on the map of the
+## country, and fights them on the ground where they stand.
+## `--scenario=roused` fills the count of a cairn and sees who gets up.
+## `--scenario=pieces` treads on the plate of a rolling stone, on that of a
+## flint and oil trap and on the cover of a pit of spears; `--scenario=flint`
+## works the lever of the oil.
 ## `--scenario=below` sits down in the lit room, leaves a body at the three
 ## skulls, talks the king of the ghouls into a letter and sees the lamplighter
 ## in camp; then has the king get up from his table, and puts the lamps out.
@@ -209,7 +215,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "dog", "horses", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "sunk", "village", "jobs", "odrun", "save", "continue", "story", "threads", "after", "hints"]:
+	if scenario not in ["region", "country", "stand", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "dog", "horses", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "sunk", "village", "jobs", "odrun", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
 	if scenario == "shares" or scenario == "silver" or scenario == "kept":
 		await _run_shares(scenario == "silver")
@@ -236,6 +242,9 @@ func _ready() -> void:
 		return
 	if scenario == "region":
 		await _run_region()
+		return
+	if scenario == "stand":
+		await preload("res://tests/roused.gd").run(self)
 		return
 	if scenario == "country":
 		await _run_country()
@@ -300,10 +309,20 @@ func _ready() -> void:
 	if scenario == "shovel":
 		await _run_shovel()
 		return
+	if scenario == "pieces" or scenario == "flint":
+		var pieces := preload("res://tests/pieces.gd")
+		if scenario == "pieces":
+			await pieces.run(self)
+		else:
+			await pieces.lever(self)
+		return
+	if scenario == "roused":
+		await preload("res://tests/roused.gd").cairn(self)
+		return
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "dog", "horses", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "sunk", "village", "jobs", "odrun", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "country", "stand", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "dog", "horses", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "sunk", "village", "jobs", "odrun", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -882,7 +901,10 @@ func _run_traps() -> void:
 		await get_tree().process_frame
 	if _here() != pit + Vector2i(0, 1):
 		return _fail("walking onto a known pit is refused")
-	await _key(KEY_X)
+	for i in 4:
+		await _key(KEY_X)
+		if not game.log_markup().contains("You have not made it worse"):
+			break
 	if not game.log_markup().contains("wedge the lid of the pit"):
 		return _fail("the thief wedges the lid of the pit")
 	await _shot("71_pit_wedged")
@@ -3289,7 +3311,7 @@ func _run_country() -> void:
 	await _shot("country_close")
 	await _keys(KEY_MINUS, 3)
 	# Everything that can stand in the way, by day and by night.
-	for n in [1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 17, 18, 19]:
+	for n in [1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]:
 		game.region_line("meet %d" % n)
 		await get_tree().create_timer(0.5).timeout
 		if game.screen_line() != "dialogue" or not game.dialogue_line().contains("AnswerRoad(1)"):

@@ -44,7 +44,6 @@ use crate::wound::Location;
 #[serde(deny_unknown_fields)]
 struct Rules {
     places: Vec<Place>,
-    roused: u32,
     hound: Hound,
     bowman: Bowman,
     cairn: Cairn,
@@ -133,7 +132,6 @@ struct Words {
     leaves_fire: String,
     stopped: String,
     splits: String,
-    roused: String,
 }
 
 static RULES: LazyLock<Rules> = LazyLock::new(|| {
@@ -263,19 +261,6 @@ impl World {
         if let Some(p) = self.instead_of(id, &mut rng) {
             self.becomes(id, p.kind);
         }
-    }
-
-    /// Whether what a robbed mound sends up brings the stones along.
-    pub(crate) fn comes_with_its_cairn(
-        &self,
-        kind: ActorKind,
-        zone: u16,
-    ) -> Option<(ActorKind, &'static String)> {
-        let next = ActorId(self.actors.len() as u32);
-        (kind == ActorKind::BoneWalker
-            && self.cairn_tier(zone) >= 2
-            && self.lot(next, 41).percent(RULES.roused))
-        .then_some((ActorKind::CairnWalker, &WORDS.roused))
     }
 
     // ---- their turns ---------------------------------------------------

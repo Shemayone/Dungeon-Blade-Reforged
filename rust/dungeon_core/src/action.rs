@@ -1071,6 +1071,8 @@ impl World {
                         OpenState::Open => &words.examine_hollow,
                     };
                     events.push(Event::Message(note.clone()));
+                } else if let Some(note) = self.oil_lever_told(s) {
+                    events.push(Event::Message(note.into()));
                 } else if let Some(note) = self.camp_fitting(self.structure(s).pos) {
                     events.push(Event::Message(note));
                 } else if !self.read_testament(s, events) {

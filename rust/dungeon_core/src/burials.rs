@@ -55,7 +55,10 @@ struct Rules {
     gifts: Vec<(u32, u32)>,
     /// The same under a cairn.
     cairn_gifts: Vec<(u32, u32)>,
+    /// How often the tomb's fortune is drawn, by its marks.
+    draws: Vec<u32>,
     hazards: Vec<(Hazards, u32)>,
+    barrow_hazards: Vec<(Hazards, u32)>,
     guarded: usize,
     thick: usize,
     extra_traps: Vec<(TrapKind, u32)>,
@@ -90,10 +93,9 @@ fn rules() -> &'static Rules {
         assert!(r.wealth.iter().any(|(_, n)| *n > 0) && r.hazards.iter().any(|(_, n)| *n > 0));
         assert!(r.guarded > 0 && r.thick > r.guarded);
         assert!(r.extra_traps.iter().all(|(t, _)| !t.is_attached()));
-        assert!((1..=5).all(|tier| r.extra_traps.iter().any(|(t, n)| {
-            let (lo, hi) = t.tiers();
-            *n > 0 && (lo..=hi).contains(&tier)
-        })));
+        assert!(r.extra_traps.iter().any(|(_, n)| *n > 0));
+        assert_eq!(r.draws.len(), r.gifts.len());
+        assert!(r.draws.iter().all(|n| *n > 0));
         assert!(r.decoy <= 100 && r.floor <= 100);
         r
     })
@@ -109,6 +111,19 @@ impl Profile {
         let r = rules();
         let rows = if cairn { &r.cairn_gifts } else { &r.gifts };
         rows[self.wealth as usize]
+    }
+
+    /// Of several draws the one that goes with the marks on the stone.
+    pub(crate) fn given<T: Ord>(self, mut draw: impl FnMut() -> T) -> T {
+        let first = draw();
+        (1..rules().draws[self.wealth as usize]).fold(first, |kept, _| {
+            let next = draw();
+            match self.wealth {
+                Wealth::Meagre => kept.min(next),
+                Wealth::Modest => kept,
+                Wealth::Rich => kept.max(next),
+            }
+        })
     }
 }
 
@@ -127,7 +142,13 @@ pub(crate) fn prepare(
     let r = rules();
     let kind = pick(customs, &r.customs[info.rank as usize].1);
     let wealth = pick(customs, &r.wealth);
-    let mut density = pick(hazards, &r.hazards);
+    // Whoever raised more than a cairn had something to keep.
+    let odds = if info.size == 0 {
+        &r.hazards
+    } else {
+        &r.barrow_hazards
+    };
+    let mut density = pick(hazards, odds);
     if !traps_armed {
         density = Hazards::Clear;
     }
@@ -165,18 +186,9 @@ pub(crate) fn prepare(
                 .flat_map(tiles)
                 .filter(|&p| floor(w, p) && vacant(w, p, zone))
                 .collect::<Vec<_>>();
-            let extra: Vec<_> = r
-                .extra_traps
-                .iter()
-                .copied()
-                .filter(|(kind, _)| {
-                    let (lo, hi) = kind.tiers();
-                    (lo..=hi).contains(&tier)
-                })
-                .collect();
             while armed < minimum && !sites.is_empty() {
                 let p = sites.swap_remove(hazards.below_incl(sites.len() as u32 - 1) as usize);
-                w.add_trap(pick(hazards, &extra), p, tier);
+                w.add_trap(pick(hazards, &r.extra_traps), p, tier);
                 armed += 1;
             }
         }

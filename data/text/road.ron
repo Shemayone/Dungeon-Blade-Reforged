@@ -89,6 +89,36 @@
             pass: "You say which part of it stops blood, and get a long look. They make room for you, and you work along the bank together. Half of what is in the basket ends up with you.",
             fail: "You name it wrong. They tell you what happens to people who drink that, in order, and go on cutting.",
         ),
+        chain: (
+            meet: "A rope lies across the road, and two men with the king's badge on their hats sit at either end of it. They stand up. It comes up off the ground between them. \"Open the pack,\" says one. \"The king has a share in what comes off the moor.\"",
+            pass: "You talk about the king, and the pay, and how long it is since either of them has seen it. In the end the rope goes down again by itself.",
+            fail: "You talk for too long. The pack is opened anyway, and for the talk it is {silver} silver.",
+        ),
+        bearers: (
+            meet: "Four people are carrying a fifth on a door, with a blanket over him. The woman at the front corner has stopped looking where she is going.",
+            pass: "You take the corner from her and walk {duration} with them to a hole that is already dug. Nobody asks who you are or what you do for a living. When it is done they shake your hand, one after another.",
+            fail: "You take the corner. It is {duration} to where they are going, and the door bites through your coat the whole way.",
+        ),
+        hurt: (
+            meet: "A digger sits against the bank with one boot off and a foot that points the wrong way. There is a pack beside him. He sees you look at it.",
+            pass: "You set the foot and splint it with two tent pegs, and he bites through his hat. He will wait here for his brother. He has a torch he does not need, he says, and he tells you where he would have gone next.",
+            fail: "You pull, and it is the wrong pull. When he can speak again he thanks you, and asks you to go.",
+        ),
+        peddler: (
+            meet: "Somebody has opened a pack on the verge and set it all out on a cloth, needles to kettles, for a road with no one on it. \"I knew there would be one,\" says the peddler.",
+            pass: "You haggle over a kettle neither of you believes in. It turns out that a peddler walks everywhere and is asked about nothing.",
+            fail: "You haggle over a kettle. The peddler has done this before, and you have not. You come away knowing the price of a kettle.",
+        ),
+        procession: (
+            meet: "Lights come over the rise in a line, slowly, and there is a face over each of them. They carry something long between them on their shoulders. There is no sound at all, not of feet.",
+            pass: "You keep the last light in sight and your own breath in your sleeve. They go down into the ground at a place you would have walked across. You know it again now.",
+            fail: "A bird goes up from under your boot. All of the lights stop. All of the faces turn round, and they wait a while, politely, for you to come.",
+        ),
+        fire: (
+            meet: "There is a fire in a hollow with one person at it, wrapped up to the eyes. They have not looked round. They have stopped eating.",
+            pass: "\"Sit, then,\" they say. You share what is in the pot and the side of the fire that does not smoke. They have been to places, and they tell you which of them were worth it.",
+            fail: "They let you sit. They do not say a word, and they do not turn their back on you either. It is warm, at least.",
+        ),
     ),
     // What the surface gives the looter after dark, when nothing comes.
     night_signs: [

@@ -199,8 +199,9 @@ impl World {
             return cost::FREE;
         };
         events.push(Event::Message(format!(
-            "{SET_OUT} {} steps by the way you know.",
-            route.len()
+            "{SET_OUT} {} {} by the way you know.",
+            route.len(),
+            if route.len() == 1 { "step" } else { "steps" }
         )));
         self.travel = Some(Travel {
             route,

@@ -15,6 +15,13 @@
     // Arrows down the whole line, one flight every so many turns, so many
     // times over, and then it is empty.
     volley: (every: 2, flights: 4, harm: 6, hits: 1),
+    // Oil comes out over the floor within reach tiles of the plate, and so
+    // many turns later the flint lights it. harm: to whoever stands in it
+    // then; after that it burns like any other oil. lever: how near its
+    // lever stands, in steps, at the least and most.
+    oil: (wait: 3, reach: 2, harm: 8, hits: 2, lever: (3, 10)),
+    // How much of their harm these last three do in a grave of tier 1.
+    shallow: 60,
 
     // Falling: harm to the legs for so many floors at once, one to four.
     // Deep enough water at the bottom halves it. hits: to anything else,
@@ -37,4 +44,18 @@
         (kind: Volley, tiers: (2, 5), least: 8, share: 22, most: 1),
         (kind: GraveFire, tiers: (3, 5), least: 6, share: 14, most: 1),
     ],
+
+    // The great traps of the burial mounds, over and above those: a covered
+    // pit of spears, a rolling stone, or oil and a flint. sizes: for a
+    // cairn, a barrow and a great barrow, the chance in a hundred of each
+    // and the most of them, with what is there already counted in. Mounds
+    // that show no traps on the outside, and robbed ones, have none.
+    // inside: tiles from the mouth. lane: the shortest line for a stone,
+    // which may cross a room.
+    pieces: (
+        sizes: ((0, 0), (94, 1), (96, 2)),
+        kinds: [(SpikedPit, 34), (RollingStone, 33), (OilFlint, 33)],
+        inside: 4,
+        lane: 7,
+    ),
 )

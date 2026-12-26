@@ -428,7 +428,7 @@ impl World {
 
     // ---- the slab's lever ----------------------------------------------
 
-    /// The slab trap a lever answers to.
+    /// The trap a lever answers to: a slab, or oil and a flint.
     pub fn slab_lever(&self, lever: StructureId) -> Option<usize> {
         self.snares
             .levers
@@ -440,8 +440,10 @@ impl World {
     /// Floor a lever could stand on near a trap: against a wall, with
     /// nothing else on it, a walk of the right length away.
     fn lever_spots(&self, trap: usize) -> Vec<GridPos> {
-        let (least, most) = rules().lever_reach;
-        let from = self.traps[trap].pos;
+        self.levers_near(self.traps[trap].pos, rules().lever_reach)
+    }
+
+    pub(crate) fn levers_near(&self, from: GridPos, (least, most): (u32, u32)) -> Vec<GridPos> {
         let steps = self.fair_steps(from, &[], None, most);
         let map = &self.levels[from.level];
         let mut spots: Vec<GridPos> = steps
@@ -535,8 +537,8 @@ impl World {
                 out.push(format!("lever {}: it lifts no trap", lever.0));
                 continue;
             };
-            if t.kind != TrapKind::Slab {
-                out.push(format!("lever {}: what it lifts is no slab", lever.0));
+            if !matches!(t.kind, TrapKind::Slab | TrapKind::OilFlint) {
+                out.push(format!("lever {}: it answers to no such trap", lever.0));
             }
             if st.pos.level != t.pos.level
                 || !self.levels[st.pos.level]
@@ -571,6 +573,11 @@ impl World {
         if !reach.is_adjacent(at) {
             say(events, "You can't reach that from here.");
             return cost::FREE;
+        }
+        if self.oil_lever(lever).is_some() {
+            self.make_noise(at, 3, Sound::TrapSpring, ActorId::PLAYER, true, events);
+            self.pull_oil_lever(trap, events);
+            return cost::OPEN_CLOSE;
         }
         let slab = self.traps[trap].pos;
         self.make_noise(at, 6, Sound::GateLift, ActorId::PLAYER, true, events);
@@ -1288,7 +1295,9 @@ mod tests {
                 .iter()
                 .filter(|t| t.kind == TrapKind::Slab)
                 .count();
-            assert!(w.snares().levers.len() <= slabs);
+            let of_oil = |l: &&(StructureId, u32)| w.oil_lever(l.0).is_some();
+            let oil = w.snares().levers.iter().filter(of_oil).count();
+            assert!(w.snares().levers.len() - oil <= slabs);
         }
         println!("four far fields: {water} rooms that flood, {levers} slab levers");
         assert!(water > 0, "the deep districts have rooms that flood");

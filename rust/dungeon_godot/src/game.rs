@@ -3024,6 +3024,29 @@ impl Game {
         got
     }
 
+    /// The great traps of the mounds, as `World::qa_piece` tells: "tread"
+    /// goes on onto the plate, and "pull" pulls the lever. For the test
+    /// scripts.
+    #[func]
+    fn piece_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        match what.as_str() {
+            "" => {}
+            "tread" | "pull" => {
+                let ask = if what == "pull" { "lever" } else { "tread" };
+                if let Some(action) = self.world.qa_piece(ask) {
+                    self.refresh_ui();
+                    self.act(action);
+                }
+            }
+            _ => {
+                self.world.qa_piece(&what);
+                self.refresh_ui();
+            }
+        }
+        GString::from(self.world.piece_line().as_str())
+    }
+
     /// Snares set, the flood, levers and the crossbows carried. For the
     /// test scripts.
     #[func]
@@ -3699,6 +3722,35 @@ impl Game {
     #[func]
     fn qa_cairn_disturbance(&self) -> i32 {
         self.world.cairn_disturbance().map_or(-1, |n| n as i32)
+    }
+
+    /// Fills the disturbance of the crypt the looter is in up to a score,
+    /// and says who is up in it.
+    #[func]
+    fn roused_line(&mut self, level: i64) -> GString {
+        if level >= 0 {
+            self.world.qa_stir(level as u32);
+            self.refresh_ui();
+        }
+        let here = self.world.player().pos;
+        let up: Vec<&str> = self
+            .world
+            .actors()
+            .filter(|(id, a)| {
+                *id != ActorId::PLAYER
+                    && a.alive
+                    && a.pos.level == here.level
+                    && a.pos.distance(here) < 14
+                    && a.mind.state == dungeon_core::ai::State::Hunting
+            })
+            .map(|(_, a)| a.kind.name())
+            .collect();
+        let line = format!(
+            "disturbance {} up {}",
+            self.world.cairn_disturbance().map_or(-1, |n| n as i32),
+            up.join(", ")
+        );
+        GString::from(line.as_str())
     }
 
     /// Stage a throw on open ground in the current chamber. The next
@@ -8715,6 +8767,7 @@ impl Game {
         let underground = self.world.player().pos.level > 0 && !self.world.at_camp();
         let mut dialogue_roll = None;
         let mut over_the_edge = None;
+        let mut stand = None;
         let crew = events
             .iter()
             .any(|e| matches!(e, Event::Dialogue(dungeon_core::dialogue::Topic::Crew(..))));
@@ -8809,6 +8862,7 @@ impl Game {
                     }
                 }
                 Event::Edge(to, place) => over_the_edge = Some((to, place)),
+                Event::Stand(trouble) => stand = Some(trouble),
                 Event::Paid => self.audio.play("trade_coins"),
                 Event::Advanced => self.audio.play("check_critical"),
                 Event::Blocked | Event::Cast(_) | Event::Hurled { .. } => {}
@@ -8972,6 +9026,12 @@ impl Game {
         if let Some((to, place)) = over_the_edge {
             self.change_ground(|world, shelf| {
                 dungeon_core::wild::cross(world, to, place, shelf, &mut |_| {})
+            });
+        }
+        if let Some(trouble) = stand {
+            self.close_region();
+            self.change_ground(|world, shelf| {
+                dungeon_core::wild::take_stand(world, trouble, shelf, &mut |_| {})
             });
         }
         if self.world.in_the_wild().is_some() && self.world.at_camp() {

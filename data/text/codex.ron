@@ -1505,7 +1505,7 @@
                 (
                     heading: "What was spent on them",
                     text: [
-                        "Each tomb was filled by whoever was left to pay for it, and nothing outside says how much that was. A fifth of them hold about half of what their size and rank promise, and most hold what they should. One in twenty is several times richer, and about one in a hundred holds ten times as much.",
+                        "Each tomb was filled by whoever was left to pay for it. The offering marks at the door give a fair idea of how much that was, and no more than that: see [[reading_a_cairn]]. A fifth of them hold about half of what their size and rank promise, and most hold what they should. One in twenty is several times richer, and about one in a hundred holds ten times as much.",
                         "A rich tomb shows it in the work on its goods more than in coin; see [[grave_goods]]. Once in a long while a single treasure lies where nobody could have afforded it, even in a pauper's niche.",
                     ],
                 ),
@@ -1618,11 +1618,11 @@
                 ),
                 (
                     heading: "How rich",
-                    text: ["Offering marks are cut below the sign. A few scattered ones mean a meagre burial, a neat row a modest one, and a tally that runs on to a second stone a rich one. Half of all cairns are modest and one in five is rich."],
+                    text: ["Offering marks are cut below the sign. A few scattered ones mean a meagre burial, a neat row a modest one, and a tally that runs on to a second stone a rich one. Half of all cairns are modest and one in six is rich. The marks are honest: a rich one holds about twice what a meagre one does, more often a great deal more, and is worth the walk past two others."],
                 ),
                 (
                     heading: "How it is guarded",
-                    text: ["Masons left marks for each other where they set traps. No mark means a clear way in, for about two in five. One chisel mark means some traps, and a stone marked over and over means many. A robbed cairn can carry the marks with the traps long sprung."],
+                    text: ["Masons left marks for each other where they set traps. No mark means a clear way in: about two small cairns in five, and one barrow in five. One chisel mark means some traps, and a stone marked over and over means many. A robbed cairn can carry the marks with the traps long sprung."],
                 ),
                 (
                     heading: "False graves",
@@ -1722,7 +1722,7 @@
                 (
                     heading: "When one goes off",
                     list: [
-                        "Pits: 4 damage. A spiked one does 8 more. The lidded kind shuts again overhead. Climbing out takes a while, and a looter in a pit has -2 to attack and to Defence.",
+                        "Pits: 4 damage. A pit of spears lies under a false floor and does 8 more, or 5 in graves of tier 1. The lidded kind shuts again overhead. Climbing out takes a while, and a looter in a pit has -2 to attack and to Defence.",
                         "Blades do 9, spears 7 and a crossbow 7. Three darts do 3 each and are dipped in something that takes 2 stamina, or 4 from tier 3 down. A falling block does 12 to the head and leaves rubble in the way.",
                         "Gas hangs for about 20 turns. Choking gas wears down stamina, at 3 a turn, sleeping gas puts the looter down for 30 turns, and panic gas gives 4 dread.",
                         "A slab shuts the way behind. It can be lifted or broken.",
@@ -1741,7 +1741,7 @@
             group: "Inside",
             lead: [
                 "Some traps do not go off once and have done. They go on working, or they set something going that takes a few turns to arrive. The tiles that will be struck when the looter has made the next move are hatched in red, so what counts is where one stands, not how one rolls.",
-                "They are set in straight passages one tile wide, in great barrows and in the maze, from tier 2 down, and on the ways across the chasms of the [[sunk_tombs|sunk tombs]].",
+                "They are set in straight passages one tile wide, in great barrows and in the maze, from tier 2 down, and on the ways across the chasms of the [[sunk_tombs|sunk tombs]]. Besides those, three in four barrows and great barrows hold a rolling stone, a flint and oil trap or a covered pit of spears, in any tier. Mounds that show no traps on the outside have none, and small cairns are not worth the trouble.",
             ],
             sections: [
                 (
@@ -1755,10 +1755,16 @@
                 (
                     heading: "By a plate, once",
                     list: [
-                        "A rolling stone is let go behind whoever trod on the plate and comes down the passage at three tiles a turn. It does 14 damage, and armour is no help. Get round a corner or out at the end. It is loud from the first turn to the last.",
+                        "A rolling stone is let go behind whoever trod on the plate and comes down the line at three tiles a turn, through a room if there is one on the way. It does 14 damage, and armour is no help. Step aside, get round a corner or out at the end. It is loud from the first turn to the last.",
                         "An arrow volley comes out of a stone face at the end of the line: four flights, one every second turn, 6 damage each. The first body on the line stops the arrow. So does a shield, for a looter on guard.",
+                        "A flint and oil trap lets oil out over the floor for two tiles round its plate. Three turns later a flint comes down and lights it, for 8 damage to the legs of whoever is still standing there, and the floor burns for thirty turns.",
+                        "In graves of tier 1 a plate does six tenths of its harm.",
                         "A plate that has been found can be stepped over when sneaking, with an Easy [[dodge|Dodge]] roll.",
                     ],
+                ),
+                (
+                    heading: "The lever with a flint",
+                    text: ["Every flint and oil trap has an iron lever on a wall a few steps from it, and the lever is in plain sight: whoever sees one should look at the floor. Pulled before anybody has trodden on the plate, it lets the oil go. Pulled while the oil runs, it holds the flint back. Pulled once more, it lights the oil, under whoever has walked into it."],
                 ),
                 (
                     heading: "Cracked floor",
@@ -1872,35 +1878,39 @@
             title: "Disturbance",
             group: "Inside",
             lead: [
-                "Each cairn keeps count of what has been done in it, from 0 to 100. The higher the count, the more likely something gets up to put a stop to it. The count belongs to the cairn, so leaving and coming back does not clear it.",
+                "Each cairn keeps count of what has been done in it, from 0 to 100. When the count is full, something gets up to put a stop to it. The count belongs to the cairn, so leaving and coming back does not clear it.",
             ],
             sections: [
                 (
                     heading: "What adds to it",
                     list: [
-                        "Noise: 1 for each ordinary step, 2 for a blow or a forced door, and 3 for each stroke of a pickaxe. A sneaking step adds nothing.",
-                        "Taking something from the dead: 4.",
-                        "Breaking urns, doors and stone: 8, and the noise on top.",
+                        "Noise: 1 for a blow or a heavy step in armour, 2 for each stroke of a pickaxe. A soft step adds nothing, and nor does sneaking.",
+                        "Taking something from the dead: 3.",
+                        "Breaking urns, doors and stone: 6, and the noise on top.",
                     ],
                 ),
                 (
                     heading: "What it does",
                     list: [
-                        "At 50 the dust starts to stir, and the log says so.",
-                        "Every 10 turns spent inside there is a roll. At a full count the chance is 4 in 100 in tier 1 and 16 in 100 in tier 5, and it falls in step with the count.",
-                        "Each defender that rises takes 25 off.",
+                        "At 25 the mound mutters, each kind of grave in its own way. At 50 the dust starts to stir. Both are only said in the log.",
+                        "From 75 on the mound does something about it. Every 10 turns, about one time in three, a stone falls from the roof ([[dodge|Dodge]] at Standard, or a knock on the body), or the torch goes out, or a voice asks for an answer ([[guts|Guts]] at Standard, or 1 [[dread]]). Now and then the stones shift and give away a hollow or a door that was hidden in them.",
+                        "From 75 on there is also a small chance at each of these times that something gets up. At 100 it is certain.",
+                        "Whatever gets up takes 60 off the count.",
                     ],
                 ),
                 (
-                    heading: "What rises",
-                    text: ["In the first two tiers three defenders in four are ghosts, and nearly all of those are [[poltergeist|poltergeists]], which throw things for a few turns and fade. The rest are [[bone_walker|bone-walkers]] that dig out of the floor. From tier 3 bone-walkers are the commoner, and the ghosts are [[mourning_shade|mourning shades]]. From tier 2 on, about one in three of the bone-walkers is a [[cairn_walker]] instead."],
+                    heading: "What gets up",
+                    text: [
+                        "In the first two tiers: a [[bone_walker]], a [[poltergeist]], a [[rat_pack|pack of rats]], a [[grave_beetle]], a [[barrow_hound]] and, seldom, a [[shambler]]. From tier 2 on also a [[cairn_walker]], a [[barrow_bowman]] and a [[keener]], and from tier 3 on a [[mourning_shade]].",
+                        "Whose grave it is counts. Hounds and bowmen are likelier by a warrior, a keener by a priest or a family, rats by a merchant's stores and beetles by a grave with gems. The same one seldom comes twice in a row. The dead get up beside a grave that has been opened, when there is one.",
+                    ],
                 ),
                 (
                     heading: "Keeping it low",
                     list: [
-                        "Sneak (S). Walking about in a crypt is what fills the count for most looters.",
                         "A block and tackle, lockpicks and a crowbar are all quieter than a pickaxe.",
                         "Take the best pieces and leave the pots. Each thing taken counts the same, and an urn opened by hand costs less than a smashed one.",
+                        "One grave opened with care leaves most cairns half asleep. Opening everything seldom does.",
                     ],
                 ),
             ],
@@ -2444,7 +2454,7 @@
             id: "poltergeist",
             kind: Creature,
             lead: [
-                "A poltergeist is a restless spirit that defends a [[disturbance|disturbed]] cairn by throwing things. In crypts of the first two tiers nearly every ghost that rises is one.",
+                "A poltergeist is a restless spirit that defends a [[disturbance|disturbed]] cairn by throwing things. In crypts of the first two tiers nearly every ghost is one.",
             ],
             sections: [
                 (
@@ -2631,7 +2641,7 @@
             id: "cairn_walker",
             kind: Creature,
             lead: [
-                "A cairn walker is a corpse that got up through its cairn and brought the stones along. It is found only under mounds, never in the mazes. A [[disturbance|disturbed]] cairn of tier 2 or deeper sometimes sends one up in place of a [[bone_walker]].",
+                "A cairn walker is a corpse that got up through its cairn and brought the stones along. It is found only under mounds, never in the mazes. A [[disturbance|disturbed]] cairn of tier 2 or deeper can send one up.",
             ],
             sections: [
                 (
@@ -6463,7 +6473,7 @@
                 (
                     heading: "Met by day",
                     list: [
-                        "Footpads (2 in 6): [[guts|Guts]] at Standard sends them off. Failed, they take a tenth of the coin carried, or give a light wound to the body if there is none. Or pay the tenth, or run: [[dodge|Dodge]] at Standard, or the light wound.",
+                        "Footpads (2 in 6): [[guts|Guts]] at Standard sends them off. Failed, they take a tenth of the coin carried, or give a light wound to the body if there is none. Or pay the tenth, or run: [[dodge|Dodge]] at Standard, or the light wound. Or stand and fight.",
                         "Going astray (1 in 6): [[lore|Lore]] at Standard keeps the way. Failed, it costs 25 minutes. Going back to the last marker needs no check and costs 13.",
                         "Another traveller (1 in 6): [[empathy|Empathy]] at Standard and they share a [[rations|ration]]. Or nod, and walk on.",
                         "Dogs (1 in 6): [[dodge|Dodge]] at Standard. Failed, a light wound to the legs. A [[rations|ration]] thrown to them settles it.",
@@ -6473,7 +6483,7 @@
                 (
                     heading: "Met by night",
                     list: [
-                        "One of the walking dead (2 in 6): [[guts|Guts]] at Hard. Failed, 2 dread, then [[dodge|Dodge]] at Hard or a light wound to the body. Going round it is [[stealth|Stealth]] at Hard, and failing costs the same.",
+                        "One of the walking dead (2 in 6): [[guts|Guts]] at Hard. Failed, 2 dread, then [[dodge|Dodge]] at Hard or a light wound to the body. Going round it is [[stealth|Stealth]] at Hard, and failing costs the same. Or stand and fight.",
                         "Footpads, going astray and dogs (1 in 6 each), at Hard. Lost by night costs 50 minutes, or 25 for going back.",
                         "A corpse-light (1 in 6): [[guts|Guts]] at Standard or 1 dread. In the marsh it comes by day as well. Following it takes 17 minutes and [[detection|Detection]] at Hard: 4 to 24 silver, or 2 dread.",
                     ],
@@ -6487,8 +6497,28 @@
                         "A shepherd, on hills, mountains and meadow by day: [[detection|Detection]] at Standard finds her ewe. That gives a [[fleece]], and the village thinks better of the finder. Failed, it takes 30 minutes.",
                         "Two stags, in the woods by day: [[stealth|Stealth]] at Standard to watch them, which lifts the [[ailments|mood]]. Failed, a light wound to the body. Waiting costs 20 minutes and nothing else.",
                         "A gatherer of plants, in marsh, moor, meadow and farmland by day: [[healing|Healing]] at Standard gives a [[bandage]] and [[bog_herbs]], and sometimes word of a place.",
-                        "[[wolf|Wolves]], in woods, hills and mountains by night: [[guts|Guts]] at Hard, or at Easy with a torch or a light, or a light wound to the legs. A piece of meat or a fish dropped for them settles it.",
+                        "[[wolf|Wolves]], in woods, hills and mountains by night: [[guts|Guts]] at Hard, or at Easy with a torch or a light, or a light wound to the legs. A piece of meat or a fish dropped for them settles it. Or stand and fight.",
                     ],
+                ),
+                (
+                    heading: "Met by day in most places",
+                    list: [
+                        "A hurt digger, anywhere but on farmland and the road: [[healing|Healing]] at Standard sets the foot. That gives a [[torch]], lifts the [[ailments|mood]] and sometimes brings word of a place. The pack can also be taken off them: 3 to 18 silver, 1 dread, a lower mood, and the village hears of it.",
+                        "A peddler, on easy ground and the road: two torches for 3 silver or two [[bandage|bandages]] for 4. [[bargain|Bargain]] at Standard gets word of a place that is not on the map yet.",
+                        "Four with a coffin door, near where people live: [[might|Might]] at Standard and 20 minutes under a corner of it take 2 off dread, and the village thinks better of the bearer. Failed, 3 stamina. [[empathy|Empathy]] at Standard may bring word of a place.",
+                        "The king's men, on the road and on farmland: they open the pack and take 4 in 100 of what the grave goods in it are worth. Whoever carries none pays nothing. [[bargain|Bargain]] at Standard talks them out of it, and failing doubles the share. Going round is [[stealth|Stealth]] at Standard and 20 minutes, or a light wound.",
+                    ],
+                ),
+                (
+                    heading: "Met by night in most places",
+                    list: [
+                        "Lights in a line, on open ground: the dead, carrying one of their own. Lie still, [[guts|Guts]] at Hard or 2 dread. Say what is said for the dead, [[lore|Lore]] at Hard, for 2 dread less. Or go after them, [[stealth|Stealth]] at Hard: it takes half an hour and shows a place that is not on the map yet, or costs 3 dread.",
+                        "Somebody's fire, anywhere but in the marsh: a quarter of an hour by it gives back all stamina, and [[empathy|Empathy]] at Standard takes 2 off dread and may bring word of a place. Watching from the dark is [[stealth|Stealth]] at Standard: 6 to 18 silver, or a stone and a light wound.",
+                    ],
+                ),
+                (
+                    heading: "Standing and fighting",
+                    text: ["Footpads, wolves and the walking dead can be fought. The looter goes down onto the ground of that hexagon and meets them there: two or three [[rival_looter|looters]] or [[wolf|wolves]], or one or two of the dead. What the fallen carried is there to be taken. Nobody fights on the ground of a burial field from the map."],
                 ),
                 (
                     heading: "The barrows after dark",

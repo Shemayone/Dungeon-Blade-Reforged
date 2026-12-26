@@ -1,9 +1,21 @@
 //! A mound remembers how much its dead have been disturbed. Its clock
 //! advances only while the looter is in its crypt, including side rooms.
+//!
+//! Noise, plunder and breakage fill the count. A quarter full the mound
+//! mutters, half full it gives warning, from three quarters on it begins
+//! to act for itself, and when the count is full somebody gets up.
+use crate::burials::Kind as Custom;
+use crate::check::{self, Difficulty};
 use crate::field::CRYPTS;
-use crate::{ActorId, ActorKind, Dir8, Event, GridPos, ItemId, ItemKind, StructureId, Tile, World};
+use crate::rules::Skill;
+use crate::trap::TrapKind;
+use crate::wound::Location;
+use crate::{
+    ActorId, ActorKind, Dir8, Event, GridPos, ItemId, ItemKind, OpenState, StructureId,
+    StructureKind, Tile, World,
+};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -27,9 +39,18 @@ struct Rules {
     noise_step: u32,
     plunder: u32,
     damage: u32,
+    murmur: u32,
     warning: u32,
-    tiers: Vec<Threat>,
+    omens: u32,
+    omen: u32,
+    omen_kinds: Vec<(Omen, u32)>,
+    stone_damage: i32,
+    voice_dread: i32,
+    wakes: Vec<u32>,
     relief: u32,
+    at_home: u32,
+    again: u32,
+    answers: Vec<Answer>,
     starter_shade: u32,
     poltergeist: Poltergeist,
 }
@@ -44,11 +65,31 @@ struct Poltergeist {
     dread: i32,
 }
 
+/// One of those a full count can bring.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Threat {
-    chance_at_full: u32,
-    ghost: u32,
+struct Answer {
+    who: ActorKind,
+    tiers: (u8, u8),
+    weight: u32,
+    /// It comes up beside a grave that has been opened.
+    #[serde(default)]
+    rises: bool,
+    #[serde(default)]
+    customs: Vec<Custom>,
+}
+
+/// What a mound does before anybody gets up in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Omen {
+    /// The stones shift and let go of something they were hiding.
+    Reveal,
+    /// One falls.
+    Stone,
+    /// The torch goes out.
+    Flame,
+    /// A voice that wants an answer.
+    Voice,
 }
 
 fn rules() -> &'static Rules {
@@ -56,13 +97,17 @@ fn rules() -> &'static Rules {
     RULES.get_or_init(|| {
         let r: Rules = ron::from_str(include_str!("../../../data/disturbance.ron"))
             .expect("data/disturbance.ron");
-        assert!(r.interval > 0 && r.noise_step > 0 && r.warning <= 100);
-        assert_eq!(r.tiers.len(), 5);
+        assert!(r.interval > 0 && r.noise_step > 0 && r.again > 0);
+        assert!(r.murmur < r.warning && r.warning < r.omens && r.omens < 100);
+        assert!(r.relief > 0 && r.omen <= 100);
+        assert_eq!(r.wakes.len(), 5);
+        assert!(r.wakes.iter().all(|c| *c <= 100));
         assert!(r.starter_shade <= 100 && r.poltergeist.interval > 0 && r.poltergeist.lifetime > 0);
-        assert!(r
-            .tiers
+        assert!(r.answers.iter().all(|a| a.who.stats().is_some()));
+        assert!((1..=5).all(|tier| r
+            .answers
             .iter()
-            .all(|t| t.chance_at_full <= 100 && t.ghost <= 100));
+            .any(|a| a.weight > 0 && (a.tiers.0..=a.tiers.1).contains(&tier))));
         r
     })
 }
@@ -71,10 +116,17 @@ fn rules() -> &'static Rules {
 #[serde(deny_unknown_fields)]
 struct Words {
     label: String,
+    murmurs: Vec<String>,
+    murmur: String,
     warning: String,
-    bones: String,
-    shade: String,
-    poltergeist: String,
+    stone: String,
+    stone_missed: String,
+    stone_hit: String,
+    flame: String,
+    voice: String,
+    voice_held: String,
+    reveal: String,
+    wakes: HashMap<ActorKind, String>,
     hurled: String,
     pebble: String,
     bone: String,
@@ -84,10 +136,13 @@ struct Words {
 fn words() -> &'static Words {
     static WORDS: OnceLock<Words> = OnceLock::new();
     WORDS.get_or_init(|| {
-        ron::from_str(&crate::text::fill(include_str!(
+        let t: Words = ron::from_str(&crate::text::fill(include_str!(
             "../../../data/text/disturbance.ron"
         )))
-        .expect("data/text/disturbance.ron")
+        .expect("data/text/disturbance.ron");
+        assert_eq!(t.murmurs.len(), Custom::Regal as usize + 1);
+        assert!(rules().answers.iter().all(|a| t.wakes.contains_key(&a.who)));
+        t
     })
 }
 
@@ -107,6 +162,14 @@ impl World {
         Some(self.cairns.zones.get(&zone).map_or(0, |u| u.level))
     }
 
+    /// Sets the score of the occupied crypt: for scripted runs.
+    pub fn qa_stir(&mut self, level: u32) {
+        self.no_wandering = false;
+        if let Some(zone) = self.occupied_cairn() {
+            self.cairns.zones.entry(zone).or_default().level = level.min(100);
+        }
+    }
+
     pub fn cairn_label(&self) -> &'static str {
         &words().label
     }
@@ -124,8 +187,15 @@ impl World {
         let u = self.cairns.zones.entry(zone).or_default();
         let before = u.level;
         u.level = before.saturating_add(amount).min(100);
-        if before < rules().warning && u.level >= rules().warning {
+        let (r, now) = (rules(), u.level);
+        let passed = |mark: u32| before < mark && now >= mark;
+        if passed(r.warning) {
             events.push(Event::Message(words().warning.clone()));
+        } else if passed(r.murmur) {
+            let line = self
+                .burial_profile_at(at)
+                .map_or(&words().murmur, |p| &words().murmurs[p.kind as usize]);
+            events.push(Event::Message(line.clone()));
         }
     }
 
@@ -145,10 +215,6 @@ impl World {
     pub(crate) fn cairn_tier(&self, zone: u16) -> u8 {
         self.mound_info(zone as usize - 1)
             .map_or(1, |m| m.tier.clamp(1, 5))
-    }
-
-    fn cairn_threat(&self, zone: u16) -> &'static Threat {
-        &rules().tiers[self.cairn_tier(zone) as usize - 1]
     }
 
     /// Only roll once a ghost is actually due. This also covers a stronger
@@ -179,15 +245,128 @@ impl World {
         u.turns = elapsed % r.interval;
         for _ in 0..elapsed / r.interval {
             let level = self.cairns.zones[&zone].level;
-            if level == 0 {
+            if level < r.omens || self.over.is_some() {
                 break;
             }
-            // Hundredths of a percent, so even small increases count.
-            if self.play_rng.below_incl(9_999) < level * self.cairn_threat(zone).chance_at_full
-                && self.wake_defender(zone, events)
-            {
-                self.cairns.zones.entry(zone).or_default().level = level.saturating_sub(r.relief);
-                self.village_hears(crate::jobs::News::Cairns, events);
+            let chance = r.wakes[self.cairn_tier(zone) as usize - 1];
+            if level >= 100 || self.play_rng.percent(chance) {
+                if self.wake_defender(zone, events) {
+                    self.cairns.zones.entry(zone).or_default().level =
+                        level.saturating_sub(r.relief);
+                    self.village_hears(crate::jobs::News::Cairns, events);
+                }
+            } else if self.play_rng.percent(r.omen) {
+                self.cairn_acts(zone, events);
+            }
+        }
+    }
+
+    /// Something in this mound that the stones could let go of: a hollow,
+    /// a niche or a door nobody has found, nearest first.
+    fn still_hidden(&self, zone: u16) -> Option<StructureId> {
+        let here = self.player().pos;
+        self.structures()
+            .filter(|(id, s)| {
+                s.hidden
+                    && !s.gone
+                    && s.pos.level == CRYPTS
+                    && self.zone_at(s.pos) == zone
+                    && matches!(
+                        s.kind,
+                        StructureKind::Flagstone | StructureKind::Niche | StructureKind::SecretDoor
+                    )
+                    && !self.is_false_grave(*id)
+            })
+            .min_by_key(|(id, s)| (s.pos.distance(here), id.0))
+            .map(|(id, _)| id)
+    }
+
+    /// The mound does something about it.
+    fn cairn_acts(&mut self, zone: u16, events: &mut Vec<Event>) {
+        let (r, t) = (rules(), words());
+        let hidden = self.still_hidden(zone);
+        let torch = self
+            .carried_light()
+            .filter(|i| self.item(*i).kind == ItemKind::Torch);
+        let kinds: Vec<(Omen, u32)> = r
+            .omen_kinds
+            .iter()
+            .copied()
+            .filter(|(omen, _)| match omen {
+                Omen::Reveal => hidden.is_some(),
+                Omen::Flame => torch.is_some(),
+                Omen::Stone | Omen::Voice => true,
+            })
+            .collect();
+        let say = |events: &mut Vec<Event>, line: &str| {
+            events.push(Event::Message(line.to_string()));
+        };
+        match crate::data::pick(&mut self.play_rng, &kinds) {
+            Omen::Reveal => {
+                let id = hidden.expect("only drawn when there is one");
+                let (kind, at) = (self.structure(id).kind, self.structure(id).pos);
+                self.uncover_structure(id);
+                self.cairns.noticed.push(id);
+                let secrets = &crate::text::text().secrets;
+                let line = match kind {
+                    StructureKind::SecretDoor => &secrets.glimpse_door,
+                    StructureKind::Niche => &secrets.glimpse_niche,
+                    _ => &secrets.glimpse_stone,
+                };
+                let way = Dir8::toward(self.player().pos, at).map_or("side", |d| d.name());
+                say(events, &t.reveal);
+                say(events, &line.replace("{dir}", way));
+                self.refresh_sight();
+            }
+            Omen::Stone => {
+                say(events, &t.stone);
+                let clear = self.avoid_roll(TrapKind::Darts, false, events);
+                let here = self.player().pos;
+                self.make_noise(
+                    here,
+                    crate::noise::loud::DRAG,
+                    crate::Sound::ItemDrop,
+                    ActorId::PLAYER,
+                    false,
+                    events,
+                );
+                if clear {
+                    say(events, &t.stone_missed);
+                } else {
+                    say(events, &t.stone_hit);
+                    self.last_harm = "a falling stone".into();
+                    self.hurt_player_with(
+                        r.stone_damage,
+                        Location::Body,
+                        ActorKind::Looter,
+                        true,
+                        events,
+                    );
+                }
+            }
+            Omen::Flame => {
+                let id = torch.expect("only drawn when there is one");
+                self.items[id.0 as usize].lit = false;
+                say(events, &t.flame);
+                self.refresh_sight();
+            }
+            Omen::Voice => {
+                say(events, &t.voice);
+                let character = self.player().character.clone();
+                let result = check::check(
+                    &mut self.play_rng,
+                    &character,
+                    Skill::Guts,
+                    Difficulty::Standard,
+                    Vec::new(),
+                );
+                let held = result.success;
+                events.push(Event::Check(result));
+                if held {
+                    say(events, &t.voice_held);
+                } else {
+                    self.add_dread(r.voice_dread, events);
+                }
             }
         }
     }
@@ -223,25 +402,73 @@ impl World {
         places
     }
 
+    /// Who gets up in this mound, by weight: its tier, whose grave it is,
+    /// and who has been met in the mounds lately.
+    fn who_answers(&self, zone: u16) -> Vec<(usize, u32)> {
+        let r = rules();
+        let tier = self.cairn_tier(zone);
+        let custom = self.burial_profile_at(self.player().pos).map(|p| p.kind);
+        let lately: Vec<ActorKind> = self
+            .actors
+            .iter()
+            .rev()
+            .filter(|a| a.pos.level == CRYPTS)
+            .take(3)
+            .map(|a| a.kind)
+            .collect();
+        r.answers
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| (a.tiers.0..=a.tiers.1).contains(&tier))
+            .map(|(n, a)| {
+                let home = custom.is_some_and(|c| a.customs.contains(&c));
+                let mut weight = a.weight * 10 * if home { r.at_home } else { 1 };
+                if lately.contains(&a.who) {
+                    weight = (weight / r.again).max(1);
+                }
+                (n, weight)
+            })
+            .collect()
+    }
+
+    /// Of the places where one could get up, those beside a grave that
+    /// has been opened, or all of them when there is none.
+    fn beside_a_grave(&self, places: &[GridPos]) -> Vec<GridPos> {
+        let graves: Vec<GridPos> = self
+            .structures()
+            .filter(|(_, s)| {
+                s.kind.is_burial() && !s.gone && s.state == OpenState::Open && s.pos.level == CRYPTS
+            })
+            .map(|(_, s)| s.pos)
+            .collect();
+        let near: Vec<GridPos> = places
+            .iter()
+            .copied()
+            .filter(|p| graves.iter().any(|g| g.is_adjacent(*p)))
+            .collect();
+        if near.is_empty() {
+            places.to_vec()
+        } else {
+            near
+        }
+    }
+
     fn wake_defender(&mut self, zone: u16, events: &mut Vec<Event>) -> bool {
-        let places = self.rising_places(zone);
+        let mut places = self.rising_places(zone);
         if places.is_empty() {
             return false;
         }
+        let table = self.who_answers(zone);
+        let answer = &rules().answers[crate::data::pick(&mut self.play_rng, &table)];
+        if answer.rises {
+            places = self.beside_a_grave(&places);
+        }
         let pos = self.play_rng.choose(&places);
-        let threat = self.cairn_threat(zone);
-        let (kind, message) = if self.play_rng.percent(threat.ghost) {
-            match self.crypt_ghost(pos) {
-                ActorKind::Poltergeist => (ActorKind::Poltergeist, &words().poltergeist),
-                _ => (ActorKind::MourningShade, &words().shade),
-            }
-        } else {
-            (ActorKind::BoneWalker, &words().bones)
+        let kind = match answer.who {
+            ActorKind::Poltergeist => self.crypt_ghost(pos),
+            who => who,
         };
-        let (kind, message) = match self.comes_with_its_cairn(kind, zone) {
-            Some(with) => with,
-            None => (kind, message),
-        };
+        let message = &words().wakes[&kind];
         let Some(id) = self.spawn_actor(kind, pos) else {
             return false;
         };
@@ -341,7 +568,9 @@ impl World {
             // Move the existing ID, including any ownership and stack data.
             self.drop_item(item);
             let found = self.item(item);
-            let line = words().hurled.replace("{item}", &found.display_name());
+            let line = words()
+                .hurled
+                .replace("{item}", &crate::band::as_found(found));
             (from, Some(item), false, line)
         };
         self.actors[id.0 as usize].facing_right = to.x > here.x;
@@ -368,11 +597,11 @@ impl World {
 mod tests {
     use super::*;
     use crate::ai::State;
-    use crate::noise::loud;
+    use crate::entity::EquipSlot;
     use crate::rng::Rng;
     use crate::{
         Action, ActorId, Background, Interaction, InteractionTarget, ItemKind, ItemLocation, Sound,
-        StructureKind, TrapKind,
+        TrapKind,
     };
 
     fn crypt(row: &str) -> World {
@@ -393,15 +622,14 @@ mod tests {
         w.perform(Action::Sneak(Dir8::E));
         assert_eq!(w.cairn_disturbance(), Some(0));
         w.perform(Action::Move(Dir8::E));
-        let walking = loud::WALK as u32 - rules().quiet;
-        assert_eq!(w.cairn_disturbance(), Some(walking));
+        assert_eq!(w.cairn_disturbance(), Some(0), "a soft step is not heard");
         let item = w
             .spawn_item(ItemKind::Ring, ItemLocation::Ground(at(4)))
             .unwrap();
         let take = Action::Interact(InteractionTarget::Item(item), Interaction::Take);
         w.perform(take);
         assert!(w.carried_items().contains(&item));
-        let after = walking + rules().plunder;
+        let after = rules().plunder;
         assert_eq!(w.cairn_disturbance(), Some(after));
         w.perform(Action::Move(Dir8::E));
         let urn = w
@@ -413,7 +641,7 @@ mod tests {
         w.perform(smash);
         assert!(w.structure(urn).gone);
         let smash_noise = (crate::carry::SMASH as u32 - rules().quiet).div_ceil(rules().noise_step);
-        let broken = after + walking + rules().damage + rules().plunder + smash_noise;
+        let broken = after + rules().damage + rules().plunder + smash_noise;
         assert_eq!(w.cairn_disturbance(), Some(broken));
         w.perform(smash);
         assert_eq!(w.cairn_disturbance(), Some(broken));
@@ -433,8 +661,9 @@ mod tests {
             w.make_noise(at, 9, Sound::BoneRattle, who, alerts, &mut events);
         }
         assert_eq!(w.cairn_disturbance(), Some(0));
-        w.cairn_noise(at(1), 200, &mut events);
-        w.cairn_noise(at(1), 200, &mut events);
+        for _ in 0..3 {
+            w.cairn_noise(at(1), 200, &mut events);
+        }
         assert_eq!(w.cairn_disturbance(), Some(100));
         assert_eq!(
             events
@@ -451,37 +680,60 @@ mod tests {
         assert_eq!(w.cairn_disturbance(), Some(100));
     }
 
+    fn mound(tier: u8) -> crate::MoundInfo {
+        crate::MoundInfo {
+            size: 0,
+            rect: (0, 0, 7, 5),
+            tier,
+            rank: crate::loot::Rank::Warrior,
+            chambers: 1,
+            lair: false,
+        }
+    }
+
+    /// Dice that answer a question about what a check would do with them.
+    fn dice(w: &mut World, like: impl Fn(&mut World) -> bool) {
+        let rng = (0..5000)
+            .map(Rng::new)
+            .find(|r| {
+                let mut w = w.clone();
+                w.play_rng = r.clone();
+                like(&mut w)
+            })
+            .unwrap();
+        w.play_rng = rng;
+    }
+
     #[test]
-    fn a_ten_turn_check_resumes_in_its_own_cairn_and_uses_the_score() {
+    fn a_check_resumes_in_its_own_cairn_and_a_full_score_always_wakes_something() {
         let mut w = crypt("#@...#");
         w.levels[CRYPTS].set_zone(4, 0, 2);
         w.no_wandering = false;
         let mut events = Vec::new();
         let rng = w.play_rng.clone();
-        w.cairn_turn(10, &mut events);
-        assert_eq!(w.play_rng, rng);
         w.cairn_turn(9, &mut events);
         w.player_mut().pos = at(4);
         w.cairn_turn(23, &mut events);
         assert_eq!(w.cairns.zones[&1].turns, 9);
         assert_eq!(w.cairns.zones[&2].turns, 3);
         w.player_mut().pos = at(1);
-        // Same roll misses a quiet crypt, but wakes the loud one.
-        w.play_rng = (0..1000)
-            .map(Rng::new)
-            .find(|r| (100..300).contains(&r.clone().below_incl(9_999)))
-            .unwrap();
-        let mut quiet = w.clone();
-        quiet.stir_cairn(at(1), 20, &mut events);
-        quiet.cairn_turn(1, &mut events);
-        assert_eq!(quiet.actors.len(), 1);
-        w.stir_cairn(at(1), 100, &mut events);
-        w.cairn_turn(1, &mut events);
-        assert_eq!(w.cairns.zones[&1].turns, 0);
-        assert_eq!(w.cairn_disturbance(), Some(100 - rules().relief));
-        assert_eq!(w.actors.len(), 2);
-        assert_eq!(w.actors[1].mind.state, State::Hunting);
-        assert!(events.iter().any(|e| matches!(e, Event::Spotted(_))));
+        // Short of the omens nothing is even rolled for.
+        w.stir_cairn(at(1), rules().omens - 1, &mut events);
+        w.cairn_turn(10, &mut events);
+        assert_eq!((w.actors.len(), &w.play_rng), (1, &rng));
+        for seed in 0..40 {
+            let mut w = w.clone();
+            w.play_rng = Rng::new(seed);
+            w.stir_cairn(at(1), 100, &mut events);
+            events.clear();
+            w.cairn_turn(1, &mut events);
+            assert_eq!(w.cairn_disturbance(), Some(100 - rules().relief));
+            assert_eq!(w.actors.len(), 2);
+            assert_eq!(w.actors[1].mind.state, State::Hunting);
+            assert!(w.actors[1].revealed);
+            assert!(w.actors[1].next_time >= w.time() + crate::schedule::TURN);
+            assert!(events.contains(&Event::Message(words().wakes[&w.actors[1].kind].clone())));
+        }
     }
 
     #[test]
@@ -495,72 +747,125 @@ mod tests {
         assert_eq!(w.rising_places(1), vec![at(5)]);
         let mut events = Vec::new();
         w.stir_cairn(at(1), 100, &mut events);
-        w.play_rng = (0..1000)
-            .map(Rng::new)
-            .find(|r| {
-                let mut rng = r.clone();
-                let full = 100 * w.cairn_threat(1).chance_at_full;
-                rng.below_incl(9_999) >= full && rng.below_incl(9_999) < full
-            })
-            .unwrap();
         w.cairn_turn(24, &mut events);
         assert_eq!(w.cairns.zones[&1].turns, 4);
         assert_eq!(w.actors.last().unwrap().pos, at(5));
+        assert_eq!(w.actors.len(), 3, "one waking takes the score down");
         assert!(w.rising_places(1).is_empty());
         assert!(!w.wake_defender(1, &mut events));
     }
 
     #[test]
-    fn a_wait_can_raise_all_three_defenders_and_the_looter_can_react() {
-        for (kind, message) in [
-            (ActorKind::BoneWalker, &words().bones),
-            (ActorKind::Poltergeist, &words().poltergeist),
-            (ActorKind::MourningShade, &words().shade),
-        ] {
-            let mut w = crypt("#@.#");
-            w.no_wandering = false;
-            // Arrange the check, the one available tile, and the two
-            // independent choices of spirit and kind of spirit.
-            w.play_rng = (0..100_000)
-                .map(Rng::new)
-                .find(|rng| {
-                    let mut next = rng.clone();
-                    if next.below_incl(9_999) >= 100 * w.cairn_threat(1).chance_at_full {
-                        return false;
-                    }
-                    next.choose(&[at(2)]);
-                    let ghost = next.percent(w.cairn_threat(1).ghost);
-                    if !ghost {
-                        return kind == ActorKind::BoneWalker;
-                    }
-                    if next.percent(2) {
-                        kind == ActorKind::MourningShade
-                    } else {
-                        kind == ActorKind::Poltergeist
-                    }
-                })
-                .unwrap();
-            w.stir_cairn(at(1), 100, &mut Vec::new());
-            w.cairn_turn(9, &mut Vec::new());
-            let events = w.perform(Action::Wait);
-            let actor = &w.actors[1];
-            assert!(actor.revealed && actor.next_time >= w.time() + crate::schedule::TURN);
-            assert_eq!(actor.kind, kind);
-            assert!(events.contains(&Event::Message(message.clone())));
+    fn the_mound_mutters_warns_and_then_acts() {
+        let mut w = crypt("#@...#");
+        w.no_wandering = false;
+        let r = rules();
+        let lines = |w: &mut World, by: u32| {
+            let mut events = Vec::new();
+            w.stir_cairn(at(1), by, &mut events);
+            events
+        };
+        assert!(lines(&mut w, r.murmur - 1).is_empty());
+        assert_eq!(lines(&mut w, 1), [Event::Message(words().murmur.clone())]);
+        assert!(lines(&mut w, 1).is_empty());
+        let warned = lines(&mut w, r.warning - r.murmur);
+        assert_eq!(warned, [Event::Message(words().warning.clone())]);
+        lines(&mut w, r.omens - r.warning);
+        // A hollow that nobody has found, and a torch.
+        let stone = w.spawn_structure(StructureKind::Flagstone, at(5));
+        w.structures[stone.0 as usize].hidden = true;
+        let torch = w
+            .spawn_item(ItemKind::Torch, ItemLocation::Equipped(EquipSlot::OffHand))
+            .unwrap();
+        w.items[torch.0 as usize].lit = true;
+        assert_eq!(w.carried_light(), Some(torch));
+        let mut seen = [false; 4];
+        for seed in 0..60 {
+            let mut w = w.clone();
+            w.play_rng = Rng::new(seed);
+            let mut events = Vec::new();
+            w.cairn_acts(1, &mut events);
+            let says = |line: &String| events.contains(&Event::Message(line.clone()));
+            if says(&words().reveal) {
+                seen[0] = true;
+                assert!(!w.structure(stone).hidden);
+                assert_eq!(w.noticed_walls().collect::<Vec<_>>(), [at(5)]);
+                let mut again = Vec::new();
+                for _ in 0..30 {
+                    w.cairn_acts(1, &mut again);
+                }
+                assert!(!again.contains(&Event::Message(words().reveal.clone())));
+            } else if says(&words().stone) {
+                seen[1] = true;
+                assert_ne!(says(&words().stone_missed), says(&words().stone_hit));
+            } else if says(&words().flame) {
+                seen[2] = true;
+                assert!(!w.item(torch).lit);
+            } else {
+                seen[3] = true;
+                assert!(says(&words().voice));
+            }
+            assert_eq!(w.actors.len(), 1, "an omen is not a defender");
         }
+        assert_eq!(seen, [true; 4]);
+    }
+
+    #[test]
+    fn every_tier_has_its_own_company_and_the_same_one_seldom_comes_twice() {
+        let mut w = crypt("#@.........#");
+        w.no_wandering = false;
+        w.mound_info.push(mound(1));
+        let mut met = std::collections::BTreeSet::new();
+        for tier in 1..=5 {
+            w.mound_info[0].tier = tier;
+            let who: HashSet<ActorKind> = (0..150)
+                .map(|seed| {
+                    let mut w = w.clone();
+                    w.play_rng = Rng::new(seed);
+                    assert!(w.wake_defender(1, &mut Vec::new()));
+                    w.actors[1].kind
+                })
+                .collect();
+            assert!(who.len() >= 5, "tier {tier}: {who:?}");
+            assert_eq!(who.contains(&ActorKind::RatPack), tier <= 2);
+            assert_eq!(who.contains(&ActorKind::CairnWalker), tier >= 2);
+            met.extend(who.iter().map(|k| k.name()));
+        }
+        for a in &rules().answers {
+            assert!(met.contains(a.who.name()), "{:?} never came", a.who);
+        }
+        w.mound_info[0].tier = 1;
+        let share = |w: &World, who| {
+            let table = w.who_answers(1);
+            let all: u32 = table.iter().map(|t| t.1).sum();
+            let his = table.iter().filter(|t| rules().answers[t.0].who == who);
+            his.map(|t| t.1).sum::<u32>() * 100 / all
+        };
+        let before = share(&w, ActorKind::BoneWalker);
+        w.spawn_actor(ActorKind::BoneWalker, at(9)).unwrap();
+        assert!(share(&w, ActorKind::BoneWalker) * 2 < before);
+    }
+
+    #[test]
+    fn the_dead_get_up_beside_the_grave_that_was_opened() {
+        let mut w = crypt("#@.........#");
+        w.no_wandering = false;
+        let grave = w.spawn_structure(StructureKind::Coffin, at(8));
+        w.structures[grave.0 as usize].state = OpenState::Open;
+        w.stir_cairn(at(1), 100, &mut Vec::new());
+        w.cairn_turn(9, &mut Vec::new());
+        dice(&mut w, |w| {
+            w.cairn_turn(1, &mut Vec::new());
+            w.actors.last().unwrap().kind == ActorKind::BoneWalker
+        });
+        w.perform(Action::Wait);
+        assert!(w.actors[1].pos.is_adjacent(at(8)) || w.actors[1].pos == at(8));
     }
 
     #[test]
     fn exactly_two_rolls_in_a_hundred_keep_the_starter_shade() {
         let mut w = crypt("#@....#");
-        w.mound_info.push(crate::MoundInfo {
-            size: 0,
-            rect: (0, 0, 7, 5),
-            tier: 1,
-            rank: crate::loot::Rank::Warrior,
-            chambers: 1,
-            lair: false,
-        });
+        w.mound_info.push(mound(1));
         for tier in 1..=3 {
             w.mound_info[0].tier = tier;
             for roll in 0..100 {

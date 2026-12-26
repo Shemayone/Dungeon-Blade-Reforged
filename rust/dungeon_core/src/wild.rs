@@ -544,13 +544,34 @@ pub fn cannot_enter(world: &World) -> Option<String> {
     let Some(h) = world.abroad() else {
         return Some(words().not_here.clone());
     };
-    if world.road_waits() || h == map().camp() || world.field_on(h).is_some() {
+    if world.road_waits() {
+        return Some(words().not_here.clone());
+    }
+    ground_shut(world, h)
+}
+
+/// Why nobody goes down from the map onto a hexagon, if they do not.
+pub(crate) fn ground_shut(world: &World, h: Hex) -> Option<String> {
+    if h == map().camp() || world.field_on(h).is_some() {
         return Some(words().not_here.clone());
     }
     map()
         .turns(h)
         .is_none()
         .then(|| words().no_crossing.clone())
+}
+
+/// Down from the map onto the hexagon, to fight what is met there
+/// ([`Event::Stand`]).
+pub fn take_stand(
+    world: &mut World,
+    trouble: crate::road::Trouble,
+    shelf: &mut dyn Shelf,
+    watch: &mut dyn FnMut(&'static str),
+) -> Result<Vec<Event>, String> {
+    let mut events = enter(world, shelf, watch)?;
+    world.stand_ground(trouble, &mut events);
+    Ok(events)
 }
 
 /// Goes down from the map onto the hexagon the looter stands on.

@@ -826,6 +826,17 @@ impl World {
     }
 }
 
+/// A thing as it is spoken of the first time: with an article, unless
+/// there are several of it.
+pub(crate) fn as_found(item: &crate::entity::Item) -> String {
+    let name = item.display_name();
+    if item.count > 1 || name.ends_with('s') || name.starts_with(|c: char| c.is_ascii_digit()) {
+        name
+    } else {
+        with_article(&name)
+    }
+}
+
 pub(crate) fn with_article(name: &str) -> String {
     if name.starts_with(['a', 'e', 'i', 'o', 'u']) {
         format!("an {name}")
