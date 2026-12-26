@@ -138,7 +138,7 @@ pub fn liquid((r, g, b): (u8, u8, u8)) -> Ramp {
     let mix = |part: u32, white: u32| {
         [r, g, b].iter().fold(0, |ink, c| {
             let c = u32::from(*c);
-            ink << 8 | (c * part + (255 - c) * white) / 100
+            (ink << 8) | ((c * part + (255 - c) * white) / 100)
         })
     };
     let (dark, light) = (mix(55, 0), mix(100, 45));

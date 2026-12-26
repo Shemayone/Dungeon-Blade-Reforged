@@ -160,6 +160,13 @@ if [ -n "$missing" ]; then
   echo "smoke.gd has scenarios this script does not run: $missing"
   exit 2
 fi
+# And the other way: a name smoke.gd does not know plays the expedition
+# and passes, which proves nothing about what it was meant to show.
+unknown=$(comm -13 <(echo "$known") <(echo "$listed") | grep -vx expedition)
+if [ -n "$unknown" ]; then
+  echo "smoke.gd knows no scenario called: $unknown"
+  exit 2
+fi
 
 case "${1:-all}" in
   a) RUNS=("${FIRST[@]}") ;;

@@ -89,7 +89,7 @@
         (kind: FamilyPapers, good: Writing, share: 180, ranks: [Noble], places: ["kin_vaults"], states: [SealedDry, Damp]),
         // Draughts nobody has named (potions.ron), left for the dead to
         // drink on the way, or by somebody who did not get to drink them.
-        (kind: Vial, good: Pottery, share: 170, ranks: [Commoner, Freeholder, Warrior, Priest, Noble]),
+        (kind: Vial, good: Pottery, share: 120, ranks: [Commoner, Freeholder, Warrior, Priest, Noble]),
         (kind: Vial, good: Vessel, share: 200),
         (kind: PotionFlask, good: Vessel, share: 160, ranks: [Freeholder, Warrior, Priest, Noble, Royal]),
         (kind: PotionFlask, good: OrganJar, share: 150, ranks: [Warrior, Priest, Noble, Royal]),

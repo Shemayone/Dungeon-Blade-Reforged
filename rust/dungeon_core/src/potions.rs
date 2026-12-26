@@ -1418,7 +1418,7 @@ impl World {
         let hit = self.actor_at(at).filter(|a| *a != ActorId::PLAYER);
         let place = match hit {
             _ if !true_throw => word("wide", &[]),
-            Some(a) => word("at_feet", &[("who", &self.actor_name(a))]),
+            Some(a) => word("at_feet", &[("who", self.actor_name(a))]),
             None => word("on_floor", &[]),
         };
         say(
@@ -1512,7 +1512,7 @@ impl World {
             let who = self.actor_name(id);
             let spirit = stats.family == Family::Spirit || stats.traits.spirit;
             let flesh = stats.family.is_flesh();
-            let line = |key: &str| word(key, &[("who", &who)]);
+            let line = |key: &str| word(key, &[("who", who)]);
             let now = self.time;
             match potion {
                 Potion::HallowedWater if spirit || stats.family == Family::Risen => {
@@ -1882,7 +1882,7 @@ impl World {
         say(
             events,
             if self.is_visible(to) {
-                good("caltrops_bite", &[("who", &who)])
+                good("caltrops_bite", &[("who", who)])
             } else {
                 good("caltrops_bite_unseen", &[])
             },
@@ -2552,10 +2552,10 @@ mod tests {
         let taste = Action::Potion(PotionAct::Taste(id));
         assert!(w.potion_lines(id)[0].live);
         dice(&mut w, (1, 2));
-        said(&w.perform(taste.clone()));
+        said(&w.perform(taste));
         assert!(!w.knows_potion(Potion::Mending));
         assert!(!w.potion_lines(id)[0].live, "a second try the same day");
-        let heard = said(&w.perform(taste.clone()));
+        let heard = said(&w.perform(taste));
         assert!(heard.contains("needs a night"), "{heard}");
         w.time += (crate::light::DAY_TURNS + crate::light::NIGHT_TURNS) * TURN;
         w.player_mut().next_time = w.time;
@@ -2606,7 +2606,7 @@ mod tests {
         let flask = give(&mut w, ItemKind::PotionFlask);
         w.set_contents(flask, Potion::Vigour, 2);
         let decant = Action::Potion(PotionAct::Decant(flask));
-        let heard = said(&w.perform(decant.clone()));
+        let heard = said(&w.perform(decant));
         assert!(heard.contains("no empty vial"), "{heard}");
         give(&mut w, ItemKind::EmptyVial);
         w.perform(decant);

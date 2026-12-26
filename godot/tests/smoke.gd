@@ -81,6 +81,8 @@ extends Node
 ## `--scenario=provisions` lets days pass in the field: the pack's ration
 ## and water are taken at a dawn, then the looter goes hungry and thirsty,
 ## eats by choice, fills the skin at a pool and drinks.
+## `--scenario=potions` fills a pack with draughts nobody has named, tastes,
+## drinks, pours and throws them, and tries the small helps.
 ## `--scenario=codex` opens the encyclopedia on F2, types a search,
 ## follows links through a creature, a skill, an item and a page, steps
 ## back and closes it again.
@@ -439,6 +441,8 @@ func _ready() -> void:
 		await _run_context()
 	elif scenario == "status":
 		await preload("res://tests/status.gd").run(self)
+	elif scenario == "potions":
+		await preload("res://tests/potions.gd").run(self)
 	elif scenario == "loot":
 		await _run_loot()
 	elif scenario == "traps":

@@ -288,10 +288,9 @@ impl World {
             && self.panic_left == 0
             && self.over.is_none()
             && !self.player().health.is_down()
+            && !self.salts_save(events)
         {
-            if !self.salts_save(events) {
-                self.break_and_run(events);
-            }
+            self.break_and_run(events);
         }
     }
 
