@@ -7,7 +7,7 @@
 // looter stands beside it, and again whenever the board is read.
 //
 // `firsts` show the first time a thing happens, by id: dark, sealed,
-// fight, load, trap, wound, night, bridge, engine. Plain words, no rules numbers the
+// fight, load, trap, wound, night, bridge, engine, glass. Plain words, no rules numbers the
 // looter cannot see.
 //
 // {L} and the like name a key by the letter it has when nothing is
@@ -157,5 +157,6 @@
         (id: "night", text: "Night is falling on the moor. The trail by night is dangerous and the dead are abroad. The signpost by the trail leads home."),
         (id: "bridge", text: "A way over a drop, no wider than your foot. Creep over it ({S}) and you will not slip. At a walk the first step is a risk, at a run every step is, and nobody crosses planks with a heavy load."),
         (id: "engine", text: "Something here still moves as its builders meant it to. What it strikes on your next step is marked in red. Watch it go, and cross behind it."),
+        (id: "glass", text: "A draught, and nothing on the glass to say what it is. A right click on it in the pack ({I}) lets you drink it, smell and taste it, or throw it. The same liquid is the same potion wherever you find it, and the witch in camp can put a name to it."),
     ],
 )

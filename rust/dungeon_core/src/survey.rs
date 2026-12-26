@@ -222,6 +222,8 @@ fn tell(name: &str, worlds: &[World], size: u8) {
         spread(&format!("  {k}"), v);
     }
     let n = kinds.len();
+    let glass = kinds.iter().filter(|k| *k == "Vial" || *k == "PotionFlask");
+    line("draughts per 100 mounds", count(glass.cloned()), opened);
     line("kinds", count(kinds), n);
     line("from", count(from), n);
     line("guards per 100 mounds", count(guards), opened);

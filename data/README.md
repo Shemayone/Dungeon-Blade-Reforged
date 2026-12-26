@@ -50,6 +50,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `secrets.ron` | Ordinary passages roll first. A separate roll per eligible room tries one of a loose stone, plastered niche or sealed chamber. A failed fit leaves the room alone. The chamber stamp uses `?` for its door, `S` for the coffin and `G` for the possible guard. The guard and lid trap chances share one roll. Wall finds and coffin ranks use relative weights. |
 | `disturbance.ron` | Disturbance per cairn, interval in turns, gains, warning and relief. Each tier gives the percent chance at 100 and ghost share of awakenings. `starter_shade` is the percent of ghosts that are mourning shades below their normal tier. Poltergeist range is in tiles, weight in tenths, interval and lifetime in turns. |
 | `raids.ron` | Rival mound and maze chances, minimum party size, turns per marching step, patience at obstructions, loss below, failure and partial haul chances, the share kept, silver range and number of stories. All chances are percentages. |
+| `potions.ron` | The potions in vials and flasks: price, how often each is found and from which tier, how long and how much, and the numbers of tasting, throwing and the small helps |
 | `recipes.ron` | Brewing, poisons and crafting: what each recipe takes and makes, its check, its time and its fumble; gathering times |
 | `districts/`, `fields/`, `stamps/` | The generator's content: read from milestone 9 on |
 | `text/` | Names and prose, joined to the rows above by id |

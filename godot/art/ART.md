@@ -185,6 +185,14 @@ brackets):
 - Grave goods: urn (2x2), bowl (2x2), goblet (1x2), drinking_horn (1x2),
   torc, brooch, arm_ring, amber, grave_figurine, burial_mask (2x2),
   organ_jar (1x2), sealed_testament (clay tablet), black_jar (1x2, a hand of the lich's jar lifted whole; tools/art/items_extra.py), seal_stone (1x1, the keepers' round stone cut with a closed eye; tools/art/items_extra.py), folded_letter (1x1, her letter under red wax; tools/art/items_extra.py)
+- Potions and small helps (tools/art/items_potions.py): vial, empty_vial,
+  potion_flask (1x2) with potion_flask_2, potion_flask_1 and
+  potion_flask_empty for what is left in it, smelling_salts, splint (1x2),
+  whetstone, caltrops, watch_candle, clatter_pot, pot_of_grease, chalk_dust.
+  caltrops_scattered and watch_candle_lit are what lies on the floor. A
+  liquid is drawn in the three purples of the palette and nothing else in
+  these pictures is: the game puts the colour of the potion's look in their
+  place (`liquid` in `wardrobe.rs`), as `items/vial_inv@7.png`.
 - The second lot of weapons (tools/art/items_arms.py): horn_bow (1x2),
   hand_crossbow (2x2), crossbow (2x3), heavy_crossbow (3x3), short_sword
   (1x2), long_sword (1x4), falchion (1x3), estoc (1x4), pike (1x4),

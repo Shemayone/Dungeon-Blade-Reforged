@@ -4996,6 +4996,33 @@ mod tests {
     }
 
     #[test]
+    fn the_witch_names_a_draught_and_pays_one_price_for_any_unknown_one() {
+        use crate::potions::Potion;
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Witch);
+        let cheap = w.hand_potion(Potion::Dregs, &mut Vec::new()).unwrap();
+        let dear = w.hand_potion(Potion::Mending, &mut Vec::new()).unwrap();
+        let bid = |w: &World, id| w.bid(Trader::Witch, id).expect("she buys glass").0;
+        assert_eq!(bid(&w, cheap), bid(&w, dear), "the price would name it");
+        assert!(w.bid(Trader::Fence, dear).unwrap().0 < bid(&w, dear));
+        let names = |w: &World| {
+            w.offers(Trader::Witch)
+                .into_iter()
+                .filter(|o| matches!(o.deal, Deal::NamePotion(_)))
+                .count()
+        };
+        assert_eq!(names(&w), 2);
+        w.earn(500, &mut Vec::new());
+        let funds = w.funds();
+        let said = messages(&w.perform(Action::Deal(Deal::NamePotion(dear))));
+        assert!(said.contains("Mending"), "{said}");
+        assert_eq!(funds - w.funds(), crate::potions::rules().naming * 10);
+        assert_eq!(names(&w), 1, "nothing more to ask about that one");
+        assert_eq!(w.item(dear).display_name(), "vial of mending");
+        assert!(bid(&w, dear) > bid(&w, cheap));
+    }
+
+    #[test]
     fn the_trail_takes_its_turns_and_nothing_in_the_field_moves_meanwhile() {
         let mut w = camp(7, Background::Thief);
         let creatures =

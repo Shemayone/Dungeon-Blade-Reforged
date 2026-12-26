@@ -100,3 +100,10 @@ static func run(test: Node) -> void:
 	game.qa_potions("drink BatEars")
 	game.qa_potions("heard")
 	await test._shot("09_heard")
+
+	# What the encyclopedia says about them.
+	await test._key(KEY_F2)
+	for page in ["potions", "vial"]:
+		if game.codex_line("article " + page) != "open " + page:
+			return test._fail("an article about " + page)
+		await test._shot("10_codex_" + page)

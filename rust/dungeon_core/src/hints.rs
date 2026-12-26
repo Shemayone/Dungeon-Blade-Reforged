@@ -29,10 +29,11 @@ pub enum First {
     Night,
     Bridge,
     Engine,
+    Glass,
 }
 
 impl First {
-    pub const ALL: [First; 9] = [
+    pub const ALL: [First; 10] = [
         First::Dark,
         First::Sealed,
         First::Fight,
@@ -42,6 +43,7 @@ impl First {
         First::Night,
         First::Bridge,
         First::Engine,
+        First::Glass,
     ];
 
     pub fn id(self) -> &'static str {
@@ -55,6 +57,7 @@ impl First {
             First::Night => "night",
             First::Bridge => "bridge",
             First::Engine => "engine",
+            First::Glass => "glass",
         }
     }
 
@@ -407,6 +410,12 @@ impl World {
             .any(|t| t.pos.distance(here) <= 6 && self.is_visible(t.pos))
         {
             now.push(First::Trap);
+        }
+        if self.carried_items().into_iter().any(|i| {
+            let item = self.item(i);
+            item.contents().is_some() && !item.identified
+        }) {
+            now.push(First::Glass);
         }
         if !p.health.wounds.is_empty() {
             now.push(First::Wound);
