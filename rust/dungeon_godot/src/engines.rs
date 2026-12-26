@@ -131,7 +131,9 @@ pub(crate) fn trap(
             }
             return true;
         }
-        TrapKind::RollingStone | TrapKind::Volley => PLATE + u32::from(trap.sprung),
+        TrapKind::RollingStone | TrapKind::Volley | TrapKind::OilFlint => {
+            PLATE + u32::from(trap.sprung)
+        }
         TrapKind::Cracked => CRACKED,
         _ => return false,
     };

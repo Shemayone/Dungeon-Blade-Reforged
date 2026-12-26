@@ -17,6 +17,8 @@ pub const CHECK_EVERY: u32 = 50;
 /// ceiling. Maze districts bring their own base with milestone 9.
 pub const BASE_CHANCE: u32 = 3;
 pub const CHANCE_CEILING: u32 = 25;
+/// The chance in percent of a sign on a burial field by day, at each check.
+pub const DAY_SIGN: u32 = 12;
 /// How far from the looter something that wanders in appears, by the
 /// way it would walk.
 pub const ARRIVE_MIN: u32 = 8;
@@ -70,6 +72,8 @@ impl Living {
     }
 }
 
+/// The least tier of place that gives the signs of the deep.
+pub const DEEP_TIER: u8 = 4;
 /// The least tier of place a cult cell walks in.
 pub const CULT_TIER: u8 = 3;
 
@@ -115,28 +119,63 @@ fn wanderers_of_tier(tier: u8) -> Vec<(ActorKind, u32)> {
     }
 }
 
-/// A sign: a line of text, and whether it tries the nerve.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// Where a sign belongs. One with no place can come anywhere underground.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+pub enum Haunt {
+    /// The burial fields by day, and the same after dark.
+    Surface,
+    Night,
+    Ossuary,
+    KinVaults,
+    KeepersQuarters,
+    DrownedHalls,
+    Shrine,
+    WarriorsRest,
+    KingsRow,
+    OldDiggings,
+    /// The fourth tier and below, whatever was built there.
+    Deep,
+}
+
+impl Haunt {
+    fn of_theme(id: &str) -> Option<Self> {
+        Some(match id {
+            "ossuary_galleries" => Self::Ossuary,
+            "kin_vaults" => Self::KinVaults,
+            "keepers_quarters" => Self::KeepersQuarters,
+            "drowned_halls" => Self::DrownedHalls,
+            "shrine" => Self::Shrine,
+            "warriors_rest" => Self::WarriorsRest,
+            "kings_row" => Self::KingsRow,
+            "old_diggings" => Self::OldDiggings,
+            _ => return None,
+        })
+    }
+}
+
+/// A sign: a line of text, where it belongs, and whether it tries the
+/// nerve.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Sign {
     pub text: String,
+    pub places: Vec<Haunt>,
     pub dread: bool,
 }
 
-/// The signs that can occur anywhere underground, from `data/text`.
-pub fn underground_signs() -> Vec<Sign> {
-    include_str!("../../../data/text/signs.ron")
-        .lines()
-        .filter_map(|line| {
-            let rest = line.trim().strip_prefix("(text: \"")?;
-            let (text, tail) = rest.split_once("\", places: ")?;
-            // Signs tied to a place, or naming something of the setting,
-            // wait for the content loader.
-            (tail.starts_with("[]") && !text.contains('[')).then(|| Sign {
-                text: text.replace("\\\"", "\""),
-                dread: tail.contains("dread: true"),
-            })
-        })
-        .collect()
+/// All the signs there are, from `data/text/signs.ron`.
+pub fn signs() -> &'static [Sign] {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct File {
+        signs: Vec<Sign>,
+    }
+    static SIGNS: std::sync::OnceLock<Vec<Sign>> = std::sync::OnceLock::new();
+    SIGNS.get_or_init(|| {
+        let source = include_str!("../../../data/text/signs.ron");
+        let file: File = ron::from_str(&crate::text::fill(source)).expect("data/text/signs.ron");
+        file.signs
+    })
 }
 
 impl World {
@@ -193,12 +232,17 @@ impl World {
         }
         if self.is_open_sky(level) {
             // The barrows by night have their own, harder table. The open
-            // country has the meetings of the map (`wild_settle`).
-            if self.surface_night() && !self.on_open_land(self.player().pos) {
+            // country has the meetings of the map (`wild_settle`). By day
+            // they only give signs.
+            if self.on_a_field() {
                 self.under_turns += turns;
                 while self.under_turns >= CHECK_EVERY && self.over.is_none() {
                     self.under_turns -= CHECK_EVERY;
-                    self.night_check(events);
+                    if self.surface_night() {
+                        self.night_check(events);
+                    } else if !self.no_wandering && self.play_rng.percent(DAY_SIGN) {
+                        self.sign(events);
+                    }
                 }
             }
             return;
@@ -475,14 +519,54 @@ impl World {
         out
     }
 
+    /// Among the mounds of a burial field, under the sky.
+    fn on_a_field(&self) -> bool {
+        let here = self.player().pos;
+        here.level == crate::field::SURFACE && !self.at_camp() && !self.on_open_land(here)
+    }
+
+    /// The signs that can come where the looter stands, by weight: a place
+    /// that has its own gives those more often than the ones any dark
+    /// hole has.
+    fn signs_here(&self) -> Vec<(usize, u32)> {
+        let here = self.player().pos;
+        let mut places = Vec::new();
+        if self.is_open_sky(here.level) {
+            places.push(if self.surface_night() {
+                Haunt::Night
+            } else {
+                Haunt::Surface
+            });
+        } else {
+            let theme = self.district_at(here).map(|d| d.theme().id.as_str());
+            places.extend(theme.and_then(Haunt::of_theme));
+            if self.tier_here() >= DEEP_TIER {
+                places.push(Haunt::Deep);
+            }
+        }
+        let under = !self.is_open_sky(here.level);
+        signs()
+            .iter()
+            .enumerate()
+            .filter_map(|(n, sign)| {
+                if sign.places.is_empty() {
+                    under.then_some((n, 1))
+                } else {
+                    let own = sign.places.iter().any(|p| places.contains(p));
+                    own.then_some((n, 4))
+                }
+            })
+            .collect()
+    }
+
     /// A sign: something heard, smelled or found that is not a creature.
     /// The ones that try the nerve call for Guts at Easy, or dread rises.
     pub(crate) fn sign(&mut self, events: &mut Vec<Event>) {
-        let signs = underground_signs();
-        if signs.is_empty() {
+        let table = self.signs_here();
+        if table.is_empty() {
             return;
         }
-        let sign = &signs[self.play_rng.below_incl(signs.len() as u32 - 1) as usize];
+        let sign = &signs()[crate::data::pick(&mut self.play_rng, &table)];
         let dir = Dir8::ALL[self.play_rng.below_incl(7) as usize];
         events.push(Event::Message(
             sign.text
@@ -641,10 +725,8 @@ mod tests {
 
     #[test]
     fn the_signs_come_from_the_text_files() {
-        let signs = underground_signs();
-        assert!(signs.len() >= 10, "{} signs", signs.len());
-        assert!(signs.iter().any(|s| s.dread) && signs.iter().any(|s| !s.dread));
-        for sign in &signs {
+        assert!(signs().iter().any(|s| s.dread) && signs().iter().any(|s| !s.dread));
+        for sign in signs() {
             assert!(
                 sign.text.ends_with('.') || sign.text.ends_with('"'),
                 "{}",
@@ -661,6 +743,44 @@ mod tests {
                 panic!()
             };
             assert!(!text.contains('{'), "{text}");
+        }
+    }
+
+    #[test]
+    fn every_place_gives_its_own_signs_and_none_is_never_seen() {
+        let mut given = vec![false; signs().len()];
+        let mut look = |w: &World| {
+            for (n, _) in w.signs_here() {
+                given[n] = true;
+            }
+        };
+        let mut w = crate::field::roll_field_for_test(7);
+        // Among the mounds, by day and by night.
+        let mouth = w.mounds()[0].0;
+        w.player_mut().pos = mouth;
+        look(&w);
+        let day = w.time;
+        w.time = (crate::light::DAY_TURNS + 100) * crate::schedule::TURN;
+        look(&w);
+        w.time = day;
+        // Under every kind of district, as deep as it goes.
+        let at = w
+            .rooms()
+            .iter()
+            .map(|r| GridPos::new(r.level as usize, r.rect.0 + 1, r.rect.1 + 1))
+            .find(|p| w.district_at(*p).is_some())
+            .unwrap();
+        w.player_mut().pos = at;
+        let name = w.district_at(at).unwrap().name.clone();
+        let n = w.districts.iter().position(|d| d.name == name).unwrap();
+        for (theme, of) in crate::stamp::content().themes.iter().enumerate() {
+            assert!(Haunt::of_theme(&of.id).is_some(), "{}", of.id);
+            w.districts[n].theme = theme as u8;
+            w.districts[n].tier = of.tiers.1;
+            look(&w);
+        }
+        for (sign, given) in signs().iter().zip(given) {
+            assert!(given, "nobody ever gets this sign: {}", sign.text);
         }
     }
 
@@ -753,11 +873,16 @@ mod tests {
             (3..=20).contains(&results),
             "{results} results in 40 checks"
         );
-        // Nothing wanders on the surface.
+        // By day the surface gives signs and nothing else.
         let mut w = World::new_demo(1);
-        w.under_turns = 49;
-        w.raise_alarm(1, &mut Vec::new());
-        assert_eq!(w.under_turns, 49);
+        w.no_wandering = false;
+        let there = w.actors.len();
+        for _ in 0..40 {
+            w.under_turns = 49;
+            w.raise_alarm(1, &mut Vec::new());
+            assert_eq!(w.under_turns, 0);
+        }
+        assert_eq!(w.actors.len(), there);
     }
 
     #[test]

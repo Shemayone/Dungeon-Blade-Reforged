@@ -202,7 +202,7 @@ impl World {
         Liquid::in_amphora(self.items.get(id.0 as usize)?)
     }
 
-    fn standing_water(&self, at: GridPos) -> bool {
+    pub(crate) fn standing_water(&self, at: GridPos) -> bool {
         self.levels.get(at.level).is_some_and(|level| {
             matches!(
                 level.tile(at.x, at.y),
@@ -277,6 +277,11 @@ impl World {
         } else {
             spills.push(next);
         }
+    }
+
+    /// Oil over one tile of floor, out of a trap.
+    pub(crate) fn lay_oil(&mut self, at: GridPos) {
+        self.lay_spill(at, Liquid::Oil, false, None);
     }
 
     pub fn splash(&mut self, at: GridPos, liquid: Liquid, events: &mut Vec<Event>) {

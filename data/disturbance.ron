@@ -1,22 +1,46 @@
 // Each mound's crypt has a separate clock. A sound above quiet adds
-// one point per started group of noise_step. Silent cues never count.
+// one point per started group of noise_step. Silent cues never count, and
+// neither does a soft footstep: it is armour, picks and lids that carry.
 (
     interval: 10,
-    quiet: 1,
-    noise_step: 3,
-    plunder: 4,
-    damage: 8,
+    quiet: 2,
+    noise_step: 4,
+    plunder: 3,
+    damage: 6,
+    // The score at which the mound first mutters, gives warning, and
+    // begins to act.
+    murmur: 25,
     warning: 50,
-    // At a score of 50 the chance is half of chance_at_full.
-    // Ghost is the percentage of successful awakenings that are spirits.
-    tiers: [
-        (chance_at_full: 4,  ghost: 75),
-        (chance_at_full: 6,  ghost: 75),
-        (chance_at_full: 8,  ghost: 25),
-        (chance_at_full: 12, ghost: 30),
-        (chance_at_full: 16, ghost: 35),
+    omens: 75,
+    // From omens on, each check may bring one of these. Reveal is only
+    // drawn where something is still hidden, Flame where a torch burns.
+    omen: 35,
+    omen_kinds: [(Reveal, 3), (Stone, 3), (Flame, 2), (Voice, 2)],
+    stone_damage: 5,
+    voice_dread: 1,
+    // Of a hundred at each check, by tier, at a score of omens or more. A
+    // full score wakes something at the next check, whatever the dice say.
+    wakes: [4, 5, 6, 8, 10],
+    relief: 60,
+    // Who gets up. tiers: of the mound. rises: from beside an opened
+    // grave when there is one. customs: the kinds of burial it belongs
+    // to, where it is `at_home` times as likely.
+    at_home: 3,
+    // What has walked here lately comes this many times less often.
+    again: 4,
+    answers: [
+        (who: Poltergeist,   tiers: (1, 2), weight: 16, customs: [Kin]),
+        (who: MourningShade, tiers: (3, 5), weight: 24, customs: [Priest, Regal]),
+        (who: BoneWalker,    tiers: (1, 5), weight: 24, rises: true),
+        (who: BarrowHound,   tiers: (1, 3), weight: 12, rises: true, customs: [Warrior, Regal]),
+        (who: RatPack,       tiers: (1, 2), weight: 16, customs: [Merchant]),
+        (who: GraveBeetle,   tiers: (1, 3), weight: 14, customs: [Gemstone]),
+        (who: Shambler,      tiers: (1, 1), weight: 5, rises: true),
+        (who: Shambler,      tiers: (2, 5), weight: 18, rises: true),
+        (who: CairnWalker,   tiers: (2, 5), weight: 14),
+        (who: BarrowBowman,  tiers: (2, 5), weight: 10, rises: true, customs: [Warrior]),
+        (who: Keener,        tiers: (2, 5), weight: 8, customs: [Kin, Priest]),
     ],
-    relief: 25,
     // Percentage of ghost appearances that still produce a mourning
     // shade below its normal tier, whether stirred up or wandering.
     starter_shade: 2,

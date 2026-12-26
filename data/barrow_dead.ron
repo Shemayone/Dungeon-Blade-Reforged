@@ -18,10 +18,6 @@
         (kind: Keener, was: Shambler, tiers: (2, 5), share: 18, most: 2),
         (kind: PyreDead, was: Shambler, tiers: (3, 5), share: 30, most: 3),
     ],
-    // Of a hundred bone-walkers that a robbed mound of the second tier or
-    // deeper sends up, how many come up with the cairn still on them.
-    roused: 35,
-
     // howl: how loud it is when it finds somebody. smells: tiles to a piece
     // of meat it can walk to. gnaws: turns it is busy with one.
     hound: (howl: 8, smells: 5, gnaws: 6),

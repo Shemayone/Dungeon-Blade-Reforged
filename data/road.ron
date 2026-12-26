@@ -46,4 +46,18 @@
     // Turns a ewe costs that is not found, and waiting for two stags.
     ewe: 180,
     stags: 120,
+    // The king's men take this share of what the grave goods in a pack are
+    // worth, in percent.
+    kings_share: 4,
+    // Turns under the corner of a bier, or round the back of a rope.
+    bier: 120,
+    // Silver in the pack of a digger who cannot follow, or in the hole of
+    // one who thinks nobody saw: a d6 times this.
+    robbed: 3,
+    // Silver for two torches and for two bandages, off a peddler's back.
+    torches: 3,
+    bandages: 4,
+    // Turns behind the dead to where they are going, and by a fire.
+    behind: 200,
+    fireside: 90,
 )

@@ -48,10 +48,13 @@ pub enum TrapKind {
     GraveFire,
     /// Floor over a chasm that bears one step.
     Cracked,
+    /// A plate that lets oil out over the floor, and a flint on an arm to
+    /// light it a few turns after.
+    OilFlint,
 }
 
 impl TrapKind {
-    pub const ALL: [TrapKind; 19] = [
+    pub const ALL: [TrapKind; 20] = [
         Self::Pit,
         Self::SpikedPit,
         Self::LiddedPit,
@@ -71,12 +74,13 @@ impl TrapKind {
         Self::Volley,
         Self::GraveFire,
         Self::Cracked,
+        Self::OilFlint,
     ];
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Pit => "pit",
-            Self::SpikedPit => "spiked pit",
+            Self::SpikedPit => "pit of spears",
             Self::LiddedPit => "pit with a closing lid",
             Self::Blade => "scything blade",
             Self::Spears => "floor spears",
@@ -94,14 +98,18 @@ impl TrapKind {
             Self::Volley => "arrow volley",
             Self::GraveFire => "grave fire",
             Self::Cracked => "cracked floor",
+            Self::OilFlint => "flint and oil trap",
         }
     }
 
     /// What gives it away, to one who has found it.
     pub fn tell(self) -> &'static str {
         match self {
-            Self::Pit | Self::SpikedPit => {
+            Self::Pit => {
                 "A seam runs round four flagstones here, and they sit a hair lower than the rest. A pit."
+            }
+            Self::SpikedPit => {
+                "These four flagstones are not stone. They are boards with clay and grit laid over them, and through the seam comes a smell of old iron. Under the cover stand spears, points up."
             }
             Self::LiddedPit => {
                 "A seam round four flagstones, and a pivot rod let into the wall beside them. A pit whose lid swings shut again."
@@ -142,6 +150,9 @@ impl TrapKind {
             Self::Cracked => {
                 "This stone is cracked across and has nothing under it. It will bear one step, and it will not bear standing on."
             }
+            Self::OilFlint => {
+                "One flagstone sits on a lip of air, and the floor round it is cut with shallow runnels, black and greasy. They lead from holes at the foot of the wall. High up there is an iron arm with a flint in its jaw."
+            }
         }
     }
 
@@ -157,6 +168,7 @@ impl TrapKind {
             }
             Self::Water => (4, 5),
             Self::Pendulum | Self::RollingStone | Self::Volley | Self::Cracked => (2, 5),
+            Self::OilFlint => (1, 5),
             Self::GraveFire => (3, 5),
         }
     }
@@ -170,7 +182,8 @@ impl TrapKind {
             | Self::Darts
             | Self::Volley
             | Self::GraveFire
-            | Self::Cracked => (Skill::Dodge, Difficulty::Standard),
+            | Self::Cracked
+            | Self::OilFlint => (Skill::Dodge, Difficulty::Standard),
             Self::LiddedPit
             | Self::Blade
             | Self::Block
@@ -199,7 +212,7 @@ impl TrapKind {
             Self::Water => 4,
             Self::Pendulum | Self::GraveFire => 0,
             Self::RollingStone => 7,
-            Self::Volley | Self::Cracked => 3,
+            Self::Volley | Self::Cracked | Self::OilFlint => 3,
         }
     }
 
@@ -223,7 +236,7 @@ impl TrapKind {
             Self::Darts | Self::Crossbow | Self::Volley => Sound::DartTrap,
             k if k.is_gas() => Sound::GasHiss,
             Self::Ward => Sound::CurseToll,
-            Self::Water => Sound::TrapSpring,
+            Self::Water | Self::OilFlint => Sound::TrapSpring,
             Self::GraveFire => Sound::FlameLit,
             _ => Sound::RubbleFall,
         }
@@ -763,8 +776,10 @@ impl World {
                 );
                 self.trap_harm(kind, 4, Location::Legs, false, events);
                 if kind == TrapKind::SpikedPit && self.over.is_none() {
-                    say(events, "There are spikes at the bottom.");
-                    self.trap_harm(kind, 8, Location::Legs, false, events);
+                    say(events, "There are spears set in the bottom, points up.");
+                    // The shallow graves have blunter ones.
+                    let harm = if trap.tier == 1 { 5 } else { 8 };
+                    self.trap_harm(kind, harm, Location::Legs, false, events);
                 }
                 if kind == TrapKind::LiddedPit {
                     self.traps[id].lid_shut = true;
@@ -920,7 +935,8 @@ impl World {
             | TrapKind::RollingStone
             | TrapKind::Volley
             | TrapKind::GraveFire
-            | TrapKind::Cracked => {}
+            | TrapKind::Cracked
+            | TrapKind::OilFlint => {}
             TrapKind::Ward => {
                 say(
                     events,
