@@ -129,6 +129,8 @@ pub mod schedule;
 mod secrets;
 pub mod settlement;
 mod shafts;
+#[cfg(test)]
+mod survey;
 pub mod shooting;
 pub mod silver;
 pub mod sim;

@@ -277,6 +277,10 @@ pub enum Event {
     /// A step would leave the ground of the open country for the hexagon
     /// beside it, at a place of the whole country: [`crate::wild::cross`].
     Edge(crate::country::Hex, crate::ground::Place),
+    /// The looter stands their ground against what they met on the map: the
+    /// front end goes down onto the hexagon with them
+    /// ([`crate::wild::take_stand`]).
+    Stand(crate::road::Trouble),
     /// Silver changed hands.
     Paid,
     /// A rating went up.
@@ -1792,7 +1796,9 @@ impl World {
             // lid comes off in pieces: neither goes back on.
             let lid_gone =
                 st.state == OpenState::Open && (st.broken || st.kind == StructureKind::Sarcophagus);
-            if near && st.kind.is_openable() && !lid_gone {
+            // Nobody shuts a door they are standing in.
+            let in_the_way = st.pos == self.player().pos && st.state == OpenState::Open;
+            if near && st.kind.is_openable() && !lid_gone && !in_the_way {
                 out.push((
                     target,
                     if st.stuck == Stuck::Known {

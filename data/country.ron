@@ -26,14 +26,14 @@
     // the chance in percent of meeting something there by day. sight: how
     // many hexagons round it are seen from it.
     ground: {
-        'P': (key: "pines", turns: 1200, risk: 9, sight: 1),
-        'F': (key: "oaks", turns: 720, risk: 8, sight: 1),
-        'M': (key: "mountains", turns: 2640, risk: 8, sight: 3),
-        'H': (key: "hills", turns: 540, risk: 6, sight: 3),
-        'm': (key: "marsh", turns: 1200, risk: 11, sight: 1),
-        '.': (key: "moor", turns: 360, risk: 6, sight: 1),
-        'g': (key: "meadow", turns: 360, risk: 4, sight: 1),
-        'a': (key: "farmland", turns: 360, risk: 2, sight: 1),
+        'P': (key: "pines", turns: 1200, risk: 11, sight: 1),
+        'F': (key: "oaks", turns: 720, risk: 10, sight: 1),
+        'M': (key: "mountains", turns: 2640, risk: 10, sight: 3),
+        'H': (key: "hills", turns: 540, risk: 8, sight: 3),
+        'm': (key: "marsh", turns: 1200, risk: 13, sight: 1),
+        '.': (key: "moor", turns: 360, risk: 8, sight: 1),
+        'g': (key: "meadow", turns: 360, risk: 6, sight: 1),
+        'a': (key: "farmland", turns: 360, risk: 3, sight: 1),
         'L': (key: "mere", turns: 0, risk: 0, sight: 1),
     },
     // After dark the risk is this many percent of the day's.
@@ -41,7 +41,7 @@
     // The road south, where the going is quicker and safer.
     road: [(13, 6), (13, 7), (14, 8), (14, 9), (14, 10), (15, 10), (16, 10), (16, 11)],
     road_turns: 240,
-    road_risk: 3,
+    road_risk: 4,
     camp: (13, 5),
     // The village on it (village.ron).
     village: (14, 10),
@@ -61,17 +61,19 @@
     // and following a light in the bog costs this many.
     astray: 600,
     followed: 100,
-    // Meetings that keep to their own ground: who, whether by night, and in
-    // how many of a hundred meetings there it is them.
+    // Meetings that keep to their own ground, or to the road: who, whether by
+    // night, and in how many of a hundred meetings there it is them, each
+    // asked after the one before it has not come.
     meets: {
-        "pines": [(Burners, false, 30), (Stags, false, 20), (Pack, true, 45)],
-        "oaks": [(Burners, false, 30), (Stags, false, 30), (Pack, true, 30)],
-        "mountains": [(Drover, false, 15), (Shepherd, false, 20), (Pack, true, 45)],
-        "hills": [(Drover, false, 30), (Shepherd, false, 30), (Pack, true, 25)],
-        "moor": [(Drover, false, 20), (Gatherer, false, 15)],
-        "meadow": [(Drover, false, 30), (Shepherd, false, 25), (Gatherer, false, 20)],
-        "farmland": [(Drover, false, 30), (Gatherer, false, 20)],
-        "marsh": [(Fisher, false, 35), (Gatherer, false, 25)],
+        "pines": [(Burners, false, 25), (Stags, false, 20), (Hurt, false, 15), (Pack, true, 40), (Fire, true, 30)],
+        "oaks": [(Burners, false, 25), (Stags, false, 25), (Hurt, false, 15), (Peddler, false, 15), (Pack, true, 28), (Fire, true, 30), (Procession, true, 15)],
+        "mountains": [(Drover, false, 12), (Shepherd, false, 18), (Hurt, false, 25), (Pack, true, 40), (Fire, true, 30)],
+        "hills": [(Drover, false, 22), (Shepherd, false, 25), (Hurt, false, 20), (Pack, true, 22), (Fire, true, 22), (Procession, true, 25)],
+        "moor": [(Drover, false, 15), (Gatherer, false, 12), (Hurt, false, 20), (Bearers, false, 15), (Peddler, false, 15), (Procession, true, 28), (Fire, true, 20)],
+        "meadow": [(Drover, false, 20), (Shepherd, false, 22), (Gatherer, false, 18), (Bearers, false, 20), (Peddler, false, 20), (Fire, true, 22), (Procession, true, 22)],
+        "farmland": [(Drover, false, 25), (Gatherer, false, 15), (Bearers, false, 25), (Peddler, false, 25), (Chain, false, 20), (Fire, true, 20)],
+        "marsh": [(Fisher, false, 30), (Gatherer, false, 22), (Hurt, false, 15), (Procession, true, 20)],
+        "road": [(Chain, false, 30), (Peddler, false, 30), (Bearers, false, 20), (Drover, false, 20), (Fire, true, 30)],
     },
     // Silver on the drowned man a light leads to, a d6 times this.
     drowned: 4,

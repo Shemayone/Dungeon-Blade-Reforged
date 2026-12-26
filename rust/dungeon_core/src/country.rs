@@ -28,6 +28,7 @@ use crate::actor::ActorKind;
 use crate::check::{self, Difficulty};
 use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
 use crate::entity::ItemKind;
+use crate::geom::GridPos;
 use crate::light::{self, DayPhase};
 use crate::road::Trouble;
 use crate::rules::Skill;
@@ -503,6 +504,9 @@ pub struct Abroad {
     pub(crate) seen: BTreeSet<Hex>,
 }
 
+/// How far off they are, least and most, when it comes to blows.
+const STAND: (i32, i32) = (5, 8);
+
 /// What can be said or done about an encounter, and what it rolls.
 type Ask = (&'static str, Option<Skill>);
 
@@ -523,6 +527,12 @@ impl Trouble {
             Self::Shepherd => "shepherd",
             Self::Stags => "stags",
             Self::Gatherer => "gatherer",
+            Self::Chain => "chain",
+            Self::Bearers => "bearers",
+            Self::Hurt => "hurt",
+            Self::Peddler => "peddler",
+            Self::Procession => "procession",
+            Self::Fire => "fire",
         }
     }
 
@@ -537,6 +547,7 @@ impl Trouble {
                 ("stare", Some(Skill::Guts)),
                 ("pay", None),
                 ("run", Some(Skill::Dodge)),
+                ("fight", None),
             ],
             Self::Lost => &[("read", Some(Skill::Lore)), ("back", None)],
             Self::Fellow => &[("stop", Some(Skill::Empathy)), ("pass", None)],
@@ -552,10 +563,43 @@ impl Trouble {
                 ("shout", Some(Skill::Guts)),
                 ("torch", Some(Skill::Guts)),
                 ("meat", None),
+                ("fight", None),
             ],
             Self::Dead => &[
                 ("still", Some(Skill::Guts)),
                 ("round", Some(Skill::Stealth)),
+                ("fight", None),
+            ],
+            Self::Chain => &[
+                ("open", None),
+                ("talk", Some(Skill::Bargain)),
+                ("skirt", Some(Skill::Stealth)),
+            ],
+            Self::Bearers => &[
+                ("carry", Some(Skill::Might)),
+                ("who", Some(Skill::Empathy)),
+                ("pass", None),
+            ],
+            Self::Hurt => &[
+                ("bind", Some(Skill::Healing)),
+                ("rob", None),
+                ("pass", None),
+            ],
+            Self::Peddler => &[
+                ("news", Some(Skill::Bargain)),
+                ("torches", None),
+                ("bandages", None),
+                ("pass", None),
+            ],
+            Self::Procession => &[
+                ("lie", Some(Skill::Guts)),
+                ("kneel", Some(Skill::Lore)),
+                ("behind", Some(Skill::Stealth)),
+            ],
+            Self::Fire => &[
+                ("fireside", Some(Skill::Empathy)),
+                ("spy", Some(Skill::Stealth)),
+                ("pass", None),
             ],
             Self::CorpseLight => &[
                 ("away", Some(Skill::Guts)),
@@ -577,7 +621,12 @@ impl Trouble {
             | Self::Fisher
             | Self::Shepherd
             | Self::Stags
-            | Self::Gatherer => Difficulty::Standard,
+            | Self::Gatherer
+            | Self::Chain
+            | Self::Bearers
+            | Self::Hurt
+            | Self::Peddler
+            | Self::Fire => Difficulty::Standard,
             _ if night => Difficulty::Hard,
             _ => Difficulty::Standard,
         }
@@ -799,8 +848,13 @@ impl World {
         if trouble == Trouble::Dropped && map().ground(at).key == "marsh" {
             trouble = Trouble::CorpseLight;
         }
-        // Some meetings keep to their own ground.
-        let own = map().meets.get(&map().ground(at).key);
+        // Some meetings keep to their own ground, and the road has its own.
+        let key = if map().on_road(at) {
+            "road"
+        } else {
+            &map().ground(at).key
+        };
+        let own = map().meets.get(key);
         for &(who, by_night, share) in own.into_iter().flatten() {
             if by_night == night && self.play_rng.percent(share) {
                 trouble = who;
@@ -830,6 +884,9 @@ impl World {
             "ration" => self.road_ration().is_none(),
             "torch" => self.count_flames() == 0,
             "meat" => self.wolf_meat().is_none(),
+            "torches" => self.funds() < crate::road::rules().torches * 10,
+            "bandages" => self.funds() < crate::road::rules().bandages * 10,
+            "fight" => !self.can_stand_here(),
             _ => false,
         }
     }
@@ -877,7 +934,10 @@ impl World {
                         .get(*key)
                         .cloned()
                         .unwrap_or_default()
-                        .replace("{silver}", &crate::camp::silver(self.road_toll())),
+                        .replace("{silver}", &crate::camp::silver(self.road_toll()))
+                        .replace("{share}", &crate::camp::silver(self.kings_share()))
+                        .replace("{torches}", &crate::road::rules().torches.to_string())
+                        .replace("{bandages}", &crate::road::rules().bandages.to_string()),
                     check: skill.map(|skill| Preview {
                         label: skill.name(),
                         skill,
@@ -923,6 +983,73 @@ impl World {
         if turns > whole && self.over.is_none() {
             self.pass_on_foot(turns - whole, events);
         }
+    }
+
+    /// Whether there is ground under the looter to stand and fight on: out
+    /// on it already, or a hexagon that can be gone down onto.
+    fn can_stand_here(&self) -> bool {
+        self.on_open_land(self.player().pos) && self.country.at.is_none()
+            || self
+                .country
+                .at
+                .is_some_and(|h| crate::wild::ground_shut(self, h).is_none())
+    }
+
+    /// The looter does not give way. On the ground of the hexagon it comes
+    /// to blows then and there; from the map they are set down on it first
+    /// ([`crate::wild::take_stand`]).
+    pub(crate) fn stand_ground(&mut self, trouble: Trouble, events: &mut Vec<Event>) {
+        if self.country.at.is_some() {
+            say(events, &words().ends["stand"]);
+            events.push(Event::Stand(trouble));
+            return;
+        }
+        let line = match trouble {
+            Trouble::Footpads => "stand_footpads",
+            Trouble::Pack => "stand_pack",
+            _ => "stand_dead",
+        };
+        say(events, &words().ends[line]);
+        let (kind, few, many) = match trouble {
+            Trouble::Footpads => (ActorKind::RivalLooter, 2, 3),
+            Trouble::Pack => (ActorKind::Wolf, 2, 3),
+            _ if self.play_rng.percent(65) => (ActorKind::BoneWalker, 1, 2),
+            _ => (ActorKind::Shambler, 1, 1),
+        };
+        let many = self.play_rng.range(few, many) as usize;
+        let here = self.player().pos;
+        let from = |w: &World, near: i32, far: i32| -> Vec<GridPos> {
+            (-far..=far)
+                .flat_map(|dy| (-far..=far).map(move |dx| here.offset(dx, dy)))
+                .filter(|p| {
+                    p.distance(here) as i32 >= near
+                        && w.on_open_land(*p)
+                        && w.creature_can_enter(*p)
+                        && w.in_plain_view(*p, here)
+                })
+                .collect()
+        };
+        let mut places = from(self, STAND.0, STAND.1);
+        if places.is_empty() {
+            places = from(self, 2, STAND.1);
+        }
+        if places.is_empty() {
+            return;
+        }
+        let at = self.play_rng.choose(&places);
+        let mut came = Vec::new();
+        self.muster(at, many, kind, &mut came);
+        if trouble == Trouble::Footpads {
+            if let Some(g) = self.form_gang(&came) {
+                self.set_gang_mood(g, crate::faction::Mood::Hostile);
+                self.make_foes(g, events);
+            }
+        } else {
+            for id in came {
+                self.start_hunting(id, true, events);
+            }
+        }
+        self.refresh_sight();
     }
 
     /// Sleeps out until the dawn, if nothing comes in the night.
@@ -1021,9 +1148,15 @@ impl World {
                 17 => Some(Trouble::Shepherd),
                 18 => Some(Trouble::Stags),
                 19 => Some(Trouble::Gatherer),
+                20 => Some(Trouble::Chain),
+                21 => Some(Trouble::Bearers),
+                22 => Some(Trouble::Hurt),
+                23 => Some(Trouble::Peddler),
+                24 => Some(Trouble::Procession),
+                25 => Some(Trouble::Fire),
                 _ => None,
             };
-            let night = n > 6 && (n < 13 || n == 16);
+            let night = n > 6 && (n < 13 || matches!(n, 16 | 24 | 25));
             let trouble =
                 own.unwrap_or_else(|| Trouble::from_d6(if night { n - 6 } else { n }, night));
             if self.country.at.is_some() || self.on_open_land(self.player().pos) {
@@ -1147,6 +1280,12 @@ mod tests {
             Trouble::Shepherd,
             Trouble::Stags,
             Trouble::Gatherer,
+            Trouble::Chain,
+            Trouble::Bearers,
+            Trouble::Hurt,
+            Trouble::Peddler,
+            Trouble::Procession,
+            Trouble::Fire,
         ] {
             assert!(t.met.contains_key(trouble.key()));
             assert!(trouble.asks().len() >= 2);
@@ -1262,6 +1401,12 @@ mod tests {
             Trouble::Shepherd,
             Trouble::Stags,
             Trouble::Gatherer,
+            Trouble::Chain,
+            Trouble::Bearers,
+            Trouble::Hurt,
+            Trouble::Peddler,
+            Trouble::Procession,
+            Trouble::Fire,
         ]
         .into_iter()
         .enumerate()
@@ -1301,6 +1446,79 @@ mod tests {
     }
 
     #[test]
+    fn whoever_stands_their_ground_gets_the_fight_on_that_ground() {
+        for (trouble, kinds) in [
+            (Trouble::Footpads, &[ActorKind::RivalLooter][..]),
+            (Trouble::Pack, &[ActorKind::Wolf]),
+            (Trouble::Dead, &[ActorKind::BoneWalker, ActorKind::Shambler]),
+        ] {
+            let mut w = in_camp(7);
+            let out = *map()
+                .beside(map().camp())
+                .iter()
+                .find(|h| w.field_on(**h).is_none() && map().turns(**h).is_some())
+                .unwrap();
+            w.perform(Action::Cross(out));
+            w.meet_abroad(trouble, true, &mut Vec::new());
+            let n = trouble.asks().iter().position(|a| a.0 == "fight").unwrap();
+            let events = w.perform(Action::AnswerRoad(n as u8));
+            assert!(events.contains(&Event::Stand(trouble)), "{events:?}");
+            // The front end sets them down on the hexagon.
+            let mut shelf = crate::region::MemoryShelf::default();
+            let events = crate::wild::take_stand(&mut w, trouble, &mut shelf, &mut |_| {}).unwrap();
+            assert!(!said(&events).contains('{'));
+            assert!(w.abroad().is_none() && w.in_the_wild() == Some(out));
+            let here = w.player().pos;
+            let foes: Vec<_> = w
+                .actors()
+                .filter(|(_, a)| a.alive && kinds.contains(&a.kind) && a.pos.distance(here) < 14)
+                .collect();
+            assert!(!foes.is_empty(), "{trouble:?}: nobody came");
+            assert!(foes
+                .iter()
+                .all(|(_, a)| a.mind.state == crate::ai::State::Hunting));
+            let hurt = |w: &World| !w.player().health.wounds.is_empty() || w.over.is_some();
+            for _ in 0..60 {
+                if hurt(&w) {
+                    break;
+                }
+                w.perform(Action::Wait);
+            }
+            assert!(hurt(&w), "{trouble:?}: they mean it");
+        }
+        // Among the mounds of a field there is no such ground to go down to.
+        let mut w = in_camp(7);
+        w.country.at = Some(map().field(0));
+        w.country.met = Some(Met {
+            trouble: Trouble::Footpads,
+            night: false,
+        });
+        let page = w.dialogue(&Topic::Road).unwrap();
+        assert_eq!(page.replies[3].next, Next::Unavailable);
+    }
+
+    #[test]
+    fn the_kings_men_ask_for_a_share_of_grave_goods_only() {
+        let mut w = in_camp(7);
+        w.earn(1000, &mut Vec::new());
+        assert_eq!(w.kings_share(), 0);
+        w.hand(
+            crate::loot::Find::made(ItemKind::Torc, crate::entity::Make::Gold),
+            &mut Vec::new(),
+        );
+        let share = w.kings_share();
+        assert!(share > 0 && share < w.purse());
+        w.country.at = Some(map().beside(map().camp())[0]);
+        w.country.met = Some(Met {
+            trouble: Trouble::Chain,
+            night: false,
+        });
+        let before = w.purse();
+        w.perform(Action::AnswerRoad(0));
+        assert_eq!(w.purse(), before - share);
+    }
+
+    #[test]
     fn the_marsh_by_night_is_worse_than_the_moor_by_day() {
         let count = |ground: &str, night: bool| {
             let mut w = in_camp(7);
@@ -1322,8 +1540,8 @@ mod tests {
                 .count()
         };
         let (moor, marsh) = (count("moor", false), count("marsh", true));
-        assert!((80..=170).contains(&moor), "{moor}");
-        assert!((350..=540).contains(&marsh), "{marsh}");
+        assert!((110..=215).contains(&moor), "{moor}");
+        assert!((430..=620).contains(&marsh), "{marsh}");
     }
 
     #[test]

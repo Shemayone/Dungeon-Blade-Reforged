@@ -31,6 +31,9 @@ extends Node
 ## looks for the rest of his mother's people.
 ## `--scenario=camp_life` spends a day in the camp: a cart in the yard, the
 ## ring, four hours on the palisade, and over the edge onto the moor and back.
+## `--scenario=stand` meets footpads and one of the dead on the map of the
+## country, and fights them on the ground where they stand.
+## `--scenario=roused` fills the count of a cairn and sees who gets up.
 ## `--scenario=below` sits down in the lit room, leaves a body at the three
 ## skulls, talks the king of the ghouls into a letter and sees the lamplighter
 ## in camp; then has the king get up from his table, and puts the lamps out.
@@ -201,7 +204,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "dog", "horses", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "sunk", "village", "jobs", "odrun", "save", "continue", "story", "threads", "after", "hints"]:
+	if scenario not in ["region", "country", "stand", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "dog", "horses", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "sunk", "village", "jobs", "odrun", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
 	if scenario == "shares" or scenario == "silver" or scenario == "kept":
 		await _run_shares(scenario == "silver")
@@ -228,6 +231,9 @@ func _ready() -> void:
 		return
 	if scenario == "region":
 		await _run_region()
+		return
+	if scenario == "stand":
+		await preload("res://tests/roused.gd").run(self)
 		return
 	if scenario == "country":
 		await _run_country()
@@ -292,10 +298,13 @@ func _ready() -> void:
 	if scenario == "shovel":
 		await _run_shovel()
 		return
+	if scenario == "roused":
+		await preload("res://tests/roused.gd").cairn(self)
+		return
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "dog", "horses", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "sunk", "village", "jobs", "odrun", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "country", "stand", "ground", "surroundings", "wildlife", "prowlers", "spots", "homes", "dog", "horses", "sky", "airs", "bushcraft", "wayside", "landmarks", "delves", "sunk", "village", "jobs", "odrun", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -3281,7 +3290,7 @@ func _run_country() -> void:
 	await _shot("country_close")
 	await _keys(KEY_MINUS, 3)
 	# Everything that can stand in the way, by day and by night.
-	for n in [1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 17, 18, 19]:
+	for n in [1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]:
 		game.region_line("meet %d" % n)
 		await get_tree().create_timer(0.5).timeout
 		if game.screen_line() != "dialogue" or not game.dialogue_line().contains("AnswerRoad(1)"):

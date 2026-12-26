@@ -172,7 +172,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `snare.rs` (1,350) | Traps the looter sets again; flooding rooms |
 | `engines.rs` | Traps that go on working (`data/engines.ron`, `data/text/engines.ron`): the swinging blade and grave fire by the clock, the rolling stone and arrow volley by a plate, once, the cracked floor over a chasm. Each is a `Trap` with an `Engine` that says where it strikes and how far it has got (`World::engines`). `engines_turn` works them in `pass_time`; `struck_next` is what the front end hatches in red. `place` sets them in straight passages of a finished field on a stream of their own |
 | `drop.rs` | `Tile::Chasm` and `Tile::Span`: balance on a narrow way, falling to the first floor below that has a floor, what a shove or a blow does out there, floor that goes. A hurt on a span is settled after the turn (`rocked`, `topple`), never in the middle of a blow |
-| `wander.rs` | Alarm and the wandering checks; the living abroad |
+| `wander.rs` | Alarm and the wandering checks; the living abroad; the signs of `data/text/signs.ron`, each where its `places` say (district, field by day or night, the deep) |
 | `follow.rs` | The dead who take the stairs after the looter |
 
 ### Senses and minds
@@ -185,7 +185,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `path.rs` | A* and lines of sight |
 | `ai.rs` (1,650) | What creatures know (`Mind`, `State`) and do; steps and calls by kind |
 | `explore.rs` | Detection, listening, searching and taking items. After sight updates, `check_walls` tries each nearby visible secret once. Tests cover directional clues in `data/text/secrets.ron`, manual searches, light, markers and persistence. |
-| `disturbance.rs` | `data/disturbance.ron` and `data/text/disturbance.ron` set the cairn rules and messages. Tests cover noise, plunder, destruction, separate ten-turn clocks, reachable ground, all three defenders, the starter shade split, thrown items and fallback missiles. `wander.rs` uses the same ghost roll. |
+| `disturbance.rs` | `data/disturbance.ron` and `data/text/disturbance.ron` set the cairn rules and messages. A count that fills through noise, plunder and breakage: a murmur at 25, a warning at 50, omens from 75 (`cairn_acts`), and at 100 somebody gets up (`answers`, weighed by tier, by the kind of burial and by who came last). Tests cover noise, plunder, destruction, separate ten-turn clocks, reachable ground, every omen and every answer, the starter shade split, thrown items and fallback missiles. `wander.rs` uses the same ghost roll. |
 | `travel.rs` | Walking back the known way; the looter's notes |
 
 ### Generation

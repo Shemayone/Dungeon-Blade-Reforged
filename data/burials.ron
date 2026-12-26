@@ -24,12 +24,16 @@
     gifts: [(60, 0), (100, 0), (100, 60)],
     // The same under a cairn. One stone box was never worth a gang's while,
     // so more of what was laid in it is still there.
-    cairn_gifts: [(100, 40), (100, 50), (100, 60)],
+    cairn_gifts: [(75, 25), (100, 45), (100, 100)],
+    // The marks on the stone tell the truth about what the tomb was given
+    // (`fortunes` in craft.ron): the draw is made this many times, and the
+    // least of them stands in a meagre tomb, the best in a rich one.
+    draws: [2, 1, 2],
     hazards: [(Clear, 40), (Guarded, 45), (Thick, 15)],
     // Minimum traps in a guarded or heavily trapped crypt, if space permits.
     guarded: 1,
     thick: 2,
-    extra_traps: [(Darts, 4), (Spears, 3), (ChokingGas, 2), (Blade, 1)],
+    extra_traps: [(Darts, 3), (Pit, 3), (Spears, 2), (ChokingGas, 2), (Blade, 1)],
     // A concealed burial requires an intact principal sarcophagus.
     decoy: 24,
     floor: 55,

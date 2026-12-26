@@ -18,7 +18,7 @@ use serde::Deserialize;
 
 use crate::actor::ActorKind;
 use crate::check::{self, Difficulty, Modifier};
-use crate::entity::ItemKind;
+use crate::entity::{ItemCategory, ItemKind};
 use crate::geom::GridPos;
 use crate::light::{self, DayPhase};
 use crate::loot::Find;
@@ -89,6 +89,18 @@ pub struct RoadRules {
     /// Turns lost over a ewe that is not found, and in waiting for stags.
     pub ewe: u64,
     pub stags: u64,
+    /// The king's share of what a pack is worth, in percent.
+    pub kings_share: u32,
+    /// Turns under the corner of a bier.
+    pub bier: u64,
+    /// Silver in the pack of a digger who cannot follow, a d6 times this.
+    pub robbed: u32,
+    /// Silver for two torches, and for two bandages.
+    pub torches: u32,
+    pub bandages: u32,
+    /// Turns behind the dead, and by somebody's fire.
+    pub behind: u64,
+    pub fireside: u64,
 }
 
 impl RoadRules {
@@ -169,6 +181,12 @@ pub struct TrailWords {
     pub shepherd: Meeting,
     pub stags: Meeting,
     pub gatherer: Meeting,
+    pub chain: Meeting,
+    pub bearers: Meeting,
+    pub hurt: Meeting,
+    pub peddler: Meeting,
+    pub procession: Meeting,
+    pub fire: Meeting,
 }
 
 /// The words of `data/text/road.ron`.
@@ -222,6 +240,12 @@ impl RoadText {
             &m.stags,
             &m.gatherer,
             &m.pack,
+            &m.chain,
+            &m.bearers,
+            &m.hurt,
+            &m.peddler,
+            &m.procession,
+            &m.fire,
         ];
         if fails.iter().any(|m| m.pass.is_empty() || m.fail.is_empty())
             || m.footpads.toll.is_empty()
@@ -327,6 +351,17 @@ pub enum Trouble {
     Shepherd,
     Stags,
     Gatherer,
+    /// The king's men with a rope across the road.
+    Chain,
+    /// Four people carrying a fifth.
+    Bearers,
+    /// A digger who will not walk home alone.
+    Hurt,
+    Peddler,
+    /// The dead, in a line, with lights.
+    Procession,
+    /// Somebody else's fire by night.
+    Fire,
 }
 
 impl Trouble {
@@ -364,6 +399,12 @@ impl Trouble {
             Self::Shepherd => &t.shepherd.meet,
             Self::Stags => &t.stags.meet,
             Self::Gatherer => &t.gatherer.meet,
+            Self::Chain => &t.chain.meet,
+            Self::Bearers => &t.bearers.meet,
+            Self::Hurt => &t.hurt.meet,
+            Self::Peddler => &t.peddler.meet,
+            Self::Procession => &t.procession.meet,
+            Self::Fire => &t.fire.meet,
         }
     }
 }
@@ -489,6 +530,28 @@ impl World {
         self.purse() * rules().toll / 100
     }
 
+    /// What the king's men would have of what is in the pack, in tenths
+    /// of silver, and no more than the purse can pay.
+    pub(crate) fn kings_share(&self) -> u32 {
+        let worth: u32 = self
+            .carried_items()
+            .into_iter()
+            .map(|i| self.item(i))
+            .filter(|i| i.kind.category() == ItemCategory::Loot && i.kind != ItemKind::Coins)
+            .map(|i| i.value())
+            .sum();
+        (worth * rules().kings_share / 100).min(self.purse())
+    }
+
+    fn buy_by_the_way(&mut self, kind: ItemKind, silver: u32, events: &mut Vec<Event>) {
+        if self.pay(silver * 10, events) {
+            events.push(Event::Message(
+                crate::country::words().ends["bought"].clone(),
+            ));
+            self.hand_some(kind, 2, events);
+        }
+    }
+
     fn pay_toll(&mut self, events: &mut Vec<Event>) -> bool {
         let toll = self.road_toll();
         if toll == 0 || !self.pay(toll, events) {
@@ -522,6 +585,9 @@ impl World {
         let say = |events: &mut Vec<Event>, line: &str| events.push(Event::Message(line.into()));
         match (trouble, answer) {
             (Trouble::Dropped, _) => {}
+            (Trouble::Footpads | Trouble::Pack | Trouble::Dead, "fight") => {
+                self.stand_ground(trouble, events);
+            }
             (Trouble::Footpads, "pay") => {
                 self.pay_toll(events);
             }
@@ -564,9 +630,180 @@ impl World {
                 | Trouble::Drover
                 | Trouble::Fisher
                 | Trouble::Shepherd
-                | Trouble::Gatherer,
+                | Trouble::Gatherer
+                | Trouble::Bearers
+                | Trouble::Hurt
+                | Trouble::Peddler
+                | Trouble::Fire,
                 "pass",
             ) => say(events, &ends["pass"]),
+            (Trouble::Chain, "open") => {
+                let share = self.kings_share();
+                if share == 0 {
+                    say(events, &ends["nothing"]);
+                } else if self.pay(share, events) {
+                    say(
+                        events,
+                        &ends["share"].replace("{silver}", &crate::camp::silver(share)),
+                    );
+                }
+            }
+            (Trouble::Chain, "skirt") => {
+                *turns += r.bier;
+                if self.trail_check(Skill::Stealth, hard, events) {
+                    say(events, &ends["unseen"].replace("{duration}", &duration(r.bier)));
+                } else {
+                    say(events, &ends["seen"]);
+                    self.last_harm = "the king's men".into();
+                    self.add_wound(Location::Body, Severity::Light, events);
+                }
+            }
+            (Trouble::Chain, _) => {
+                if self.trail_check(Skill::Bargain, hard, events) {
+                    say(events, &t.chain.pass);
+                } else {
+                    // Talk that fails is dearer than an open pack.
+                    let share = (self.kings_share() * 2).max(self.road_toll()).min(self.purse());
+                    if share > 0 && self.pay(share, events) {
+                        say(
+                            events,
+                            &t.chain.fail.replace("{silver}", &crate::camp::silver(share)),
+                        );
+                    } else {
+                        say(events, &ends["nothing"]);
+                    }
+                }
+            }
+            (Trouble::Bearers, "who") => {
+                if self.trail_check(Skill::Empathy, hard, events) {
+                    say(events, &ends["told"]);
+                    self.told_on_the_way(events);
+                } else {
+                    say(events, &ends["untold"]);
+                }
+            }
+            (Trouble::Bearers, _) => {
+                *turns += r.bier;
+                let took = duration(r.bier);
+                if self.trail_check(Skill::Might, hard, events) {
+                    say(events, &t.bearers.pass.replace("{duration}", &took));
+                    let p = self.player_mut();
+                    p.dread = (p.dread - 2).max(0);
+                    self.village_thinks(1, events);
+                } else {
+                    say(events, &t.bearers.fail.replace("{duration}", &took));
+                    let p = self.player_mut();
+                    p.stamina = (p.stamina - 3).max(0);
+                }
+            }
+            (Trouble::Hurt, "rob") => {
+                let silver = self.play_rng.range(1, 6) as u32 * r.robbed;
+                say(
+                    events,
+                    &ends["robbed"].replace("{silver}", &silver.to_string()),
+                );
+                self.earn(silver * 10, events);
+                self.change_mood(-1);
+                self.add_dread(1, events);
+                self.village_thinks(-1, events);
+            }
+            (Trouble::Hurt, _) => {
+                if self.trail_check(Skill::Healing, hard, events) {
+                    say(events, &t.hurt.pass);
+                    self.hand_some(ItemKind::Torch, 1, events);
+                    self.change_mood(1);
+                    self.told_on_the_way(events);
+                } else {
+                    say(events, &t.hurt.fail);
+                }
+            }
+            (Trouble::Peddler, "torches") => {
+                self.buy_by_the_way(ItemKind::Torch, r.torches, events);
+            }
+            (Trouble::Peddler, "bandages") => {
+                self.buy_by_the_way(ItemKind::Bandage, r.bandages, events);
+            }
+            (Trouble::Peddler, _) => {
+                if self.trail_check(Skill::Bargain, hard, events) {
+                    say(events, &t.peddler.pass);
+                    match self.hear_of_place() {
+                        Some(line) => say(events, line),
+                        None => {
+                            self.hand_some(ItemKind::Rations, 1, events);
+                        }
+                    }
+                } else {
+                    say(events, &t.peddler.fail);
+                }
+            }
+            (Trouble::Procession, "kneel") => {
+                if self.trail_check(Skill::Lore, hard, events) {
+                    say(events, &ends["knelt"]);
+                    let p = self.player_mut();
+                    p.dread = (p.dread - 2).max(0);
+                } else {
+                    say(events, &ends["unknelt"]);
+                    self.add_dread(1, events);
+                }
+            }
+            (Trouble::Procession, "behind") => {
+                *turns += r.behind;
+                if self.trail_check(Skill::Stealth, hard, events) {
+                    say(events, &t.procession.pass);
+                    match self.hear_of_place() {
+                        Some(line) => say(events, line),
+                        None => {
+                            let silver = self.play_rng.range(1, 6) as u32
+                                * crate::country::map().drowned;
+                            say(
+                                events,
+                                &ends["left"].replace("{silver}", &silver.to_string()),
+                            );
+                            self.earn(silver * 10, events);
+                        }
+                    }
+                } else {
+                    say(events, &t.procession.fail);
+                    self.add_dread(r.dead_dread + 1, events);
+                }
+            }
+            (Trouble::Procession, _) => {
+                if self.trail_check(Skill::Guts, hard, events) {
+                    say(events, &ends["gone_by"]);
+                } else {
+                    say(events, &ends["counted"]);
+                    self.add_dread(r.dead_dread, events);
+                }
+            }
+            (Trouble::Fire, "spy") => {
+                if self.trail_check(Skill::Stealth, hard, events) {
+                    say(events, &ends["buried"]);
+                    let silver = self.play_rng.range(2, 6) as u32 * r.robbed;
+                    say(
+                        events,
+                        &ends["dug_up"].replace("{silver}", &silver.to_string()),
+                    );
+                    self.earn(silver * 10, events);
+                } else {
+                    say(events, &ends["slung"]);
+                    self.last_harm = "a stone out of the dark".into();
+                    self.add_wound(Location::Head, Severity::Light, events);
+                }
+            }
+            (Trouble::Fire, _) => {
+                *turns += r.fireside;
+                let warm = self.trail_check(Skill::Empathy, hard, events);
+                let most = self.player().stamina_max();
+                self.player_mut().stamina = most;
+                if warm {
+                    say(events, &t.fire.pass);
+                    let p = self.player_mut();
+                    p.dread = (p.dread - 2).max(0);
+                    self.told_on_the_way(events);
+                } else {
+                    say(events, &t.fire.fail);
+                }
+            }
             (Trouble::Shepherd, _) => {
                 if self.trail_check(Skill::Detection, hard, events) {
                     say(events, &t.shepherd.pass);
@@ -854,6 +1091,10 @@ impl World {
     }
 
     fn night_sign(&mut self, events: &mut Vec<Event>) {
+        // The moor's own signs, or one of what only the night has.
+        if self.play_rng.percent(50) {
+            return self.sign(events);
+        }
         let signs = &words().night_signs;
         let line = &signs[self.play_rng.below_incl(signs.len() as u32 - 1) as usize];
         events.push(Event::Message(line.clone()));

@@ -562,6 +562,304 @@ def gatherer():
     return image
 
 
+def cap(d, x, y, r, colour, badge=False):
+    """A flat hat with a brim, and the king's badge on it."""
+    d.polygon([(x - r, y), (x - r * 0.8, y - r * 0.9), (x + r * 0.8, y - r * 0.9), (x + r, y)], fill=colour, outline=INK)
+    d.line([(x - r * 1.4, y), (x + r * 1.4, y)], fill=INK, width=3)
+    d.line([(x - r * 1.3, y), (x + r * 1.3, y)], fill=tuple(c + 26 for c in colour))
+    if badge:
+        d.rectangle([x - 1, y - r * 0.6, x + 1, y - r * 0.6 + 2], fill=(236, 196, 92))
+
+
+def watchman(d, x, foot, tall, coat, lit, face, flip=1):
+    """One of the king's men, on his feet, a stave in the outer hand."""
+    wide, head = tall * 0.165, foot - tall
+    for k in (-0.5, 0.5):
+        d.line([(x + wide * k, foot - tall * 0.3), (x + wide * k * 1.3, foot)], fill=INK, width=6)
+        d.line([(x + wide * k, foot - tall * 0.3), (x + wide * k * 1.3, foot - 1)], fill=(66, 54, 50), width=4)
+    body = [(x - wide, head + tall * 0.24), (x + wide, head + tall * 0.24), (x + wide * 1.15, foot - tall * 0.24), (x - wide * 1.15, foot - tall * 0.24)]
+    d.polygon(body, fill=coat, outline=INK)
+    d.line([body[0], body[3]], fill=lit, width=2)
+    d.line([(x - wide, foot - tall * 0.42), (x + wide, foot - tall * 0.42)], fill=(52, 36, 30), width=3)
+    d.rectangle([x - 1, foot - tall * 0.42 - 1, x + 2, foot - tall * 0.42 + 1], fill=(214, 172, 84))
+    hand = (x + wide * 1.65 * flip, head + tall * 0.5)
+    stave = [(hand[0] + 2 * flip, foot), (hand[0] - flip, head - 6)]
+    d.line(stave, fill=INK, width=5)
+    d.line(stave, fill=(150, 110, 66), width=3)
+    d.line([(x + wide * flip, head + tall * 0.29), hand], fill=INK, width=7)
+    d.line([(x + wide * flip, head + tall * 0.29), hand], fill=coat, width=5)
+    d.ellipse([hand[0] - 2, hand[1] - 2, hand[0] + 2, hand[1] + 2], fill=face)
+    r = tall * 0.11
+    d.ellipse([x - r, head + r * 0.3, x + r, head + r * 2.5], fill=face, outline=INK)
+    d.point([(x - 2, head + r * 1.4), (x + 2, head + r * 1.4)], fill=INK)
+    d.line([(x - 2, head + r * 1.95), (x + 2, head + r * 1.95)], fill=(116, 68, 56))
+    cap(d, x, head + r * 0.9, r * 1.05, (88, 40, 44), badge=True)
+
+
+def chain():
+    image = sky((120, 142, 160), (222, 214, 178), 71, horizon=52)
+    d = ImageDraw.Draw(image)
+    ridge(d, 46, 6, (138, 146, 124), 72)
+    ridge(d, 56, 5, (104, 118, 80), 73)
+    path(d, (168, 146, 106), (112, 96, 70), foot=(16, 84), far=(43, 51), top=54, bend=3)
+    grass(d, 62, 97, [(116, 130, 76), (70, 86, 52), (148, 150, 92)], 150, 74)
+    # Ruts, and the rope that has just come up out of them.
+    for a, b in ((44, 28), (50, 68)):
+        d.line([(a, 58), (b, 96)], fill=(128, 108, 78), width=2)
+    watchman(d, 23, 88, 58, (60, 74, 104), (122, 140, 170), (210, 158, 122), -1)
+    watchman(d, 72, 90, 62, (54, 66, 94), (112, 130, 162), (190, 136, 100))
+    points = [(32 + t * 30 / 12, 62 + math.sin(t / 12 * math.pi) * 7) for t in range(13)]
+    d.line(points, fill=INK, width=5)
+    d.line(points, fill=(206, 176, 120), width=3)
+    for (x, y) in points[1:-1]:
+        d.point([(x, y), (x + 1, y - 1)], fill=(140, 108, 66))
+    grass(d, 91, 99, [(86, 102, 58), (136, 142, 84)], 60, 75)
+    return image
+
+
+def bearer(d, x, foot, tall, cloth, lit, hair, face=(202, 152, 118), bowed=0):
+    """Seen from the side, walking, a shoulder under something."""
+    head = foot - tall
+    for a, b in ((-4, -9), (3, 8)):
+        d.line([(x + a, foot - tall * 0.34), (x + b, foot)], fill=INK, width=6)
+        d.line([(x + a, foot - tall * 0.34), (x + b, foot - 1)], fill=(58, 48, 46), width=4)
+    d.polygon([(x - 6, head + tall * 0.24), (x + 6, head + tall * 0.24), (x + 9, foot - tall * 0.24), (x - 9, foot - tall * 0.24)], fill=cloth, outline=INK)
+    d.line([(x - 5, head + tall * 0.27), (x - 8, foot - tall * 0.26)], fill=lit, width=2)
+    cx, cy = x + 2 + bowed, head + tall * 0.14 + bowed * 0.8
+    d.ellipse([cx - 5, cy - 5, cx + 5, cy + 6], fill=face, outline=INK)
+    d.pieslice([cx - 6, cy - 6, cx + 5, cy + 5], 150, 330, fill=hair, outline=INK)
+    d.point([(cx + 3, cy + 1)], fill=INK)
+
+
+def bearers():
+    image = sky((104, 110, 124), (214, 196, 172), 76, horizon=56)
+    d = ImageDraw.Draw(image)
+    ridge(d, 50, 6, (122, 124, 116), 77)
+    # A bare tree, and the crows that have noticed.
+    d.line([(82, 56), (80, 26)], fill=(56, 48, 50), width=3)
+    for a, b in (((81, 40), (90, 28)), ((81, 34), (72, 24)), ((80, 29), (85, 18)), ((87, 32), (94, 30))):
+        d.line([a, b], fill=(56, 48, 50))
+    for x, y in ((22, 14), (32, 20), (44, 11), (72, 21)):
+        d.line([(x - 3, y - 1), (x, y + 1), (x + 3, y - 2)], fill=(40, 36, 42))
+    ridge(d, 64, 4, (96, 100, 74), 78)
+    path(d, (134, 118, 92), (92, 82, 66), foot=(-4, 100), far=(-2, 98), top=80, bend=0)
+    grass(d, 68, 84, [(110, 114, 76), (70, 76, 54)], 110, 79)
+    # The two behind, the door, him under the blanket, and the two before.
+    bearer(d, 27, 84, 46, (62, 60, 74), (106, 106, 124), (60, 46, 40))
+    bearer(d, 71, 84, 46, (84, 70, 56), (138, 116, 90), (96, 70, 46))
+    d.polygon([(6, 54), (88, 50), (92, 55), (10, 60)], fill=(116, 82, 50), outline=INK)
+    d.line([(8, 55), (87, 51)], fill=(170, 126, 80))
+    d.polygon([(12, 54), (17, 45), (26, 44), (36, 47), (62, 44), (76, 43), (82, 38), (86, 50)], fill=(150, 142, 130), outline=INK)
+    d.line([(18, 46), (36, 48), (62, 45), (80, 41)], fill=(196, 188, 172), width=2)
+    for x in (32, 47, 64):
+        d.line([(x, 48), (x - 3, 53)], fill=(104, 98, 94))
+    bearer(d, 14, 93, 47, (86, 56, 52), (142, 94, 80), (40, 34, 36))
+    bearer(d, 81, 93, 46, (56, 80, 74), (100, 130, 116), (150, 92, 48), bowed=4)
+    for x in (14, 80):
+        d.line([(x - 3, 62), (x + 5, 57)], fill=INK, width=5)
+        d.line([(x - 3, 62), (x + 5, 57)], fill=(202, 152, 118), width=3)
+    grass(d, 90, 99, [(86, 92, 58), (124, 126, 82)], 60, 80)
+    return image
+
+
+def hurt():
+    image = sky((74, 92, 118), (196, 178, 146), 81, horizon=44)
+    d = ImageDraw.Draw(image)
+    ridge(d, 38, 6, (104, 112, 112), 82)
+    # The bank he has got his back to, with roots in it.
+    d.polygon([(0, 26), (22, 22), (46, 32), (70, 48), (96, 54), (96, 96), (0, 96)], fill=(92, 72, 50), outline=INK)
+    grass(d, 24, 36, [(98, 116, 62), (66, 84, 46)], 60, 83)
+    for x, y, a, b in ((8, 34, 14, 44), (16, 32, 13, 46), (52, 42, 60, 54), (72, 52, 80, 64)):
+        d.line([(x, y), (a, b)], fill=(58, 44, 34), width=2)
+    g = random.Random(84)
+    for _ in range(40):
+        x, y = g.randrange(SIZE), g.randrange(44, 90)
+        d.rectangle([x, y, x + g.randrange(1, 4), y + 1], fill=g.choice([(116, 94, 68), (70, 54, 40)]))
+    d.polygon([(0, 80), (96, 74), (96, 96), (0, 96)], fill=(82, 94, 54))
+    grass(d, 78, 97, [(110, 124, 68), (58, 74, 42)], 110, 85)
+    # The leg that is whole, and the leg that is not.
+    d.line([(38, 78), (54, 66), (64, 86)], fill=INK, width=11)
+    d.line([(38, 78), (54, 66), (64, 85)], fill=(76, 64, 66), width=8)
+    d.polygon([(59, 82), (68, 80), (76, 88), (60, 91)], fill=(54, 40, 34), outline=INK)
+    d.line([(36, 82), (74, 80)], fill=INK, width=11)
+    d.line([(36, 82), (66, 80)], fill=(88, 74, 74), width=8)
+    d.line([(64, 80), (74, 79)], fill=(208, 156, 122), width=7)
+    d.polygon([(73, 82), (72, 76), (78, 72), (84, 63), (88, 66), (84, 78), (78, 83)], fill=(208, 156, 122), outline=INK)
+    d.line([(72, 77), (75, 80)], fill=(168, 52, 48), width=2)
+    # Coat, arms round the thigh, the face turned up to whoever has come.
+    d.polygon([(20, 84), (18, 58), (26, 48), (42, 48), (48, 62), (46, 84)], fill=(108, 88, 52), outline=INK)
+    d.line([(21, 82), (20, 59), (27, 50)], fill=(160, 134, 84), width=2)
+    d.line([(42, 54), (52, 68), (58, 74)], fill=INK, width=7)
+    d.line([(42, 54), (52, 68)], fill=(108, 88, 52), width=5)
+    d.line([(52, 69), (58, 74)], fill=(208, 156, 122), width=4)
+    d.ellipse([26, 30, 43, 50], fill=(212, 164, 132), outline=INK)
+    d.pieslice([24, 28, 42, 46], 140, 330, fill=(82, 56, 38), outline=INK)
+    d.arc([27, 38, 42, 52], 20, 150, fill=(82, 56, 38), width=3)
+    d.point([(36, 39), (40, 39)], fill=INK)
+    d.line([(35, 37), (37, 36)], fill=(70, 46, 34))
+    d.line([(36, 45), (40, 44)], fill=(120, 56, 50), width=2)
+    d.line([(31, 34), (30, 38)], fill=(236, 206, 176))
+    # The boot, standing by itself, and the pack.
+    d.polygon([(82, 84), (90, 84), (90, 91), (95, 94), (81, 95)], fill=(54, 40, 34), outline=INK)
+    d.polygon([(3, 92), (2, 74), (8, 68), (18, 70), (20, 92)], fill=(124, 106, 76), outline=INK)
+    d.line([(4, 76), (18, 77)], fill=(82, 66, 46), width=2)
+    d.line([(10, 70), (10, 90)], fill=(170, 148, 108))
+    d.rectangle([12, 66, 15, 70], fill=(228, 188, 84), outline=INK)
+    grass(d, 91, 99, [(74, 92, 48), (118, 130, 72)], 50, 86)
+    return image
+
+
+def peddler():
+    image = sky((128, 156, 178), (226, 224, 192), 87, horizon=46)
+    d = ImageDraw.Draw(image)
+    ridge(d, 40, 5, (142, 158, 136), 88)
+    ridge(d, 50, 5, (110, 134, 82), 89)
+    ridge(d, 64, 3, (126, 146, 84), 90)
+    grass(d, 54, 97, [(142, 160, 96), (86, 110, 58), (166, 172, 110)], 170, 91)
+    # The frame that comes off the back, hung with what will not lie flat.
+    d.polygon([(60, 74), (62, 22), (88, 20), (92, 74)], fill=(110, 76, 46), outline=INK)
+    for y in (32, 46, 60):
+        d.line([(62, y), (91, y)], fill=INK, width=3)
+        d.line([(62, y), (91, y)], fill=(166, 122, 74))
+    for x, y, c in ((67, 26, (170, 60, 52)), (75, 25, (70, 110, 150)), (83, 25, (206, 170, 76))):
+        d.rectangle([x - 3, y - 2, x + 3, y + 5], fill=c, outline=INK)
+    d.ellipse([64, 36, 74, 45], fill=(120, 124, 132), outline=INK)
+    d.arc([65, 32, 73, 42], 180, 360, fill=INK)
+    d.line([(66, 39), (68, 38)], fill=(206, 210, 214))
+    d.ellipse([78, 35, 88, 45], fill=(176, 110, 62), outline=INK)
+    d.line([(80, 38), (83, 37)], fill=(234, 176, 112))
+    for x in (66, 71, 76, 81, 86):
+        d.line([(x, 48), (x, 57)], fill=(222, 214, 196), width=2)
+    # Sitting on their heels behind the cloth, one hand out over it.
+    d.polygon([(18, 82), (14, 66), (22, 48), (42, 47), (52, 64), (50, 82)], fill=(134, 62, 58), outline=INK)
+    d.line([(17, 78), (16, 66), (23, 50)], fill=(196, 108, 86), width=2)
+    d.polygon([(28, 48), (38, 48), (42, 80), (26, 80)], fill=(206, 182, 128), outline=INK)
+    d.line([(44, 54), (56, 66), (64, 70)], fill=INK, width=8)
+    d.line([(44, 54), (56, 66), (61, 69)], fill=(134, 62, 58), width=6)
+    d.ellipse([60, 67, 67, 73], fill=(204, 152, 114), outline=INK)
+    d.line([(20, 54), (18, 70), (26, 74)], fill=INK, width=8)
+    d.line([(20, 54), (18, 70), (24, 73)], fill=(134, 62, 58), width=6)
+    d.ellipse([24, 28, 42, 50], fill=(204, 152, 114), outline=INK)
+    d.arc([24, 36, 42, 51], 20, 170, fill=(210, 206, 196), width=3)
+    d.point([(30, 39), (37, 39)], fill=INK)
+    d.line([(30, 45), (37, 44)], fill=(126, 62, 52), width=2)
+    d.polygon([(18, 34), (48, 32), (44, 28), (40, 20), (28, 20), (23, 29)], fill=(76, 92, 66), outline=INK)
+    d.line([(24, 29), (43, 28)], fill=(206, 170, 76), width=2)
+    d.line([(40, 24), (50, 12)], fill=(226, 224, 210), width=2)
+    # The cloth, and what is on it.
+    d.polygon([(4, 96), (14, 80), (82, 78), (95, 96)], fill=(68, 84, 122), outline=INK)
+    for a, b in (((18, 83), (80, 81)), ((9, 93), (90, 93))):
+        d.line([a, b], fill=(120, 138, 172))
+    for x, y in ((22, 86), (27, 87), (32, 85)):
+        d.line([(x, y), (x + 2, y + 5)], fill=(216, 220, 224))
+    d.ellipse([40, 83, 50, 91], fill=(146, 150, 156), outline=INK)
+    d.line([(42, 85), (45, 84)], fill=(226, 230, 232))
+    d.rectangle([56, 84, 62, 91], fill=(196, 156, 90), outline=INK)
+    d.line([(67, 90), (76, 84)], fill=INK, width=4)
+    d.line([(67, 90), (76, 84)], fill=(164, 122, 76), width=2)
+    d.ellipse([79, 86, 85, 92], fill=(188, 64, 54), outline=INK)
+    return image
+
+
+def bearing_dead(d, x, foot, tall, tone, flame, seed):
+    """One of those in the line: thin, grey, a light held under the face."""
+    g = random.Random(seed)
+    head, wide = foot - tall, tall * 0.15
+    cloth = tuple(int(c * 0.62) for c in tone)
+    hem = [(x - wide * 1.2 + k * wide * 0.6, foot - g.randrange(0, 5)) for k in range(5)]
+    d.polygon([(x - wide, head + tall * 0.24), (x + wide, head + tall * 0.24), (x + wide * 1.2, foot - 4)] + hem[::-1], fill=cloth, outline=INK)
+    d.line([(x - wide * 0.8, head + tall * 0.28), (x - wide, foot - 5)], fill=tone)
+    r = max(3, tall * 0.1)
+    d.ellipse([x - r, head, x + r, head + r * 2.5], fill=tone, outline=INK)
+    d.rectangle([x - r * 0.6, head + r, x - r * 0.6 + 1, head + r + 1], fill=INK)
+    d.rectangle([x + r * 0.3, head + r, x + r * 0.3 + 1, head + r + 1], fill=INK)
+    d.line([(x - 1, head + r * 1.9), (x + 1, head + r * 1.9)], fill=INK)
+    y = head + tall * 0.42
+    d.line([(x - wide, head + tall * 0.3), (x, y + 3), (x + wide, head + tall * 0.3)], fill=tone, width=2)
+    d.ellipse([x - 2, y - 3, x + 2, y + 1], fill=flame)
+    d.point([(x, y - 4), (x, y - 1)], fill=(244, 255, 240))
+
+
+def procession():
+    image = sky((10, 12, 26), (46, 60, 82), 92, stars=60, horizon=58)
+    d = ImageDraw.Draw(image)
+    ridge(d, 50, 9, (26, 34, 46), 93)
+    ridge(d, 72, 6, (18, 24, 32), 94)
+    grass(d, 74, 98, [(34, 46, 46), (12, 16, 22), (52, 68, 62)], 160, 95)
+    # What they carry goes from shoulder to shoulder, long and wrapped.
+    flame = (150, 236, 206)
+    line = [(88, 48, 20), (77, 52, 25), (64, 58, 31), (49, 67, 39), (30, 80, 50), (9, 94, 62)]
+    glow = np.array(image).astype("f4")
+    y, x = np.mgrid[0:SIZE, 0:SIZE]
+    for a, foot, tall in line:
+        far = np.hypot(x - a, (y - (foot - tall * 0.58)) * 1.1) / (tall * 0.75)
+        shine = np.round(np.clip(1 - far, 0, 1) * 6) / 6 * 0.4
+        glow = glow * (1 - shine[..., None]) + np.array(flame) * shine[..., None] * 0.62
+    image = Image.fromarray(np.clip(glow, 0, 255).astype("u1"))
+    d = ImageDraw.Draw(image)
+    for n, (a, foot, tall) in enumerate(line):
+        k = 0.62 + n * 0.075
+        bearing_dead(d, a, foot, tall, tuple(int(c * k) for c in (164, 184, 172)), flame, 96 + n)
+    top = [(9, 45), (30, 41), (49, 36), (64, 34), (77, 31)]
+    d.line(top, fill=INK, width=9)
+    d.line(top, fill=(122, 132, 126), width=6)
+    d.line([(a, b - 2) for a, b in top], fill=(186, 200, 186), width=1)
+    for a, b in ((18, 43), (38, 39), (56, 35), (70, 32)):
+        d.line([(a, b - 3), (a + 2, b + 3)], fill=(64, 72, 72), width=2)
+    grass(d, 92, 99, [(24, 34, 36), (58, 78, 70)], 60, 97)
+    return image
+
+
+def fire():
+    image = sky((8, 8, 20), (30, 30, 48), 98, stars=40, horizon=46)
+    d = ImageDraw.Draw(image)
+    ridge(d, 36, 8, (18, 18, 28), 99)
+    # The hollow, lit from the middle of it.
+    g = random.Random(100)
+    for r, c in ((58, (34, 28, 32)), (48, (54, 38, 34)), (38, (82, 52, 38)), (27, (118, 72, 42)), (17, (158, 98, 50))):
+        d.ellipse([44 - r, 78 - r * 0.5, 44 + r, 78 + r * 0.5], fill=c)
+    for _ in range(150):
+        x, y = g.randrange(SIZE), g.randrange(56, SIZE)
+        near = max(0, 1 - math.hypot(x - 44, (y - 78) * 2) / 60)
+        c = tuple(int(a + (b - a) * near) for a, b in zip((26, 24, 30), (176, 116, 62)))
+        d.line([(x, y), (x + g.randrange(-1, 2), y - g.randrange(1, 4))], fill=c)
+    # Wrapped to the eyes, a bowl on the knee, and the side to the fire lit.
+    d.polygon([(54, 90), (56, 60), (64, 42), (76, 40), (88, 56), (92, 90)], fill=(54, 42, 50), outline=INK)
+    d.polygon([(54, 90), (56, 60), (63, 45), (68, 60), (66, 90)], fill=(134, 78, 52))
+    d.line([(55, 86), (57, 60), (63, 46)], fill=(232, 158, 84), width=2)
+    for a, b in (((70, 58), (74, 86)), ((80, 56), (84, 88))):
+        d.line([a, b], fill=(34, 26, 34), width=2)
+    d.polygon([(58, 48), (60, 30), (70, 23), (82, 30), (84, 50), (70, 56)], fill=(62, 48, 56), outline=INK)
+    d.polygon([(58, 47), (60, 31), (68, 25), (66, 40), (64, 52)], fill=(150, 88, 56))
+    d.polygon([(60, 36), (72, 34), (74, 40), (61, 42)], fill=(206, 146, 100), outline=INK)
+    d.rectangle([62, 38, 63, 39], fill=INK)
+    d.rectangle([68, 37, 69, 38], fill=INK)
+    d.point([(62, 38), (68, 37)], fill=(255, 226, 150))
+    d.line([(66, 64), (56, 70)], fill=INK, width=7)
+    d.line([(66, 64), (56, 70)], fill=(164, 98, 60), width=5)
+    d.pieslice([48, 62, 60, 76], 0, 180, fill=(120, 84, 52), outline=INK)
+    # A long knife, near enough to the hand.
+    d.line([(74, 92), (90, 93)], fill=(222, 206, 176), width=2)
+    d.line([(68, 91), (74, 92)], fill=(90, 56, 38), width=3)
+    # The fire, with the pot over it.
+    for a, b in (((22, 86), (52, 78)), ((24, 78), (50, 87)), ((30, 88), (44, 76))):
+        d.line([a, b], fill=INK, width=6)
+        d.line([a, b], fill=(96, 58, 38), width=4)
+    for wide, tall, c in ((13, 34, (206, 82, 36)), (9, 27, (242, 146, 50)), (5, 17, (255, 220, 122))):
+        d.polygon([(37 - wide, 82), (37 - wide * 0.7, 82 - tall * 0.5), (37 - wide * 0.2, 82 - tall * 0.4), (38, 82 - tall), (37 + wide * 0.4, 82 - tall * 0.5), (37 + wide * 0.9, 82 - tall * 0.62), (37 + wide, 82)], fill=c)
+    d.line([(16, 86), (36, 32)], fill=INK, width=4)
+    d.line([(58, 86), (36, 32)], fill=INK, width=4)
+    d.line([(16, 86), (36, 32)], fill=(132, 82, 48), width=2)
+    d.line([(58, 86), (36, 32)], fill=(108, 66, 42), width=2)
+    d.line([(37, 33), (37, 44)], fill=(150, 130, 110))
+    d.pieslice([27, 36, 47, 58], 0, 180, fill=(44, 36, 40), outline=INK)
+    d.line([(27, 47), (47, 47)], fill=(170, 104, 60), width=2)
+    for _ in range(18):
+        x, y = g.randrange(24, 54), g.randrange(4, 44)
+        d.point([(x, y)], fill=g.choice([(255, 196, 96), (226, 116, 48)]))
+    return image
+
+
 def build():
-    pieces = (footpads, lost, fellow, dogs, dead, light, burners, drover, fisher, pack, shepherd, stags, gatherer)
+    pieces = (footpads, lost, fellow, dogs, dead, light, burners, drover, fisher, pack, shepherd, stags, gatherer, chain, bearers, hurt, peddler, procession, fire)
     return {f"portraits/road_{p.__name__}.png": p() for p in pieces}

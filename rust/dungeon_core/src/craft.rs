@@ -65,7 +65,7 @@ impl Grade {
 }
 
 /// The budget a tomb was given.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
 pub enum Fortune {
     Poor,
     Ordinary,
@@ -794,7 +794,12 @@ impl World {
         let field = self.mounds.iter().fold(0u64, |h, (p, _)| {
             Rng::new(h ^ (p.x as u64) << 32 ^ p.y as u64).next_u64()
         });
-        Fortune::of(Rng::new(field ^ self.tomb_mark(at)).next_u64())
+        let mut rng = Rng::new(field ^ self.tomb_mark(at));
+        let mut draw = || Fortune::of(rng.next_u64());
+        match self.burial_profile_at(at) {
+            Some(profile) => profile.given(draw),
+            None => draw(),
+        }
     }
 }
 
