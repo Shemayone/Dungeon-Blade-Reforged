@@ -16,7 +16,7 @@ static func run(test: Node) -> void:
 	print(plain, "\n", cup, "\n", figure)
 	if not cup.begins_with("peerless gold chalice: ") or cup.length() < 400 or plain.length() > 250:
 		return test._fail("the best work has the most to look at: " + cup)
-	game.camp_checkpoint(41, 41, 0, 0, false)
+	game.camp_checkpoint(88, 76, 0, 0, false)
 	await test._key(KEY_I)
 	for pair in [["ring", "01_bare"], ["brooch", "02_simple"], ["chalice", "03_peerless"], ["grave figurine", "04_masterly"]]:
 		for n in 60:

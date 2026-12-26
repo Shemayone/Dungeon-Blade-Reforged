@@ -152,6 +152,8 @@ pub enum Interaction {
     /// Pick, cut, build, fish or sleep in the open country
     /// (`bushcraft.rs`).
     Outdoors(crate::bushcraft::Work),
+    /// Take a shift on the palisade, or bring wood for it.
+    Palisade(crate::palisade::PaleAct),
 }
 
 impl Interaction {
@@ -202,6 +204,7 @@ impl Interaction {
             Self::Landmark(act) => act.label(),
             Self::Spot(act) => act.label(),
             Self::Outdoors(work) => work.label(),
+            Self::Palisade(act) => act.label(),
             Self::GatherBones => &crate::remains::words().gather,
             Self::Pull => "Pull",
             Self::Reset => "Set it again",
@@ -363,6 +366,7 @@ pub struct World<
     Yard = crate::homes::Yard,
     Stalls = crate::beasts::Stable,
     Works = crate::engines::Engines,
+    Pales = crate::palisade::Palisade,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -674,6 +678,8 @@ pub struct World<
     /// The builders' engines (`engines.rs`), and the burials nothing on
     /// the surface tells of (`unmarked.rs`).
     pub(crate) engines: Works,
+    /// How far the palisade round the camp has got. It goes with the looter.
+    pub(crate) pales: Pales,
 }
 
 impl World {
@@ -827,6 +833,7 @@ impl World {
             yard: Default::default(),
             stable: Default::default(),
             engines: Default::default(),
+            pales: Default::default(),
         }
     }
 
@@ -1607,6 +1614,7 @@ impl World {
         };
         cell.tile.is_walkable()
             && self.camp_tile(pos) != Some('x')
+            && !self.rig_on(pos)
             && !cell.structures.iter().any(|s| {
                 let st = self.structure(*s);
                 st.blocks_movement()
@@ -1673,9 +1681,17 @@ impl World {
                 || self.odrun_position() == Some(pos)
                 || self.riders_in_camp().contains(&pos)
                 || self.pavilion_guard_at(pos).is_some()
-                || self.radnar_at_alehouse() == Some(pos))
+                || self.radnar_at_alehouse() == Some(pos)
+                || self.camp_hails(pos))
         {
             out.push((InteractionTarget::Walker(pos), Interaction::Talk));
+        }
+        if near && self.forewoman() == Some(pos) {
+            out.extend(crate::palisade::offers(
+                self,
+                InteractionTarget::Walker(pos),
+                pos,
+            ));
         }
 
         if near && cell.items.len() > 1 {
@@ -1729,6 +1745,9 @@ impl World {
                 if self.can_butcher(s) {
                     out.push((target, Interaction::Butcher));
                 }
+            }
+            if near && matches!(st.kind, StructureKind::Prop(crate::camp::Prop::Timber)) {
+                out.extend(crate::palisade::offers(self, target, pos));
             }
             if near && st.kind == StructureKind::Signpost && self.camp.level.is_some() {
                 out.push((target, Interaction::Travel));

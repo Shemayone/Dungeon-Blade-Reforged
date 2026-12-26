@@ -1116,6 +1116,7 @@ fn item_group(kind: ItemKind) -> &'static str {
             | K::Arrows
             | K::Bolts
             | K::SlingStones
+            | K::Stake
             | K::BrideBones
             | K::Bones
             | K::BladePiece

@@ -371,6 +371,8 @@ pub struct CountryText {
     pub labels: BTreeMap<String, String>,
     pub abroad: String,
     pub no_crossing: String,
+    /// Out of the camp on foot, past its last tents.
+    pub past_the_tents: String,
     pub not_beside: String,
     pub not_here: String,
     pub home_first: String,
@@ -940,7 +942,7 @@ impl World {
 
     /// Goes in at the camp's gate or among the mounds of the field in
     /// hand. The way into another field is [`crate::region::move_field`].
-    fn come_in(&mut self, events: &mut Vec<Event>) {
+    pub(crate) fn come_in(&mut self, events: &mut Vec<Event>) {
         let Some(at) = self.country.at else {
             events.push(Event::Blocked);
             return;

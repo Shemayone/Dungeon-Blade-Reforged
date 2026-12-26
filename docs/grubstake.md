@@ -1,6 +1,6 @@
 # The Grubstake
 
-From your bedroll, take two steps south to get outside. Follow the road east. The alehouse is up the lane under the red canvas. Garrow’s wagon stands across the road, and the post and trail are to the south. Left-click a roof to walk through the flap. Right-click it to read the name and dimensions.
+From your bedroll, take two steps south to get outside. The alehouse stands north, under the red canvas, with tables in the open before it. Every trade has a sign on a post: walk up to one and it says whose door it hangs by. Garrow’s wagon and the yard are to the east, and the signpost and the trail to the south. Left-click a roof to walk through the flap. Right-click it to read the name and dimensions.
 
 ## A guide and a fighter
 
@@ -10,13 +10,28 @@ Click the bed inside your tent or press X beside it. Sleep until dawn restores s
 
 [Varashi](play/varashi.png) practises below the hiring board. Click her when you’re close, choose her with X or ask the clerk for her. Her starting wage is 25 silver a day plus 10% of sales. She has Defence 15, three hits and a wound threshold of seven. Her stats appear in the conversation. She takes orders with O, where you can check her remaining hits and share. She can teach you Melee and Dodge up to 3 while she’s at the board, for silver. A critical success in the field takes a quarter off the next step. Others in camp and in the village teach the other skills, and you can learn one skill and raise one attribute a visit.
 
+## What goes on by itself
+
+Three carts a day come up the road from the east, stand in the yard while they are unloaded or loaded, and go again. The porter and his mate carry the goods to the stalls. The washer hangs her linen out, the cook stirs the pot, two fight in the ring and a third strikes the straw man, a newcomer looks for a place to pitch, and all of them go to bed. Point at anybody to read who they are and what they are doing, and speak to them for a line. It costs no time.
+
+## The palisade
+
+A new camp has none. Aldith Crane lays out her timber by the south gate and starts on the third day. A part goes up every day, about twelve stakes of the 172, and twice as many once the camp has grown. With nobody’s help it closes in about two weeks. The bog keeps the north side.
+
+- Work four hours for her: one silver, three stamina, and six stakes more in the ground. It has to be done by daylight.
+- Bring stakes: with an axe, any tree on the moor or at the edge of the camp gives them. She pays two tenths of a silver for each.
+
+## Over the edge
+
+The camp is the middle of its own hexagon. Walk past the last tents and you are on the moor, in the next hexagon. Walk back and you come in by the same side.
+
 ## An hour at the alehouse
 
 The keeper serves thin broth and stale bread for half a silver, a hot meal for one and roast mutton for four. [The menu](play/alehouse-supper.png) shows your mood and Dread before and after each meal, along with the resulting modifier to skill checks. If you have already had the roast, another plate cannot improve your mood today. A round of Drink and dice that becomes a legend halves the price of your next lesson.
 
 Two silver buys a beer and the wooden mug it comes in. A refill costs one. Right-click it to drink. A skin of beer costs four silver for four servings. Bring an empty waterskin or pour your spare water into the wash tub. An empty skin can also take free water here or at the well with B. Save some water for the road.
 
-Watch [the bar](play/alehouse-customers.png) and the well as the day goes on. Other looters buy beer from their own trading money and carry their skins to be filled. After dark, two take [the bunks inside the inn](play/alehouse-bunks.png) and the others head back to [their own tents](play/alehouse-sleeping.png). A sleeping looter cannot be hired or hailed. The keeper stays up to serve late arrivals.
+Watch [the bar](play/alehouse-customers.png) and the well as the day goes on. Other looters buy beer from their own trading money and carry their skins to be filled. After dark they head back to [their own tents](play/alehouse-sleeping.png). A sleeping looter cannot be hired or hailed. The keeper stays up to serve late arrivals.
 
 Every round of Drink and dice takes an hour, even at night. Lamps keep burning. A round late enough can run past dawn. Only choosing to sleep gives you the benefits of a night's rest.
 
@@ -44,7 +59,7 @@ See the [smith at her anvil](play/smith-dialogue.png), a [ranger who stops you i
 
 Seen directly from above, two runs of cloth meet at the ridge. Ropes run out to the pegs at the edges. Look along the south hem for the lit threshold and for the blue stripe on your own roof.
 
-The map covers 96 × 60 cells. A first visit has 45 single flies, 36 small tents including your own, 30 shared tents and four pavilions. Two of the pavilions gain permanent roofs. When the Sealkeepers arrive in the second act, their grey pavilion goes up west of the alehouse. The same floor and door remain usable. The private shelters have between one and nine clear cells. Other looters’ gear can be examined. The chest in the blue-striped tent is yours.
+The map covers 196 × 154 cells, a hexagon and a rim to look out over. The camp lies in it as a half circle, open to the south, with the bog behind and a few tents further out. When the Sealkeepers arrive in the second act, their grey pavilion goes up southwest of the alehouse. The same floor and door remain usable. The private shelters have between one and nine clear cells. Other looters’ gear can be examined. The chest in the blue-striped tent is yours.
 
 A plan overlays plain ground. Its coordinates start at the northwest corner. Count the door column from zero along the south side. A zero span means an outdoor counter or board. A seam separates cells and blocks diagonals. The two cells of the alehouse door line up with the road. The awning lifts as you approach, two steps from the threshold. Arriving at a table leaves the current camp visit and its offers intact.
 
@@ -56,7 +71,7 @@ Day one adds boards, and day three adds the frame. At dawn, check net silver pai
 
 The Last of the Line ending completes the town immediately. Only the Quiet Moor ending leaves the Sealkeepers trading in their tent.
 
-Save version 49 brings the two market stalls into existing version 48 games. Oda takes the place of crates at (41, 40) and Silas takes the place of a barrel at (55, 40). Your position, stash and routes stay as they were.
+Save version 90 moves older games into the new camp. Whoever was in camp wakes by their own tent, the chest keeps what was in it, and what lay on the ground is put beside it. A camp that had grown far enough for a palisade before keeps one, whole.
 
 ## Checks
 

@@ -398,53 +398,53 @@ def shelter(w, h, door, dye, inside, phase=0, badge=""):
 
 
 def hall(phase, inside):
-    p = Paint(512, 320)
+    """The alehouse, twelve tiles by seven. Its other tables are outside."""
+    p = Paint(384, 224)
     if not inside:
         if phase == 3:
             p.shingles(3)
-            awning = Paint(176, 76)
-            awning.canvas(4, 56, 2)
-            p.image.alpha_composite(awning.image, (168, 244))
+            awning = Paint(144, 62)
+            awning.canvas(4, 46, 2)
+            p.image.alpha_composite(awning.image, (120, 162))
         else:
             p.canvas(4)
             # Crossed pennant strings across the alehouse roof.
             for sign in (-1,1):
-                for x in range(0,230,18):
-                    u = 256+sign*x
-                    y = 110+x*2//3
+                for x in range(0,170,18):
+                    u = 192+sign*x
+                    y = 70+x*2//3
                     p.line([(u,y),(u+sign*18,y+12)],GOLD)
                     p.pen.polygon([(u,y+1),(u+sign*15,y+11),(u+sign*6,y+21)],
                                   (OAK,IVORY,TEAL)[(x//18)%3], BARK)
             if phase == 1:
-                p.boards(2, 294, 507, 24)
+                p.boards(2, 200, 379, 22)
             if phase == 2:
                 p.frame()
-            p.flap(224, 2)
+            p.flap(160, 2)
         # Hanging tankard above the red awning.
-        p.box(230, 211, 52, 48, "#502534", INK, 3)
-        p.box(233, 214, 46, 42, None, OAK)
-        p.box(261, 229, 10, 14, BARK, GOLD, 3)
-        p.box(244, 224, 21, 24, OAK, INK, 2)
-        p.box(247, 224, 4, 20, GOLD)
-        for x in range(246, 264, 5):
-            p.oval(x, 225, 4, 4, IVORY)
-        for x in (191, 320):
-            p.lantern(x, 290)
+        p.box(166, 124, 52, 48, "#502534", INK, 3)
+        p.box(169, 127, 46, 42, None, OAK)
+        p.box(197, 142, 10, 14, BARK, GOLD, 3)
+        p.box(180, 137, 21, 24, OAK, INK, 2)
+        p.box(183, 137, 4, 20, GOLD)
+        for x in range(182, 200, 5):
+            p.oval(x, 138, 4, 4, IVORY)
+        for x in (127, 256):
+            p.lantern(x, 196)
         return p.image
 
-    p.floor(3, 224, 2, phase >= 1)
+    p.floor(3, 160, 2, phase >= 1)
     if phase >= 2:
-        for x in (5, 498):
-            p.boards(x, 4, 9, 310)
-        for x in range(10, 500, 38):
-            if 211 < x < 298:
+        for x in (5, 370):
+            p.boards(x, 4, 9, 214)
+        for x in range(10, 372, 38):
+            if 147 < x < 234:
                 continue
-            p.box(x, 300, 11, 20, BARK, INK)
-            p.box(x+2, 301, 7, 3, OAK)
-    for x, y, w, h, color in [(215, 99, 82, 214, "#713332"),
-                               (60, 99, 125, 88, "#723633"),
-                               (323, 99, 120, 88, "#264550"),
-                               (87, 190, 130, 89, "#69502c")]:
+            p.box(x, 204, 11, 20, BARK, INK)
+            p.box(x+2, 205, 7, 3, OAK)
+    for x, y, w, h, color in [(163, 70, 58, 148, "#713332"),
+                               (54, 99, 106, 80, "#723633"),
+                               (228, 99, 120, 80, "#264550")]:
         p.rug(x, y, w, h, color)
     # Stone firebox around the live hearth sprite.
     p.box(2, 111, 32, 56, BARK, INK, 2)
@@ -453,27 +453,26 @@ def hall(phase, inside):
             p.box(x, y, 6, 9, "#ad8367", INK)
     for x in range(4, 32, 8):
         p.box(x, 111, 8, 6, "#ad8367", INK)
-    # Back wall, cupboards, bunks and curtains. The public bar is row two.
-    p.boards(9, 5, 494, 25, 8, True)
-    for i in range(2):
-        p.image.alpha_composite(fixture(5 if i else 0), (33+33*i, 30))
-    p.box(103, 6, 15, 58, RED, BARK)
+    # Back wall, cupboard and curtain. The bar is the second row.
+    p.boards(9, 5, 366, 22, 8, True)
+    p.image.alpha_composite(fixture(0), (6, 30))
+    p.box(76, 6, 13, 48, RED, BARK)
     if phase == 3:
-        p.boards(118, 4, 10, 60)
-    for y in (10, 27):
-        p.boards(166, y+1, 166, 6)
-        for x in range(169, 329, 13):
-            p.box(x+2, y-7, 4, 7, WOOD, INK)
-            p.box(x, y-4, 8, 9, (TEAL, OAK, RED)[p.r(3)], INK)
-            p.box(x+2, y-3, 1, 4, IVORY)
-    for x in (398, 422, 446):
-        for y in (20, 48):
-            p.cask(x, y)
-    p.boards(191, 65, 130, 29, 10)
-    p.box(191, 86, 130, 9, WOOD, INK)
-    for i in (205, 230, 288, 309):
-        p.cup(i, 78)
-    for x, y, w in [(82, 127, 72), (339, 127, 72), (127, 223, 68), (323, 249, 88)]:
+        p.boards(89, 4, 9, 50)
+    p.boards(110, 20, 132, 6)
+    for x in range(113, 239, 13):
+        p.box(x+2, 12, 4, 7, WOOD, INK)
+        p.box(x, 15, 8, 9, (TEAL, OAK, RED)[p.r(3)], INK)
+        p.box(x+2, 16, 1, 4, IVORY)
+    for x in (300, 324, 348):
+        for y in (16, 44):
+            if y == 16 or x > 300:
+                p.cask(x, y)
+    p.boards(96, 34, 130, 26, 10)
+    p.box(96, 53, 130, 8, WOOD, INK)
+    for i in (108, 134, 194, 213):
+        p.cup(i, 45)
+    for x, y, w in [(82, 127, 72), (243, 127, 90)]:
         p.box(x-2, y+4, w+4, 33, BARK, INK)
         p.boards(x, y, w, 30, 10)
         p.cup(x+7, y+14)
@@ -482,14 +481,14 @@ def hall(phase, inside):
     p.box(103, 134, 31, 18, IVORY, BARK)
     p.line([(105, 149), (114, 139), (120, 146), (128, 138)], RED)
     p.oval(126, 141, 2, 2, BARK)
-    for x, y in ((146, 233), (156, 239), (164, 232)):
+    for x, y in ((266, 137), (276, 143), (284, 136)):
         p.box(x, y, 7, 7, IVORY, BARK)
         p.box(x+3, y+3, 2, 2, INK)
-    for x in (22, 47, 444):
-        p.rack(x, 239)
-    for x in (42, 71):
-        p.cask(x, 275)
-    for x, y in ((15, 195), (498, 175), (148, 48), (354, 48), (213, 300), (298, 300)):
+    for x in (22, 330):
+        p.rack(x, 176)
+    for x in (50, 79):
+        p.cask(x, 190)
+    for x, y in ((15, 184), (370, 130), (100, 8), (248, 8), (149, 204), (234, 204)):
         p.lantern(x, y)
     return p.image
 

@@ -40,6 +40,7 @@
     // Setting out and coming in.
     abroad: "You are out in the country, with the map in your hand.",
     no_crossing: "There is no way across that.",
+    past_the_tents: "You leave the last of the tents behind and walk on over the moor. {duration}.",
     not_beside: "That is too far for one stretch.",
     not_here: "There is nothing here to go into.",
     home_first: "Not with one field's mud still on you. Go home by the camp first, and set out again from there.",

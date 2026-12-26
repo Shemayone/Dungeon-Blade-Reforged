@@ -744,7 +744,7 @@ mod tests {
                 let events = w.interact(talk.0, talk.1);
                 assert_eq!(w.turn(), turn);
                 assert!(page(&w, &events).is_some());
-                w.player_mut().pos = start.offset(10, 0);
+                w.player_mut().pos = start;
                 assert!(page(&w, &events).is_none());
                 assert!(w.interact(talk.0, talk.1).contains(&Event::Blocked));
             }

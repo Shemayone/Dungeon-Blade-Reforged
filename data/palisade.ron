@@ -1,0 +1,19 @@
+// The palisade: how fast it goes up, and what the looter is paid for work
+// on it and for wood. A turn is ten seconds; 360 make an hour, and the
+// light lasts 3600 from dawn.
+(
+    // The day of the camp the digging begins on, counted from 1.
+    from_day: 3,
+    // Turns of daylight the crew needs for a stake, trench and all, and once
+    // the camp has grown and there are more hands.
+    a_stake: 300,
+    a_stake_grown: 150,
+    // The stakes of one part. A part is about a day's work.
+    part: 12,
+    // A shift: its turns, what it pays in tenths of a silver piece, the
+    // stakes the looter's own hands get up in it, and the stamina.
+    shift: (turns: 1440, pays: 10, stakes: 6, stamina: 3),
+    // A stake brought cut and pointed: tenths of a silver piece for it, and
+    // the turns of digging and hewing it saves the crew.
+    brought: (pays: 2, saves: 150),
+)

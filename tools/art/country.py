@@ -22,7 +22,7 @@ marks.png  six by four frames of 96x90, the hexagon's middle at (48, 48):
            the camp, the fields of the region in their order, one of each
            kind of field for the lands beyond (cairns, barrows, maze,
            deep), the town the camp may become, a lone cairn, two and
-           three, and the village on the road.
+           three, the village on the road, and the camp with its palisade.
 tombs.png  four frames like them: the lone tombs, in the order of `Tomb`
            in rust/dungeon_core/src/wayside.rs.
 landmarks.png  two frames like them: the stone circle and the tower, in the
@@ -1011,12 +1011,21 @@ def ring_of(count, gap=(1.35, 1.8)):
             yield 48 + math.cos(a) * 41, 52 + math.sin(a) * 27, math.sin(a) >= 0
 
 
-def camp_mark():
+def camp_mark(fenced=False):
+    """The camp: a half ring of tents about the red alehouse, open to the
+    south, with the bog at its back. `fenced` is once the palisade stands."""
     image = worn_ground(41, 28, (98, 72, 46), 1)
     d = ImageDraw.Draw(image)
-    for x, y, front in ring_of(40):
-        if not front:
-            d.rectangle([x - 1, y - 9, x + 1, y], fill=(106, 76, 48), outline=INK)
+    if fenced:
+        for x, y, front in ring_of(40):
+            if not front:
+                d.rectangle([x - 1, y - 9, x + 1, y], fill=(106, 76, 48), outline=INK)
+    else:
+        for x, y, w in [(20, 27, 13), (37, 21, 17), (59, 23, 14), (75, 30, 12)]:
+            d.ellipse([x - w / 2, y - 3, x + w / 2, y + 3], fill=(44, 62, 62), outline=(58, 66, 40))
+            d.line([(x - w / 4, y - 1), (x + 1, y - 1)], fill=(92, 120, 116))
+            for k in (-1, 1):
+                d.line([(x + k * w / 2, y + 2), (x + k * w / 2, y - 4)], fill=(120, 116, 64))
     tents = [
         (30, 44, 20, 14, CANVAS),
         (52, 41, 24, 17, RED),
@@ -1025,16 +1034,25 @@ def camp_mark():
         (66, 65, 21, 15, CANVAS),
         (40, 70, 18, 12, CANVAS),
     ]
+    if not fenced:
+        tents += [
+            (11, 50, 12, 9, CANVAS),
+            (86, 60, 12, 9, OCHRE),
+            (20, 74, 12, 9, OCHRE),
+            (81, 76, 13, 9, CANVAS),
+        ]
     for x, y, w, h, cloth in tents:
-        shade(image, x, y, w / 2 + 2, 3)
+        if w > 13:  # the small ones stand out on the grass
+            shade(image, x, y, w / 2 + 2, 3)
         put(image, tent(w, h, cloth), x, y)
     d = ImageDraw.Draw(image)
     d.ellipse([43, 53, 52, 58], fill=(50, 40, 34), outline=INK)
     d.polygon([(45, 55), (47, 47), (50, 55)], fill=(250, 150, 50))
     d.polygon([(46, 55), (48, 51), (49, 55)], fill=(255, 236, 150))
-    for x, y, front in ring_of(40):
-        if front:
-            d.rectangle([x - 1, y - 8, x + 1, y + 1], fill=(128, 92, 56), outline=INK)
+    if fenced:
+        for x, y, front in ring_of(40):
+            if front:
+                d.rectangle([x - 1, y - 8, x + 1, y + 1], fill=(128, 92, 56), outline=INK)
     return image
 
 
@@ -1171,6 +1189,7 @@ def draw_marks():
     frames.append(town_mark())
     frames += [lone_mark(count) for count in (1, 2, 3)]
     frames.append(village_mark())
+    frames.append(camp_mark(fenced=True))
     w, h = FRAME
     sheet = Image.new("RGBA", (w * 6, h * 4))
     for i, frame in enumerate(frames):

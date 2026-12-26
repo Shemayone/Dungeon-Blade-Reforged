@@ -180,6 +180,8 @@
          examine: "Somebody's bones, tied up in what is left of a shroud, with the skull on top so that it does not roll."),
         (id: "firewood", name: "firewood", plural: "firewood", noun: "Wood",
          examine: "Dead branches broken to the length of a forearm. It weighs more than it looks, and a night eats a good deal of it."),
+        (id: "stake", name: "stake", plural: "stakes", noun: "Stake",
+         examine: "A length of split trunk as tall as a man, with a point hewn on one end and the bark left on the other. It is for keeping things out, and too heavy to do it one at a time."),
         (id: "berries", name: "berries", plural: "berries", noun: "Berries",
          examine: "A handful of berries from the wood or the bog. They stain whatever they are carried in."),
         (id: "mushrooms", name: "mushrooms", plural: "mushrooms", noun: "Mushrooms",

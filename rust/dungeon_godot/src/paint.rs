@@ -1035,6 +1035,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::RawMeat
         | K::RoastMeat
         | K::Firewood
+        | K::Stake
         | K::Berries
         | K::Mushrooms
         | K::FieldGreens

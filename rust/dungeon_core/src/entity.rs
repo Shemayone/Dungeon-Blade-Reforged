@@ -474,6 +474,7 @@ impl Structure {
             // lets it be squeezed past: see furniture.rs.)
             kind if crate::furniture::is_furniture(kind) => !self.gone,
             StructureKind::Scenery(Scenery::Reeds | Scenery::Herb(_)) => false,
+            StructureKind::Prop(p) if p.underfoot() => false,
             StructureKind::Scenery(_) => true,
             // Nobody walks onto a hole, or through what filled one.
             StructureKind::Shaft | StructureKind::Dressing(Dressing::OldShaft) => true,
@@ -848,6 +849,8 @@ pub enum ItemKind {
     Quarterstaff,
     Bolts,
     SlingStones,
+    /// A stake for the palisade of the camp, cut and pointed.
+    Stake,
 }
 
 impl ItemKind {
@@ -1051,6 +1054,7 @@ impl ItemKind {
         ItemKind::Quarterstaff,
         ItemKind::Bolts,
         ItemKind::SlingStones,
+        ItemKind::Stake,
     ];
 
     /// The kind's row in the item file.
@@ -1088,6 +1092,7 @@ impl ItemKind {
         matches!(
             self,
             Self::Firewood
+                | Self::Stake
                 | Self::Berries
                 | Self::Mushrooms
                 | Self::FieldGreens

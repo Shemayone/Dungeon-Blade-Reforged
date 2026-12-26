@@ -1,0 +1,185 @@
+// What goes on in the camp by itself (camp_life.rs): the carts of a day and
+// the hours of everybody who has them. A turn is ten seconds and 360 an
+// hour; the day starts at dawn, the light goes at 3600 and the day ends at
+// 8640. Places are tiles of the map in camp.ron.
+(
+    // The bends of the cart road from the edge of the map in. A cart leaves
+    // it at the last of them for its bay.
+    lane: [(195, 79), (158, 79), (148, 77), (133, 77), (130, 78)],
+    // A cart sets out at a turn from the edge of the map, a tile a turn,
+    // stays, and goes back. The bay is the west end of the four tiles it
+    // takes up. One that fetches comes in empty.
+    carts: [
+        (at: 120, stays: 760, bay: (119, 79), beast: Horse),
+        (at: 1180, stays: 640, bay: (123, 81), beast: Mule, covered: true),
+        (at: 2300, stays: 760, bay: (119, 79), beast: Horse, fetches: true),
+    ],
+    // By the timber for the palisade.
+    forewoman: (104, 91),
+    // `from` is where somebody is at dawn: at the bed on that tile, or on
+    // the road, which is (0, 0). `to` is where they go at a turn and `does`
+    // what they do there, facing right unless `left`. A load goes from `to`
+    // to `back` and they come again for the next. `round` is steps about the
+    // place, four turns to each. Of several `looks` each is up for a day.
+    people: [
+        // ---- those who live by the camp ----
+        (id: "washer", looks: ["folk_washer"], from: (54, 62), day: [
+            (at: 30, to: (56, 56), does: Hang),
+            (at: 700, to: (76, 58), does: Hang),
+            (at: 1350, to: (60, 57), does: Eat),
+            (at: 1700, to: (75, 63), does: Wash),
+            (at: 2700, to: (56, 56), does: Hang),
+            (at: 3300, to: (60, 57), does: Sit),
+            (at: 4500, to: (54, 62), does: Sleep),
+        ]),
+        (id: "cook", looks: ["folk_cook"], from: (87, 79), day: [
+            (at: 20, to: (92, 78), does: Cook),
+            (at: 1000, to: (91, 78), does: Sit),
+            (at: 1400, to: (92, 78), does: Cook),
+            (at: 1900, to: (118, 81), does: Stand),
+            (at: 2150, to: (92, 78), does: Cook),
+            (at: 4200, to: (91, 78), does: Eat),
+            (at: 5000, to: (87, 79), does: Sleep),
+        ]),
+        (id: "porter", looks: ["porter"], from: (126, 69), day: [
+            (at: 60, to: (120, 72), does: Stand),
+            (at: 190, to: (122, 80), does: Carry(Cask), back: Some((97, 68))),
+            (at: 960, to: (119, 73), does: Eat),
+            (at: 1255, to: (127, 80), does: Carry(Sack), back: Some((84, 71))),
+            (at: 1900, to: (119, 73), does: Sit),
+            (at: 2400, to: (118, 67), does: Carry(Crate), back: Some((121, 78))),
+            (at: 3150, to: (119, 73), does: Sit),
+            (at: 4700, to: (126, 69), does: Sleep),
+        ]),
+        (id: "hand", looks: ["barbarian"], from: (132, 65), day: [
+            (at: 100, to: (120, 78), does: Stand),
+            (at: 196, to: (121, 80), does: Carry(Sack), back: Some((84, 72))),
+            (at: 980, to: (108, 76), does: Eat),
+            (at: 1262, to: (126, 80), does: Carry(Crate), back: Some((110, 71))),
+            (at: 1900, to: (113, 83), does: Watch),
+            (at: 2380, to: (111, 71), does: Carry(Sack), back: Some((120, 78))),
+            (at: 3150, to: (116, 57), does: Sit),
+            (at: 4600, to: (132, 65), does: Sleep),
+        ]),
+        (id: "guard", looks: ["man_at_arms"], from: (112, 103), day: [
+            (at: 10, to: (112, 94), does: Guard, left: true),
+            (at: 3640, to: (108, 76), does: Eat),
+            (at: 4400, to: (112, 103), does: Sleep),
+        ]),
+        (id: "watchman", looks: ["torchbearer"], from: (130, 61), day: [
+            (at: 3560, to: (112, 94), does: Guard, left: true),
+            (at: 8480, to: (130, 61), does: Sleep),
+        ]),
+        // ---- the ring ----
+        (id: "swordsman", looks: ["knight"], from: (82, 79), day: [
+            (at: 80, to: (95, 79), does: Eat, left: true),
+            (at: 480, to: (113, 87), does: Spar, round: [(0, 0), (0, 0), (-1, 0), (0, 0), (0, -1), (0, 0), (0, 0), (1, 0), (1, 0), (0, 0)]),
+            (at: 1500, to: (95, 75), does: Sit, left: true),
+            (at: 2100, to: (113, 87), does: Spar, round: [(0, 0), (0, 0), (-1, 0), (0, 0), (0, -1), (0, 0), (0, 0), (1, 0), (1, 0), (0, 0)]),
+            (at: 3200, to: (95, 79), does: Sit, left: true),
+            (at: 4300, to: (82, 79), does: Sleep),
+        ]),
+        (id: "axeman", looks: ["warrior"], from: (93, 90), day: [
+            (at: 200, to: (105, 86), does: Strike),
+            (at: 478, to: (114, 87), does: Spar, left: true, round: [(0, 0), (0, 0), (0, 0), (0, 0), (0, -1), (0, 0), (0, 0), (1, 0), (1, 0), (0, 0)]),
+            (at: 1500, to: (102, 71), does: Stand, left: true),
+            (at: 2090, to: (114, 87), does: Spar, left: true, round: [(0, 0), (0, 0), (0, 0), (0, 0), (0, -1), (0, 0), (0, 0), (1, 0), (1, 0), (0, 0)]),
+            (at: 3200, to: (92, 75), does: Eat),
+            (at: 4500, to: (93, 90), does: Sleep),
+        ]),
+        (id: "learner", looks: ["gravedigger"], from: (74, 78), day: [
+            (at: 300, to: (106, 85), does: Strike),
+            (at: 1200, to: (109, 87), does: Watch),
+            (at: 1600, to: (106, 87), does: Strike),
+            (at: 2500, to: (109, 88), does: Watch),
+            (at: 3000, to: (78, 87), does: Sit, left: true),
+            (at: 4400, to: (74, 78), does: Sleep),
+        ]),
+        (id: "archer", looks: ["ranger"], from: (90, 90), day: [
+            (at: 500, to: (111, 90), does: Shoot),
+            (at: 1600, to: (100, 89), does: Sit, left: true),
+            (at: 2200, to: (111, 90), does: Shoot),
+            (at: 3200, to: (74, 86), does: Eat),
+            (at: 4600, to: (90, 90), does: Sleep),
+        ]),
+        // ---- at their fires ----
+        (id: "teller", looks: ["old_digger"], from: (63, 69), day: [
+            (at: 200, to: (64, 76), does: Sit),
+            (at: 1500, to: (113, 83), does: Watch),
+            (at: 2400, to: (64, 76), does: Sit),
+            (at: 5000, to: (63, 69), does: Sleep),
+        ]),
+        (id: "mender", looks: ["thief"], from: (82, 58), day: [
+            (at: 90, to: (71, 59), does: Mend),
+            (at: 1500, to: (119, 67), does: Stand),
+            (at: 1900, to: (71, 59), does: Mend),
+            (at: 3300, to: (68, 76), does: Eat, left: true),
+            (at: 4800, to: (82, 58), does: Sleep),
+        ]),
+        (id: "reader", looks: ["mage"], from: (105, 57), day: [
+            (at: 400, to: (131, 70), does: Sit),
+            (at: 1700, to: (79, 71), does: Stand, left: true),
+            (at: 2300, to: (131, 70), does: Sit),
+            (at: 4900, to: (105, 57), does: Sleep),
+        ]),
+        // ---- out to dig by day ----
+        (id: "digger", looks: ["digger"], from: (85, 88), day: [
+            (at: 30, to: (96, 89), does: Eat),
+            (at: 380, to: (0, 0), does: Away),
+            (at: 2960, to: (110, 71), does: Stand),
+            (at: 3300, to: (96, 89), does: Sit),
+            (at: 4700, to: (85, 88), does: Sleep),
+        ]),
+        (id: "partner", looks: ["rival_looter"], from: (92, 99), day: [
+            (at: 45, to: (100, 89), does: Eat, left: true),
+            (at: 382, to: (0, 0), does: Away),
+            (at: 2963, to: (119, 68), does: Stand),
+            (at: 3300, to: (100, 89), does: Sit, left: true),
+            (at: 4760, to: (92, 99), does: Sleep),
+        ]),
+        // ---- up the road today ----
+        (id: "newcomer", looks: ["wanderer", "warrior", "thief", "gravedigger", "ranger"], from: (0, 0), day: [
+            (at: 500, to: (110, 96), does: Stand, left: true),
+            (at: 640, to: (97, 69), does: Stand),
+            (at: 800, to: (84, 71), does: Stand),
+            (at: 1000, to: (112, 82), does: Watch),
+            (at: 1500, to: (110, 73), does: Stand),
+            (at: 1750, to: (129, 104), does: Pitch),
+            (at: 2700, to: (126, 104), does: Sit),
+            (at: 4500, to: (121, 101), does: Sleep),
+        ]),
+        (id: "stranger", looks: ["mage", "knight", "wanderer", "barbarian"], from: (0, 0), mule: true, day: [
+            (at: 1400, to: (109, 95), does: Stand),
+            (at: 1520, to: (124, 84), does: Stand),
+            (at: 1900, to: (94, 118), does: Pitch),
+            (at: 2900, to: (96, 121), does: Eat),
+            (at: 4600, to: (100, 117), does: Sleep),
+        ]),
+        (id: "late", looks: ["sorcerer", "ranger", "warrior"], from: (195, 79), day: [
+            (at: 2650, to: (134, 76), does: Stand, left: true),
+            (at: 2800, to: (98, 69), does: Stand, left: true),
+            (at: 3000, to: (72, 71), does: Stand),
+            (at: 3300, to: (129, 57), does: Sit),
+            (at: 4400, to: (118, 53), does: Sleep),
+        ]),
+        // ---- the tents outside ----
+        (id: "outlier", looks: ["wanderer"], from: (33, 70), day: [
+            (at: 20, to: (38, 69), does: Eat),
+            (at: 500, to: (45, 65), does: Pitch),
+            (at: 1400, to: (38, 69), does: Mend),
+            (at: 4300, to: (33, 70), does: Sleep),
+        ]),
+        (id: "hermit", looks: ["necromancer"], from: (86, 105), day: [
+            (at: 20, to: (88, 104), does: Sit),
+            (at: 1700, to: (101, 104), does: Stand),
+            (at: 2200, to: (92, 104), does: Sit, left: true),
+            (at: 5200, to: (86, 105), does: Sleep),
+        ]),
+        (id: "quarryman", looks: ["man_at_arms"], from: (153, 74), day: [
+            (at: 20, to: (156, 71), does: Eat),
+            (at: 500, to: (154, 81), does: Stand),
+            (at: 1100, to: (160, 72), does: Mend, left: true),
+            (at: 4300, to: (153, 74), does: Sleep),
+        ]),
+    ],
+)

@@ -20,7 +20,8 @@ from PIL import Image
 from heroes import GOLD, HEX, arm, belt, bracer, chest, grip, keys, leg, neck, shoe
 from sculpt import INK, K, M, Fig, X, Y, rgb
 
-OUT = Path(__file__).resolve().parents[2] / "godot/art/village"
+ROOT_ART = Path(__file__).resolve().parents[2] / "godot/art"
+OUT = ROOT_ART / "village"
 HIP = (30.5, 38.5)
 NEAR, FAR = (20.8, 23), (39, 22.4)
 REST, WORK_A, WORK_B, SEAT = "rest", "a", "b", "seat"

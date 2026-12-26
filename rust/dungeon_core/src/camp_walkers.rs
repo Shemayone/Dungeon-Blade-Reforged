@@ -556,11 +556,12 @@ mod tests {
         w.time = 70 * crate::schedule::TURN;
         assert!(w.walkers().iter().any(|w| w.activity == Activity::Water));
         assert!(!w.walkers().iter().any(|w| w.activity == Activity::Mug));
-        w.player_mut().pos = pos(48, 32);
-        w.refresh_sight();
-        for (x, activity, line) in [(47, Activity::Mug, "mug"), (49, Activity::BeerSkin, "beer")] {
-            let at = pos(x, 32);
-            let customer = w.walkers().into_iter().find(|w| w.pos == at).unwrap();
+        for (x, activity, line) in [(95, Activity::Mug, "mug"), (98, Activity::BeerSkin, "beer")] {
+            w.player_mut().pos = pos(if x == 95 { 96 } else { 97 }, 62);
+            w.refresh_sight();
+            let at = pos(x, 62);
+            let customer = w.walkers().into_iter().find(|w| w.pos == at);
+            let customer = customer.unwrap_or_else(|| panic!("{at:?}: {:?}", w.walkers()));
             assert_eq!(customer.activity, activity);
             assert!(w.walker_description(customer).contains(line));
             let events = w.interact(InteractionTarget::Walker(at), Interaction::Talk);
@@ -577,29 +578,28 @@ mod tests {
         }
         w.time = 4100 * crate::schedule::TURN;
         assert!(w.camp_walkers().is_empty());
+        assert!(w.camp_sleepers().next().is_none(), "seen through canvas");
+        // In at the flap of the tent by the south gate.
+        w.player_mut().pos = pos(97, 92);
+        w.refresh_sight();
         let before: Vec<_> = w.camp_sleepers().collect();
-        assert_eq!(before.len(), 2);
+        assert_eq!(before.len(), 1);
+        let guest = before[0];
+        assert_eq!((guest.route, guest.pos), (0, pos(96, 92)));
         let saved = postcard::to_allocvec(&w).unwrap();
         let restored: World = postcard::from_bytes(&saved).unwrap();
         assert_eq!(restored.camp_sleepers().collect::<Vec<_>>(), before);
-        w.player_mut().pos = pos(42, 31);
-        w.refresh_sight();
-        for sleeper in before {
-            assert!(w
-                .camp_fitting(sleeper.pos)
-                .unwrap()
-                .contains(&w.walker_name(sleeper.route)));
-            assert!(w.walker_at(sleeper.pos).is_none());
-            assert!(!w
-                .interactions_at(sleeper.pos)
-                .iter()
-                .any(|(_, i)| *i == Interaction::Talk));
-        }
-        w.player_mut().pos = pos(38, 54);
-        let guest = w.camp_sleepers().next().unwrap();
-        assert_eq!(guest.route, 0);
-        assert_eq!(guest.pos, pos(37, 54));
-        w.player_mut().pos = pos(38, 55);
+        assert!(w
+            .camp_fitting(guest.pos)
+            .unwrap()
+            .contains(&w.walker_name(guest.route)));
+        assert!(w.walker_at(guest.pos).is_none());
+        assert!(!w
+            .interactions_at(guest.pos)
+            .iter()
+            .any(|(_, i)| *i == Interaction::Talk));
+        let (x, y) = w.camp_plot(guest.pos).unwrap().outside();
+        w.player_mut().pos = pos(x, y);
         assert!(w.camp_sleepers().next().is_none());
     }
 

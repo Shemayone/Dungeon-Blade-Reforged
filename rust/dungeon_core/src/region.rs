@@ -452,6 +452,7 @@ pub struct Traveller {
     kennel: crate::dog::Kennel,
     /// Horses and mules, their bags as numbers of the parcel.
     stable: crate::beasts::Stable,
+    pales: crate::palisade::Palisade,
     /// The ground they left, as [`World::here_slot`] numbers it.
     slot: u16,
 }
@@ -573,6 +574,7 @@ impl World {
         let here = region.here;
         region.slots[here].made_hand = Some(!w.hands.is_empty());
         w.region = Some(region);
+        w.lay_camp_ground();
         w.lay_tips();
         w
     }
@@ -949,6 +951,7 @@ impl World {
             training: std::mem::take(&mut self.training),
             kennel: std::mem::take(&mut self.kennel),
             stable,
+            pales: self.pales.clone(),
             slot: self.here_slot(),
         }
     }
@@ -1047,7 +1050,8 @@ impl World {
             rumours,
             ..t.camp
         };
-        self.raise_palisade();
+        self.pales = t.pales;
+        self.palisade_turn();
         self.seat_old_hands();
         let stones = std::mem::take(&mut self.lore.stones);
         self.lore = t.lore;
@@ -1149,6 +1153,7 @@ impl World {
         region.slots[to].visited = true;
         region.slots[to].known = true;
         self.region = Some(region);
+        self.lay_camp_ground();
         // The open country has nobody in it to go on without them.
         if self.in_the_wild().is_some() {
             self.necro_arrive(previous_necro);

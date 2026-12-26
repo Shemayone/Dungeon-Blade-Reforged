@@ -173,6 +173,19 @@ impl World {
         }
         Some((what, (roll(seed, 60, place.0, place.1) % 4) as u8))
     }
+
+    /// What grows low on the moor round the camp. It is only to be looked
+    /// at: whoever lives there has long picked it over.
+    pub fn camp_undergrowth(&self, at: GridPos) -> Option<(Under, u8)> {
+        if self.camp_tile(at) != Some(' ') {
+            return None;
+        }
+        let level = &self.levels[at.level];
+        let place = crate::camp_land::place_of(at.x, at.y);
+        let seed = self.country_seed();
+        let what = under(seed, place, level.cell(at.x, at.y)?.tile, &round(level, at))?;
+        Some((what, (roll(seed, 60, place.0, place.1) % 4) as u8))
+    }
 }
 
 fn round(level: &crate::map::Level, at: GridPos) -> Round {

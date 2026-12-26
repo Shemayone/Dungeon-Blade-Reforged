@@ -462,7 +462,8 @@ mod tests {
         assert_eq!(walkers.len() as u32, rules().after.patrol);
         for id in &walkers {
             assert!(w.dead_ignore(*id));
-            assert!(w.actor(*id).pos.distance(w.player().pos) > rules().after.patrol_away);
+            let (at, looter) = (w.actor(*id).pos, w.player().pos);
+            assert!(at.level != looter.level || at.distance(looter) > rules().after.patrol_away);
         }
         // Struck, one of them does not.
         let mut events = Vec::new();

@@ -238,4 +238,6 @@
     (id: Quarterstaff, name: "quarterstaff", category: Weapon, size: (1, 4), slots: [MainHand], weight: 25, price: 5, weapon: (damage: 2, edge: Blunt, two_handed: true, parry: 2, light: true)),
     (id: Bolts, name: "bolts", category: Tool, size: (1, 1), weight: 10, price: 15, bundle: 20, stack: 20),
     (id: SlingStones, name: "sling stones", category: Tool, size: (1, 1), weight: 10, price: 2, bundle: 20, stack: 20),
+    // Wood for the palisade of the camp: no trader wants it
+    (id: Stake, name: "stake", category: Tool, size: (1, 4), weight: 20, price: 1, stack: 2),
 ]

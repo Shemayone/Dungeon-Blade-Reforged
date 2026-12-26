@@ -36,6 +36,7 @@ sculpt.Y = (_y + .5) / sculpt.K - .5
 
 import wildlife  # noqa: E402  (after the canvas is set)
 
+HARNESS = "harness"
 REST, GRAZE, WALK, GALLOP = "rest", "graze", "walk", "gallop"
 POSES = [(REST, n) for n in range(4)] + [(GRAZE, n) for n in range(2)] \
     + [(WALK, n) for n in range(6)] + [(GALLOP, n) for n in range(6)]
@@ -248,6 +249,18 @@ def beast(look, pose, n, packed):
     if pose != GRAZE:
         bit = on(13.4, -2.)
         f.limb("rein", [(*bit, .6), ((bit[0] + root[0]) / 2 + 1., (bit[1] + root[1]) / 2 + 6., .6), (*at(56, 45.6), .6)], "leather", (), bias=.10, line=0)
+    if packed == HARNESS:
+        # For the shafts of a cart: a pad and its girth, a stuffed collar,
+        # the breeching round behind and the traces between them.
+        f.limb("girth", [(*at(50.4, 45), 1.4), (*at(51., 56), 1.4), (*at(50.4, 64.4), 1.2)], "leather", ("body",), bias=-.02, line=1)
+        f.limb("breech", [(*at(17.4, 54), 1.1), (*at(30, 55.6), 1.1), (*at(50, 55), 1.1)], "leather", ("body",), bias=.04, line=1)
+        f.limb("breech", [(*at(28, 44.6), .9), (*at(27, 55), .9)], "leather", ("body", "breech"), bias=.02, line=1)
+        f.limb("trace", [(*at(50, 55), 1.1), (*at(64, 53.6), 1.1)], "leather", ("body", "girth"), bias=.06, line=1)
+        f.limb("pad", [(*at(48, 44.4), 2.), (*at(53, 44.2), 2.)], "red", ("body",), bias=.02, line=1)
+        if pose != GRAZE:
+            f.limb("collar", [(*at(60.6, 41.4), 2.3), (*at(67.6, 49), 2.5), (*at(66.4, 60), 2.3)], "red", ("body", "neck"), bias=-.02, line=2)
+            f.stroke([at(63, 42), at(69.6, 50), at(68.4, 59)], .42, .9, "collar")
+        return f
     f.limb("girth", [(*at(50.4, 47), 1.2), (*at(51., 56), 1.3), (*at(50.4, 64.4), 1.2)], "leather", ("body",), bias=-.02, line=1)
     f.limb("pad", [(*at(37.6, 46.6), 3.), (*at(46, 48.4), 4.2), (*at(54.6, 46.4), 3.)], "red", ("body",), bias=-.02, line=2)
     f.stroke([at(35.6, 49.4), at(46, 52), at(56, 49.2)], .32, .8, "pad")
@@ -293,8 +306,8 @@ def rider(thigh, boot, robe):
 
 
 def sheet(look, packed):
-    # A mule does not run.
-    poses = [p for p in POSES if not (look.mule and p[0] == GALLOP)]
+    # A mule does not run, nor does anything before a cart.
+    poses = [p for p in POSES if not ((look.mule or packed == HARNESS) and p[0] == GALLOP)]
     out = Image.new("RGBA", (SIDE * len(poses), SIDE))
     with ProcessPoolExecutor() as many:
         for k, frame in enumerate(many.map(frame_of, [(look.mule, *pose, packed) for pose in poses])):
@@ -314,6 +327,7 @@ def main(args):
     sheets = {
         "horse": sheet(HORSE, False), "horse_packed": sheet(HORSE, True),
         "mule": sheet(MULE, False), "mule_packed": sheet(MULE, True),
+        "horse_harness": sheet(HORSE, HARNESS), "mule_harness": sheet(MULE, HARNESS),
         "rider": legs,
     }
     if "--board" in args:

@@ -186,6 +186,9 @@ fn ground_kind(level: &dungeon_core::Level, x: i32, y: i32) -> Option<i32> {
     }
 }
 
+/// The first row of `surface/ground_corners.png` that belongs to the old road.
+pub(crate) const ROAD_CORNERS: i32 = (PLOUGH + 1) * 4;
+
 /// Where the ground on two sides of a tile that meet spills over into the
 /// corner between them, the lowest first: the row of
 /// `surface/ground_corners.png` for each.
@@ -199,7 +202,6 @@ pub(crate) fn ground_corners(level: &dungeon_core::Level, x: i32, y: i32) -> Vec
     };
     // The old road, which lies over all of them: its own corners where it
     // goes on all round, and those of the tiles beside it.
-    const ROAD: i32 = (PLOUGH + 1) * 4;
     let road = level.tile(x, y) == Tile::Path;
     let own = ground_kind(level, x, y);
     let gives_way = matches!(
@@ -216,7 +218,7 @@ pub(crate) fn ground_corners(level: &dungeon_core::Level, x: i32, y: i32) -> Vec
         let (a, b) = (sides[corner].delta(), sides[(corner + 1) % 4].delta());
         let round = [a, b, (a.0 + b.0, a.1 + b.1)];
         if round.map(|(dx, dy)| level.tile(x + dx, y + dy)) == [Tile::Path; 3] {
-            paved.push(ROAD + corner as i32 + if road { 0 } else { 4 });
+            paved.push(ROAD_CORNERS + corner as i32 + if road { 0 } else { 4 });
         }
         if road {
             continue;
@@ -541,6 +543,7 @@ pub(crate) fn res_path(name: &str) -> String {
 impl Art {
     /// Turf is continuous across the field. The entrance never stretches
     /// with the mound, so the open passage is exactly one tile wide.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn field_tile(
         &self,
         c: &mut Gd<CanvasItem>,
@@ -549,6 +552,7 @@ impl Art {
         pos: Vector2i,
         tile: Tile,
         mouth: Option<u32>,
+        level: usize,
     ) -> bool {
         let Some(moor) = self.sheet("surface/moor") else {
             return false;
@@ -560,7 +564,8 @@ impl Art {
             at.y % moor.get_height() as f32,
         );
         c.draw_texture_rect_region(&moor, dest, Self::cell_rect(source));
-        if let Some(area) = crown_area(world).filter(|area| area.contains_point(pos)) {
+        if let Some(area) = crown_area(world).filter(|area| level == 0 && area.contains_point(pos))
+        {
             if let Some(bank) = self.sheet("surface/crown") {
                 let step = bank.get_size() / area.size.to_vector2();
                 let corner = (pos - area.position).to_vector2() * step;
@@ -568,7 +573,7 @@ impl Art {
             }
         }
         if let Some(ground) = self.sheet("surface/ground") {
-            for layer in ground_layers(&world.levels[0], pos.x, pos.y) {
+            for layer in ground_layers(&world.levels[level], pos.x, pos.y) {
                 let (u, v) = ground_source(layer, pos.x, pos.y);
                 let source = Vector2::new(u as f32, v as f32) * TILE;
                 c.draw_texture_rect_region(&ground, dest, Self::cell_rect(source));
@@ -580,7 +585,7 @@ impl Art {
             return false;
         }
         if tile == Tile::Path {
-            let p = dungeon_core::GridPos::new(0, pos.x, pos.y);
+            let p = dungeon_core::GridPos::new(level, pos.x, pos.y);
             return self.blit_sheet(c, "surface/old_road", old_road_frame(world, p), at, false);
         }
         for hill in hills {
@@ -1593,6 +1598,9 @@ impl Art {
             StructureKind::Prop(prop) => match prop {
                 Prop::Campfire => self.blit_sheet(c, "surface/features", 12 + frame % 2, at, false),
                 Prop::Lantern => self.blit_sheet(c, "camp/props", 7 + (frame / 2) % 2, at, false),
+                other if other as u8 > Prop::Campfire as u8 => {
+                    self.camp_clutter(c, other, frame, at, world)
+                }
                 other => {
                     let n = match other {
                         Prop::PalisadeH => 0,

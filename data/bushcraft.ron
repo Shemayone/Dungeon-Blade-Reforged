@@ -7,6 +7,8 @@
         // axe or a handaxe: turns, pieces, and the stamina it takes.
         gather_turns: 10, gathered: 1,
         chop_turns: 60, chopped: 3, chop_stamina: 3,
+        // Stakes for the palisade of the camp, cut and pointed.
+        hew_turns: 90, hewn: 2,
     ),
     fire: (
         // Pieces of wood to lay one, the turns that takes, and the turns

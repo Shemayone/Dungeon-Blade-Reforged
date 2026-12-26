@@ -535,6 +535,21 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### A camp that is lived in, 25 December 2026 (save version 90)
+
+Petr asked "how can we refine the tent camp so it is more readable for new player and looks lived in (horses with carts arriving, loading and unloading goods, new arrivals, people hanging near ther tents or training combat in small arena)", and after that for clutter and unevenness, no palisade at first and a part of it built every day, with work on it for one silver per four hours or for wood brought, an alehouse half the size with tables in the open before it, and a rougher layout on a hexagon with the camp in the middle, a half circle with bog to the north and some tents sprawling further. Built: `camp_land.rs`, `camp_life.rs`, `palisade.rs`, their files under `data`, two files in the front end, three art scripts, two articles, the smoke scenario `camp_life`.
+
+- **The camp is the middle of its own hexagon.** Its map is 196 by 154 tiles. What the camp has not walked on is the country's own ground, so its woods, water and bog differ from game to game. Past the last tents one walks on over the moor into the next hexagon, and comes in again by the same side. The rest of the way is counted in turns and not walked: a second map for the ring between would have been empty ground.
+- **The map of the country keeps its hexagons.** The bog lies on the camp's own ground. Making the ones north of it marsh would have changed every walk to the fields there.
+- **Every trade has a sign on a post,** with a picture that can be read from across the square. A step nearer, or the pointer, says in words whose it is. That, the open square before the alehouse and the straight road to the south gate are what a new player has to go by.
+- **People keep a day and are worked out from the clock,** as in the village. Twenty-one of them and three carts, nothing saved. Each has a few lines and none has a quest: whoever has business with the looter is a trader.
+- **A cart blocks its tiles** and goes round whoever stands in its way. Nobody is run over in camp.
+- **The palisade is a matter of the clock and of hands.** It begins on the third day, so that a new player sees the camp open first. The crew sets about a stake in 50 minutes, 12 a day; twice as fast once the camp has grown. A shift of four hours pays one silver and sets six more. A stake brought pays two tenths and saves half an hour. 170 stakes take the crew alone two weeks.
+- **It keeps nothing out,** since nothing attacks the camp. It is what the looters' silver and work have made, and it is there to be seen.
+- **The great camp** is what the second stage of the camp is called now: it comes with silver, as before, and the palisade no longer comes with it.
+- **The two bunks in the alehouse are gone** with half its floor. Every burglar sleeps in a tent. A bed for the night is still sold at the bar.
+- **Owed:** nothing. Petr has not said how it plays.
+
 ### How the game plays, 25 December 2026 (save version 89, no change)
 
 Petr asked for overall polish in the interface and in how the game plays. This is the second half: 0.82 was played from a new looter to the sunk tombs, with the driver taking one turn at a time, and what was rough was put right. Nothing new was added, no number in the balance changed, and the save is the same.

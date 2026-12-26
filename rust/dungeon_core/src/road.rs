@@ -875,7 +875,7 @@ impl World {
     /// Moves the clock, for the test scripts: to mid-morning of the next
     /// day of a weather, or on to the night of the day. The larder is
     /// told the days were eaten.
-    fn qa_clock_to(&mut self, turn: u64) {
+    pub(crate) fn qa_clock_to(&mut self, turn: u64) {
         self.time = self.time.max(turn * crate::schedule::TURN);
         let now = self.time;
         for actor in self.actors.iter_mut() {

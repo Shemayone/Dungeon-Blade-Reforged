@@ -51,6 +51,8 @@ struct WoodRules {
     chop_turns: u32,
     chopped: u32,
     chop_stamina: i32,
+    hew_turns: u32,
+    hewn: u32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -174,6 +176,8 @@ pub struct Words {
     no_room: String,
     gather_wood: Line,
     chop: Line,
+    hew: Line,
+    hewn: String,
     chop_no_axe: String,
     pick: Line,
     build_fire: Line,
@@ -398,6 +402,8 @@ pub enum Work {
     Pull,
     /// Through the deep water to the other side (`swim.rs`).
     Swim,
+    /// Cut a tree into stakes for the palisade (`palisade.rs`).
+    Hew,
 }
 
 impl Work {
@@ -423,6 +429,7 @@ impl Work {
             Self::Climb => &t.climb.0,
             Self::Pull => &t.pull.0,
             Self::Swim => &t.swim.0,
+            Self::Hew => &t.hew.0,
         }
     }
 
@@ -430,7 +437,7 @@ impl Work {
     pub fn doing(self) -> &'static str {
         let n = match self {
             Self::Gather | Self::Pull => 0,
-            Self::Chop => 1,
+            Self::Chop | Self::Hew => 1,
             Self::Fish => 2,
             Self::BuildFire => 3,
             Self::BuildShelter => 4,
@@ -450,6 +457,7 @@ impl Work {
         match self {
             Self::Gather => r.wood.gather_turns,
             Self::Chop => r.wood.chop_turns,
+            Self::Hew => r.wood.hew_turns,
             Self::Fish => r.fish.turns,
             Self::BuildFire => r.fire.turns,
             Self::BuildShelter => r.lean_to.turns,
@@ -608,13 +616,33 @@ impl World {
 
     // ---- what can be done, and where ------------------------------------
 
+    fn felling(&self, at: GridPos, out: &mut Vec<(InteractionTarget, Interaction)>) {
+        if !choppable(self.levels[at.level].tile(at.x, at.y)) || self.axe().is_none() {
+            return;
+        }
+        let ground = InteractionTarget::Ground(at);
+        out.push((ground, Interaction::Outdoors(Work::Chop)));
+        let (stand, all) = self.palisade();
+        if stand < all {
+            out.push((ground, Interaction::Outdoors(Work::Hew)));
+        }
+    }
+
     /// What the hands can do on a tile beside the looter or under them,
     /// in the order a menu gives it. Fires and shelters are not among
     /// them on bare ground: [`World::outdoor_rows`] has those.
     pub fn outdoor_acts(&self, at: GridPos) -> Vec<(InteractionTarget, Interaction)> {
         let here = self.player().pos;
         let mut out = Vec::new();
-        if !(at == here || at.is_adjacent(here)) || self.open_place(at).is_none() {
+        if !(at == here || at.is_adjacent(here)) {
+            return out;
+        }
+        if self.open_place(at).is_none() {
+            // Between the tents of the camp there are trees to fell and
+            // nothing else to live on.
+            if self.camp_tile(at) == Some(' ') {
+                self.felling(at, &mut out);
+            }
             return out;
         }
         if let Some((s, what)) = self.raised_at(at) {
@@ -674,9 +702,7 @@ impl World {
             out.push((ground, Interaction::Outdoors(Work::Pull)));
         }
         let tile = self.levels[SURFACE].tile(at.x, at.y);
-        if choppable(tile) && self.axe().is_some() {
-            out.push((ground, Interaction::Outdoors(Work::Chop)));
-        }
+        self.felling(at, &mut out);
         if tile.growth() == Some(Growth::Willow) && !self.picked_bare(at) {
             out.push((ground, Interaction::Outdoors(Work::Weave)));
         }
@@ -912,7 +938,9 @@ impl World {
             Work::SetSnare => {
                 (self.carried_count(ItemKind::Snare) == 0).then(|| t.no_snare.clone())
             }
-            Work::Chop if self.player().stamina < r.wood.chop_stamina => Some(t.spent.clone()),
+            Work::Chop | Work::Hew if self.player().stamina < r.wood.chop_stamina => {
+                Some(t.spent.clone())
+            }
             Work::Climb if self.cannot_climb().is_some() => self.cannot_climb(),
             Work::Swim if self.cannot_swim(at).is_some() => self.cannot_swim(at),
             Work::Fish if self.fish_left() == 0 => Some(t.fished_out.clone()),
@@ -923,7 +951,7 @@ impl World {
                     .any(|(_, i)| *i == Interaction::Outdoors(work));
                 (!can).then(|| {
                     match work {
-                        Work::Chop => &t.chop_no_axe,
+                        Work::Chop | Work::Hew => &t.chop_no_axe,
                         Work::Fish => &t.fish_no_gear,
                         Work::Smoke => &t.smoke_nothing,
                         Work::Sleep => &t.not_dark,
@@ -955,7 +983,7 @@ impl World {
             say(events, &WORDS.work_left);
             return cost::FREE;
         }
-        if work == Work::Chop && done % 10 == 0 {
+        if matches!(work, Work::Chop | Work::Hew) && done % 10 == 0 {
             self.make_noise(at, 6, Sound::WoodBreak, ActorId::PLAYER, true, events);
         }
         let done = done + 1;
@@ -973,7 +1001,7 @@ impl World {
         self.task = None;
         match work {
             Work::Gather => self.gather_growth(at, events),
-            Work::Chop => self.chop(at, events),
+            Work::Chop | Work::Hew => self.chop(at, work, events),
             Work::Fish => self.fish(at, events),
             Work::BuildFire => self.build_fire(at, events),
             Work::BuildShelter => {
@@ -1112,23 +1140,28 @@ impl World {
         }
     }
 
-    fn chop(&mut self, at: GridPos, events: &mut Vec<Event>) {
+    fn chop(&mut self, at: GridPos, work: Work, events: &mut Vec<Event>) {
         let r = &RULES.wood;
-        let tile = self.levels[SURFACE].tile(at.x, at.y);
+        let tile = self.levels[at.level].tile(at.x, at.y);
         let p = self.player_mut();
         p.stamina = (p.stamina - r.chop_stamina).max(0);
         // A trunk is used up, and a tree leaves its stump.
+        let whole = if work == Work::Hew { r.hewn } else { r.chopped };
         let (left, n) = match tile.growth() {
-            Some(Growth::Log) => (Tile::Grass { variant: 0 }, r.chopped),
+            Some(Growth::Log) => (Tile::Grass { variant: 0 }, whole),
             Some(Growth::Young) => (Tile::Grass { variant: 0 }, 1),
             _ => (
                 Growth::Stump.tile((at.x + at.y).rem_euclid(8) as u32),
-                r.chopped,
+                whole,
             ),
         };
-        self.levels[SURFACE].set_tile(at.x, at.y, left);
-        let got = self.hand_some(ItemKind::Firewood, n, events);
-        say(events, WORDS.chopped.replace("{what}", &got));
+        self.levels[at.level].set_tile(at.x, at.y, left);
+        let (kind, line) = match work {
+            Work::Hew => (ItemKind::Stake, &WORDS.hewn),
+            _ => (ItemKind::Firewood, &WORDS.chopped),
+        };
+        let got = self.hand_some(kind, n, events);
+        say(events, line.replace("{what}", &got));
     }
 
     fn build_fire(&mut self, at: GridPos, events: &mut Vec<Event>) {
@@ -1988,9 +2021,13 @@ impl World {
                 .set_trap
                 .1
                 .replace("{n}", &self.trap_chance(at).to_string()),
-            (Work::Chop, _) => turns(&t.chop.1)
-                .replace("{tool}", self.axe().map_or("axe", |k| k.name()))
-                .replace("{stamina}", &r.wood.chop_stamina.to_string()),
+            (Work::Chop | Work::Hew, _) => turns(if work == Work::Hew {
+                &t.hew.1
+            } else {
+                &t.chop.1
+            })
+            .replace("{tool}", self.axe().map_or("axe", |k| k.name()))
+            .replace("{stamina}", &r.wood.chop_stamina.to_string()),
             (Work::Fish, InteractionTarget::Ground(at)) => {
                 if self.fish_left() == 0 {
                     return t.fished_out.clone();

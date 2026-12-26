@@ -20,6 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::camp_land;
 use crate::country::{map, words, Hex};
 use crate::delves::{kept_houses, Delve};
 use crate::field::{stage_rng, FieldParams, CRYPTS, SURFACE};
@@ -286,10 +287,19 @@ impl World {
     /// Whether a tile lies past the edge of the ground in hand.
     pub fn past_the_edge(&self, at: GridPos) -> bool {
         at.level == SURFACE && self.hexagon().is_some() && !ground::inside(at.x, at.y)
+            || self.past_the_camp(at)
     }
 
     /// What a step past the edge comes to.
     pub(crate) fn edge_step(&self, target: GridPos) -> Event {
+        if self.past_the_camp(target) {
+            return match camp_land::way_out(target.x, target.y) {
+                Some((to, place)) if map().turns(to).is_some() && self.region.is_some() => {
+                    Event::Edge(to, place)
+                }
+                _ => Event::Message(words().no_crossing.clone()),
+            };
+        }
         let place = self
             .hexagon()
             .map(|h| ground::place_of(h, target.x, target.y));
@@ -659,10 +669,11 @@ fn leave_field(world: &mut World) {
 
 /// Over the edge, as [`Event::Edge`] had it: onto the ground of the next
 /// hexagon just where the last one ended, a field's as well as the open
-/// country's. The camp has no such ground, and nor has a field that was
-/// dug before there was any: there the rest of the way goes by the map. So
-/// it does to a field that the looter may not go to before they have been
-/// home.
+/// country's. The camp's own ground is the middle of its hexagon, and the
+/// moor between it and the edge goes by as on the map, out and in. A field
+/// that was dug before it had any ground round it has none now: there the
+/// rest of the way goes by the map. So it does to a field that the looter
+/// may not go to before they have been home.
 pub fn cross(
     world: &mut World,
     to: Hex,
@@ -670,13 +681,25 @@ pub fn cross(
     shelf: &mut dyn Shelf,
     watch: &mut dyn FnMut(&'static str),
 ) -> Result<Vec<Event>, String> {
-    if world.hexagon().is_none() || world.over.is_some() || ground::hex_at(place) != Some(to) {
+    let from_camp = world.at_camp() && world.wild.ground.is_none();
+    if !from_camp && world.hexagon().is_none()
+        || world.over.is_some()
+        || ground::hex_at(place) != Some(to)
+    {
         return Err(words().not_beside.clone());
+    }
+    if from_camp {
+        if let Some(topic) = world.goods_question() {
+            return Ok(vec![Event::Dialogue(topic)]);
+        }
     }
     if let Some(why) = world.cannot_walk() {
         return Err(why);
     }
     let mut events = Vec::new();
+    if from_camp {
+        return walk_out_of_camp(world, to, place, shelf, watch, events);
+    }
     leave_field(world);
     world.beasts_gather(&mut events);
     if let Some(n) = world.field_on(to) {
@@ -684,7 +707,11 @@ pub fn cross(
             return Ok(events);
         }
     }
-    if to == map().camp() || world.field_on(to).is_some() {
+    if to == map().camp() {
+        walk_into_camp(world, place, shelf, &mut events)?;
+        return Ok(events);
+    }
+    if world.field_on(to).is_some() {
         let share = world.ride_percent(Some(to), map().on_road(to)) as u64;
         let turns = map().turns(to).unwrap_or(0) * share / 200;
         world.skip(turns, &mut events);
@@ -696,22 +723,115 @@ pub fn cross(
     let step = (world.wild_pace(world.player().pos) as u64).div_ceil(100);
     change_ground(world, Some(to), shelf, watch)?;
     world.skip(step, &mut events);
+    come_onto(world, to, place, &mut events);
+    Ok(events)
+}
+
+/// Stands the looter on the ground of a hexagon where they came over its
+/// edge, and has them look about.
+fn come_onto(world: &mut World, to: Hex, place: Place, events: &mut Vec<Event>) {
     let at = world.wild_landing(ground::tile_of(to, place));
     stand(world, at);
     world
         .country
         .seen
         .extend(map().round(to, map().ground(to).sight));
-    world.look_for_cairns(to, &mut events);
+    world.look_for_cairns(to, events);
     world.wildlife_turn();
-    world.look_for_tombs(to, &mut events);
-    world.come_to_tomb(to, &mut events);
-    world.look_for_delves(to, &mut events);
-    world.come_to_delve(&mut events);
-    world.look_for_landmarks(to, &mut events);
-    world.look_for_homes(to, &mut events);
-    world.come_to_landmark(&mut events);
+    world.look_for_tombs(to, events);
+    world.come_to_tomb(to, events);
+    world.look_for_delves(to, events);
+    world.come_to_delve(events);
+    world.look_for_landmarks(to, events);
+    world.look_for_homes(to, events);
+    world.come_to_landmark(events);
+}
+
+/// The turns from the camp's last tents to a place on the edge of its
+/// hexagon.
+fn round_the_camp(world: &World, place: Place) -> u64 {
+    let m = map();
+    let (x, y) = camp_land::tile_of(place);
+    let (x, y) = camp_land::way_in(x, y);
+    let last = GridPos::new(SURFACE, x, y);
+    let (u, v) = camp_land::tile_of(place);
+    let tiles = last.distance(GridPos::new(SURFACE, u, v)) as u64;
+    let turns = tiles * m.turns(m.camp()).unwrap_or(ground::APART as u64) / ground::APART as u64;
+    turns * world.ride_percent(Some(m.camp()), false) as u64 / 100
+}
+
+/// Out of the camp past its last tents, and over the moor to where the next
+/// hexagon begins.
+fn walk_out_of_camp(
+    world: &mut World,
+    to: Hex,
+    place: Place,
+    shelf: &mut dyn Shelf,
+    watch: &mut dyn FnMut(&'static str),
+    mut events: Vec<Event>,
+) -> Result<Vec<Event>, String> {
+    let since = world.turn();
+    let turns = round_the_camp(world, place);
+    world.beasts_gather(&mut events);
+    world.country.from_camp = true;
+    world.country.walked = 0;
+    world.skip(turns, &mut events);
+    if world.over.is_some() {
+        return Ok(events);
+    }
+    events.push(Event::Message(
+        words()
+            .past_the_tents
+            .replace("{duration}", &crate::road::duration(turns)),
+    ));
+    world.wild.roam.since = since;
+    if world.field_on(to).is_some() {
+        onto_the_map(world, to, shelf, &mut events)?;
+        return Ok(events);
+    }
+    if let Some(gate) = world.camp.gate {
+        world.player_mut().pos = gate;
+    }
+    change_ground(world, Some(to), shelf, watch)?;
+    world.country.at = None;
+    world.set_on_trail(false);
+    world.wild.roam.since = since;
+    come_onto(world, to, place, &mut events);
     Ok(events)
+}
+
+/// Home over the moor, and in among the tents on the side they came from.
+fn walk_into_camp(
+    world: &mut World,
+    place: Place,
+    shelf: &mut dyn Shelf,
+    events: &mut Vec<Event>,
+) -> Result<(), String> {
+    world.skip(round_the_camp(world, place), events);
+    if world.over.is_some() {
+        return Ok(());
+    }
+    onto_the_map(world, map().camp(), shelf, events)?;
+    // Somebody stands in the way out there: the map has them for now.
+    if world.road_waits() {
+        return Ok(());
+    }
+    world.come_in(events);
+    let (Some(level), false) = (world.camp.level, world.over.is_some()) else {
+        return Ok(());
+    };
+    let (x, y) = camp_land::tile_of(place);
+    let (x, y) = camp_land::way_in(x, y);
+    let near = (0..40)
+        .flat_map(|r: i32| (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]))
+        .map(|(dx, dy)| GridPos::new(level, x + dx, y + dy))
+        .find(|p| world.creature_can_enter(*p) && world.actor_at(*p).is_none());
+    if let Some(at) = near {
+        world.player_mut().pos = at;
+        world.company_closes_up();
+        world.refresh_sight();
+    }
+    Ok(())
 }
 
 /// Over the edge onto the ground of a field. False if that cannot be, with
@@ -937,6 +1057,50 @@ pub(crate) mod tests {
         // 6 in 100 by day and 12 by night.
         assert!((16..=60).contains(&met), "{met} of {hexes}");
         assert_eq!(w.actors().count(), crowd);
+    }
+
+    #[test]
+    fn past_the_last_tents_one_walks_out_and_in_again_on_the_same_side() {
+        let (w, h) = camp_land::size();
+        let mut back = 0;
+        for (x, y) in [(20, h / 2), (w - 20, h / 2 + 8), (w / 2, h - 16)] {
+            let mut world = World::new_region_game(
+                7,
+                "Ansa",
+                Background::Thief.character(),
+                Some(Background::Thief),
+                &mut |_| {},
+            );
+            world.no_wandering = true;
+            let mut shelf = MemoryShelf::default();
+            let camp = map().camp();
+            let (to, place) = camp_land::way_out(x, y).unwrap();
+            assert!(map().beside(camp).contains(&to));
+            let set_out = world.turn();
+            cross(&mut world, to, place, &mut shelf, &mut |_| {}).unwrap();
+            assert!(!world.at_camp() && world.turn() > set_out);
+
+            // The first place on the way back that is the camp's again.
+            let (u, v) = camp_land::tile_of(place);
+            let home = (0..=100)
+                .map(|n| camp_land::place_of(u + (w / 2 - u) * n / 100, v + (h / 2 - v) * n / 100))
+                .find(|&p| ground::hex_at(p) == Some(camp))
+                .unwrap();
+            let turned = world.turn();
+            if world.hexagon().is_none() {
+                continue; // A burial field was there, and the map took over.
+            }
+            cross(&mut world, camp, home, &mut shelf, &mut |_| {}).unwrap();
+            assert!(world.at_camp() && world.turn() > turned);
+            let at = world.player().pos;
+            assert!(camp_land::inside(at.x, at.y));
+            assert!(
+                (at.x - x).abs().max((at.y - y).abs()) < 24,
+                "{at:?} {x},{y}"
+            );
+            back += 1;
+        }
+        assert!(back > 0);
     }
 
     #[test]

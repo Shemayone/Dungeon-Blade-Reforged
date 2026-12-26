@@ -15,6 +15,8 @@ extends Node
 ##   click X Y [right]     a mouse click at a place on the screen
 ##   drag X1 Y1 X2 Y2      press at one place, let go at another
 ##   shot NAME             a screenshot, once the view has settled
+##   bird NAME X Y ZOOM    a picture of the ground from high up, without the
+##                         bars, with a cell in the middle
 ##   wait N                let N frames pass (a long job runs by itself)
 ##   walk X Y [N]          up to N steps (default 400) toward a cell
 ##   go X Y                walk to a known cell as a click on the ground does
@@ -117,6 +119,8 @@ func _command(line: String) -> void:
 			await _drag(Vector2(float(words[1]), float(words[2])), Vector2(float(words[3]), float(words[4])))
 		"shot":
 			await _shot(words[1])
+		"bird":
+			await _bird(words[1], Vector2(float(words[2]), float(words[3])), float(words[4]))
 		"walk":
 			var most := int(words[3]) if words.size() > 3 else 400
 			await _walk(Vector2i(int(words[1]), int(words[2])), most)
@@ -205,6 +209,23 @@ func _command(line: String) -> void:
 			print(_plain(game.log_markup()))
 		_:
 			push_error("playtest: unknown command: " + line)
+
+## A picture from high up: the bars go away for it, and come back.
+func _bird(name: String, cell: Vector2, zoom: float) -> void:
+	var camera := get_viewport().get_camera_2d()
+	var was := [camera.position, camera.zoom]
+	var bars := get_tree().root.find_children("*", "CanvasLayer", true, false).filter(func(l): return l.visible)
+	for layer in bars:
+		layer.visible = false
+	camera.position = (cell + Vector2(0.5, 0.5)) * 32
+	camera.zoom = Vector2(zoom, zoom)
+	camera.reset_smoothing()
+	await _shot(name)
+	for layer in bars:
+		layer.visible = true
+	camera.position = was[0]
+	camera.zoom = was[1]
+	camera.reset_smoothing()
 
 func _code(name: String) -> Key:
 	var named := {

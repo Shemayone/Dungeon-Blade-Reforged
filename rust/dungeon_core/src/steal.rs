@@ -657,13 +657,7 @@ mod tests {
         wyrm_away(&mut w);
         w.qa_steal("chains").unwrap();
         w.qa_steal("carry").unwrap();
-        let camp = w.camp.level.unwrap();
-        let at = w
-            .structures()
-            .find(|(_, s)| s.pos.level == camp)
-            .map(|(_, s)| s.pos)
-            .unwrap();
-        w.player_mut().pos = crate::field::free_beside(&w, at).unwrap();
+        w.player_mut().pos = w.camp.gate.unwrap();
         let events = w.perform(Action::Wait);
         assert!(said(&events).contains("king's riders"), "{}", said(&events));
         assert!(w.story.princess.home_day.is_some());

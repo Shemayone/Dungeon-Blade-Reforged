@@ -986,9 +986,14 @@ impl World {
                 if self.talk_to_villager(pos, events) {
                     return cost::FREE;
                 }
+                let stranger = self.walker_at(pos).is_none();
+                if stranger && self.talk_to_soul(pos, events) {
+                    return cost::FREE;
+                }
                 self.speak_on_road(pos, events)
             }
             (target, Interaction::Outdoors(work)) => self.outdoors(target, work, events),
+            (_, Interaction::Palisade(act)) => self.palisade_act(act, events),
             (InteractionTarget::Structure(s), Interaction::SleepHome) => self.sleep_home(s, events),
             (InteractionTarget::Actor(id), Interaction::Talk) => {
                 if self.can_hail(id) {
