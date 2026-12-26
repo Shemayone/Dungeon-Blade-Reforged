@@ -52,7 +52,7 @@ Loading an older save? If you’re out in the field, he’ll wait until you get 
 
 Buy a beer in a wooden mug and press **B** to drink it. Keep the mug for a cheaper refill. Bring an empty waterskin for four servings of beer or free water. The keeper has a wash tub if you want to pour out spare water. You can also use **B** beside the camp well for free water. Check your supplies before setting out. Skins stay empty until you fill them, and beer lifts your spirits but leaves you thirsty.
 
-Passing burglars stop for a drink, fill their skins and turn in at their own tents after dark. **Drink and dice** takes an hour. You can leave the table and keep playing. Pay for a bed for the night at the bar, or sleep in your own tent for free.
+Passing burglars stop for a drink, fill their skins and turn in at their own tents after dark. **Drink and dice** takes an hour. You can leave the table and keep playing. Take a bed or a place by the fire for the night at the bar, or sleep in your own tent.
 
 The camp is a tent town in half a circle below a bog: the smith, the outfitter, the fence, the bonesetter, the witch, the old diggers who sell the way to new fields, the hiring post and the alehouse. A painted sign hangs by every trade. Walk into a tent to trade. The signpost at the south gate opens the map of the country, or walk out over the moor in any direction.
 
