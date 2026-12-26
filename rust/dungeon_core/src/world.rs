@@ -367,6 +367,7 @@ pub struct World<
     Stalls = crate::beasts::Stable,
     Works = crate::engines::Engines,
     Pales = crate::palisade::Palisade,
+    Diggers = crate::wanderers::Wanderers,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -680,6 +681,9 @@ pub struct World<
     pub(crate) engines: Works,
     /// How far the palisade round the camp has got. It goes with the looter.
     pub(crate) pales: Pales,
+    /// What the burglars out on this field have done on this visit
+    /// (`wanderers.rs`).
+    pub(crate) wanderers: Diggers,
 }
 
 impl World {
@@ -834,6 +838,7 @@ impl World {
             stable: Default::default(),
             engines: Default::default(),
             pales: Default::default(),
+            wanderers: Default::default(),
         }
     }
 

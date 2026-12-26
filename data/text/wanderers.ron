@@ -1,0 +1,137 @@
+// What the burglars out on a burial field say, by what they are at
+// (wanderers.rs). {name} and {trade} are theirs. Voices: short, exact and
+// about the thing in hand.
+(
+    work: {
+        Dig: (
+            caption: "{name} · {trade} · Digging a trial pit",
+            greet: [
+                "Mind the edge. I've only just got it square.",
+                "That's the third since breakfast. The first two were wet.",
+                "If you've come to tell me it's a badger, I know it's a badger.",
+                "Stand on the heap if you like. It saves me patting it down.",
+            ],
+            ask: "What are you looking for, out here between the mounds?",
+        ),
+        Unearth: (
+            caption: "{name} · {trade} · Digging out the entrance",
+            greet: [
+                "The door's down here. They put it on the side you'd sit down on.",
+                "Two feet of turf, and then roots. Somebody planted a thorn on this.",
+                "Don't lean there. There's a stone over my head with nothing under one end.",
+            ],
+            ask: "How long before you're through?",
+        ),
+        Break: (
+            caption: "{name} · {trade} · Breaking the capstone",
+            greet: [
+                "Hit the middle and it rings. Hit the corner and it eats the pick.",
+                "This is my second handle. The first is keeping my bread off the wet.",
+                "Stand to the side. The chips go straight back, about knee high.",
+            ],
+            ask: "How long before you're through?",
+        ),
+        Carry: (
+            caption: "{name} · {trade} · Carrying the spoil away",
+            greet: [
+                "One digs and one carries. We toss for it every morning, and it isn't my coin.",
+                "I put a pebble in my pocket for every sack. There's a hole in my pocket.",
+            ],
+            ask: "How long before you're through?",
+        ),
+        Ready: (
+            caption: "{name} · {trade} · Lighting a torch at the entrance",
+            greet: [
+                "I'm waiting for this to take. It's had a wet night, and so have I.",
+                "In with my left hand on the wall, out with my right. That's all I know about mazes.",
+            ],
+            ask: "What do you make of this one?",
+        ),
+        Mind: (
+            caption: "{name} · {trade} · Minding the rope",
+            greet: [
+                "If it goes tight, I pull. If it goes slack, I shout.",
+                "I'm the one who stays up here. I'm two inches too wide, and I've got the bruises to show where.",
+            ],
+            ask: "What's down there?",
+        ),
+        Search: (
+            caption: "{name} · {trade} · Going through the chamber",
+            greet: [
+                "Cough next time, will you? I'd got the crowbar up.",
+                "Hold your light higher. No, not at me. At the shelf.",
+            ],
+            ask: "Is there anything left?",
+        ),
+        Sort: (
+            caption: "{name} · {trade} · Sorting what came up",
+            greet: [
+                "Don't tread on that. It's either a brooch or a hinge.",
+                "I bring it all up and look at it in daylight. Half of it's teeth.",
+            ],
+            ask: "What's down there?",
+        ),
+        Wary: (
+            caption: "{name} · {trade} · Watching the entrance from a way off",
+            greet: [
+                "Not so loud. It came as far as the bottom step.",
+                "I left my hat in there. It can have the hat.",
+            ],
+            ask: "What did you see?",
+        ),
+        Camp: (
+            caption: "{name} · {trade} · Sitting by the fire",
+            greet: [
+                "Sit, if you're sitting. There's a heel of bread, and it's never been in a grave.",
+                "I don't dig after dark. You put the spade in and something holds it. It's a root. But you've had your fright.",
+                "See the other lights? We count them when we lie down, and again when we get up.",
+            ],
+            ask: "How was your day's digging?",
+        ),
+    },
+    dig: (
+        friend: "A grave with nothing on top of it. About {paces} paces {way} of here my rod went in up to the hand, and I'd no breath left to dig. Take a shovel. Search the grass first, or you'll be at it all day.",
+        stranger: "Same as you. The ground's soft somewhere {way} of here, and that's as much as I'd tell my own brother.",
+        nothing: [
+            "Not everybody got a hill. Some were put down flat, with the turf laid back so you'd never know. I've found one in two years.",
+            "Post holes, so far. Somebody kept a fence here, and it leans in, not out.",
+            "I look where the sheep lie down. They like it dry, and it's dry where it's been dug. That's my whole learning.",
+        ],
+    ),
+    open: "About {time} more, if the handle holds. Then we light a torch and argue about who goes first.",
+    shut: "I can't say till I've smelt it. Wet's bad. If the roof's been letting in, there's nothing left but buckles.",
+    inside: (
+        one: "One chamber",
+        many: "{n} chambers",
+        quiet: "{chambers}, and nothing stirring. What's left is what I couldn't lift, or couldn't put a name to.",
+        robbed: "{chambers}. Somebody's been before us, and long ago: there's moss in the coffins. I'm after what they dropped.",
+        dead: "{chambers}, as far as I got. And {dead}, up and about. I came out faster than I went in.",
+        took: "{chambers}. I had {silver} silver out of the first box. The rest's still there. My knees won't do those steps twice.",
+    ),
+    and: " and ",
+    camp: [
+        "Five holes. Four had water in, and one had a dog, very old, laid out with a bowl. I put him back.",
+        "I hit my own foot at noon and didn't do much after. That's the good boot, too.",
+        "We found a step! Then we found it was a stone. We sat on it and had our dinner, so it wasn't for nothing.",
+    ],
+    claim: (
+        ask: "I want this cairn. What would you take to leave it?",
+        terms: "We've got blisters in this one already. {price} silver, and you can have it, and the hole.",
+        pay: "Here's your {price} silver.",
+        stare: "I'm going in here. Go and dig somewhere else.",
+        paid: "Done. There's a loose one on the left as you go in. I'd have charged you for that yesterday.",
+        left: "All right. All right! There's ninety more of them. Can I get my bucket?",
+        stood: "Are you? There's a queue, and I'm it. {price} silver, the same as before.",
+        gone: "{name} picks up the tools and goes to look for other ground.",
+    ),
+    opened: "{name} drags the last of the earth away. The mound stands open.",
+    broken: "The capstone goes over, and you feel it in your feet. {name} has the mound open.",
+    pit: "Somebody has had this patch up already.",
+    looks: (
+        pit: "A trial pit, cut square. Whoever is at it has found more earth.",
+        old: "A pit from the day before. The sides have slumped and there is water in it.",
+        heap: "Spoil from the entrance of the mound, thrown clear of the door.",
+        fire: "A small fire in a ring of stones, with a pack on either side of it.",
+    ),
+    out: "Out from the camp",
+)

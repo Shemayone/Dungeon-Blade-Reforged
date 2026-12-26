@@ -57,8 +57,8 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.82** follows 0.8 and 0.81. The workspace version is 0.82.0 and the menu shows "Version 0.82" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 90.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1476 passing core library tests (10 ignored), the integration tests in `rust/dungeon_core/tests`, 55 front-end tests, 109 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Save version 91.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** 1497 passing core library tests (10 ignored), the integration tests in `rust/dungeon_core/tests`, 56 front-end tests, 110 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -269,7 +269,8 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `camp_land.rs` | The ground the camp stands on: its map (`data/camp.ron`) laid over the country's own ground, which tiles are the camp's (`inside`), and where one comes out who walks over the edge (`way_out`, `way_in`; the walking itself is `past_the_edge` and `cross` in `wild.rs`). `ragged` lets turf and moor run into each other. |
 | `camp_life.rs` | The carts and the people of the camp who are not traders or burglars (`data/camp_life.ron`, `data/text/camp_life.ron`). They are neither actors nor structures: `camp_souls` and `camp_rigs` work out from the clock where everybody is, nothing is saved and no dice are rolled. A cart stands in the way (`rig_on`), but never rolls over the looter. `camp_caption` is what the pointer or a step nearer shows. To move somebody, change their day; a test checks that everybody can walk it in several countries. |
 | `palisade.rs` | The palisade (`data/palisade.ron`, `data/text/palisade.ron`). `World::pales` counts the crew's work in turns of digging; `palisade_turn` adds the daylight since it was last asked, and `raise_palisade` sets the stakes of that much work, in the `order` from the south gate both ways round. `Interaction::Palisade` is a shift of four hours or stakes handed over. |
-| `camp_walkers.rs` | `World::camp_walkers` reads the roads in `data/camp_walkers.ron`. Tests walk each circuit and check that passers-by yield to the player and loose items, with no change to the save. `World::walkers` also follows `data/field_walkers.ron` on the surface. Tests cover routes, sight, obstructions, conversation, trading and recruitment. |
+| `camp_walkers.rs` | `World::camp_walkers` reads the roads in `data/camp_walkers.ron`. Tests walk each circuit and check that passers-by yield to the player and loose items, with no change to the save. Tests cover routes, sight, obstructions, conversation, trading and recruitment. Out on a field `World::walkers` asks `wanderers.rs`. |
+| `wanderers.rs` | The burglars out on a burial field by themselves (`data/field_walkers.ron`, `data/text/wanderers.ron`). `trade_of` says who digs pits between the mounds, who is one of a pair at a shut door, who explores an open mound and who only passes, by the day and the state of the mound; `plan` is their day as legs of a walk, kept in a cache because it follows from the ground. Nobody is an actor. Real effects are few and all in `wanderers_turn`: the door they work at (`work_done` of its seal, which the looter's own digging shares) and one burial skimmed (`skim_burial`). `work_answer` is always true. `World::wanderers` holds what the field does not show, for one visit. |
 | Camp customers | Each daily route takes a mug, one skin fill and a bed. Tests cover every trip, the cost against trading silver in `burglars.rs`, the greetings in `data/text/conversations.ron`, roof visibility and occupied beds. `World::camp_sleepers` keeps sleepers out of the street crowd. |
 | `trade.rs` | The counter: goods laid out, the haggle |
 | `settlement.rs` | The tent town's ground and seats |
@@ -369,7 +370,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `zoom.rs` | The steps of the field's zoom. Figures have 64 dots to a tile and the ground 32, so only an even number of screen pixels to a dot of the ground shows them even: the steps are counted in screen pixels, and `set_zoom` in `game.rs` takes the one nearest to what was asked for at the window's size. It also keeps the map on whole pixels at rest. The `display` run checks four window sizes. Draw no figure at a scale of its own. |
 | `menu_ui.rs`, `creation_ui.rs`, `options_ui.rs`, `front.rs` | Title and menu, character creation, options, shared drawing for them |
 | `settings.rs` | The player's settings in `user://settings.cfg` with 35 bindable actions including digging and guide review, text size, contrast, display, volumes, hints and art style. A test restores custom movement on W when the shovel is added. |
-| `settlement.rs` | Drawing the tent town and its passing burglars. The `market` smoke run uses `market_line` to check movement, both buyers’ refusals, sales and buybacks. |
+| `settlement.rs` | Drawing the tent town and its passing burglars, and those at work on a burial field with their pits and fires (`at_work`, `trace`). The `market` smoke run uses `market_line` to check movement, both buyers’ refusals, sales and buybacks. |
 | `graves.rs` | Which picture an open grave has, with its dead in it or gone (`structures/graves.png`). |
 | `landmarks.rs` | Drawing the stone circle and the tower: a picture a tile, up to two tiles taller than it, its floor under it, the part over whoever stands behind, and the same for the map of the ground. |
 | `village.rs` | Drawing the village: crops, rails and what stands about go down with the ground (`village_crop`, `village_prop`), houses, people, lamps and smoke are drawn each frame (`village_houses`, `village_folk`, `village_glow`), and `on_the_map` gives the roofs and fields to the map of the ground. |
@@ -498,6 +499,8 @@ The `leads` scenario plays For Vergevil from Varashi's question to the feast: th
 The `cup` scenario plays The elven cup from the first cup to the search: the pour that does not work, Radnar's lesson, the skin, the third skin and what it finds. `cup_line("")` reads the stage.
 
 The `blade` scenario has Hild look at a piece of the Dungeon Blade, takes her to the forge, puts it together, and then makes both things of it that it can become. `blade_line("")` reads how the sword stands.
+
+The `wanderers` scenario stands by a pit between the mounds, by a pair at a shut door until it gives way, under a mound with one of them, and by their fires at night (`wanderers_line` takes `at TURN` of the day, `to dig`, `to open`, `to explore`, `under` and `still`).
 
 The `camp_life` scenario looks at the yard, the ring and the square, speaks to the cook, works four hours on the palisade and brings stakes for it, sees it close, and walks over the edge of the camp onto the moor and back (`camp_life_line` takes `at TURN` of the day and `by X,Y`; `palisade_line` takes `day`, `stakes N` or a number of stakes).
 

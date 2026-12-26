@@ -167,8 +167,7 @@ impl World {
         if matches!(
             topic,
             Topic::Greeting(_) | Topic::Visit(Speaker::Bench(_), _)
-        ) || matches!(who, Contact::Visitor(Speaker::Walker(p)) if self.at_camp()
-            && self.walkers().iter().any(|w| w.pos == p && w.activity != crate::camp_walkers::Activity::Walking))
+        ) || matches!(who, Contact::Visitor(Speaker::Walker(p)) if self.walkers().iter().any(|w| w.pos == p && w.activity != crate::camp_walkers::Activity::Walking))
         {
             opening.push(' ');
             opening.push_str(&page.line);
