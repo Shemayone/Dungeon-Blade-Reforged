@@ -898,7 +898,10 @@ func _run_traps() -> void:
 		await get_tree().process_frame
 	if _here() != pit + Vector2i(0, 1):
 		return _fail("walking onto a known pit is refused")
-	await _key(KEY_X)
+	for i in 4:
+		await _key(KEY_X)
+		if not game.log_markup().contains("You have not made it worse"):
+			break
 	if not game.log_markup().contains("wedge the lid of the pit"):
 		return _fail("the thief wedges the lid of the pit")
 	await _shot("71_pit_wedged")

@@ -1802,7 +1802,9 @@ impl World {
             let lid_gone =
                 st.state == OpenState::Open && (st.broken || st.kind == StructureKind::Sarcophagus);
             // Nobody shuts a door they are standing in.
-            let in_the_way = st.pos == self.player().pos && st.state == OpenState::Open;
+            let in_the_way = st.kind == StructureKind::Door
+                && st.pos == self.player().pos
+                && st.state == OpenState::Open;
             if near && st.kind.is_openable() && !lid_gone && !in_the_way {
                 out.push((
                     target,
