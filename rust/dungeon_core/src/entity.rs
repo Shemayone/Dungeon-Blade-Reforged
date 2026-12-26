@@ -896,6 +896,23 @@ pub enum ItemKind {
     HornedHelm,
     CrestedHelm,
     GreatHelm,
+    /// Glass with a draught in it. The fuel says which, and how many
+    /// (`potions.rs`).
+    Vial,
+    PotionFlask,
+    EmptyVial,
+    // Things of use, taken along and used up (`potions.rs`).
+    SmellingSalts,
+    Splint,
+    /// The fuel is the edges it still gives.
+    Whetstone,
+    /// Shaken out over the floor while the fuel is more than 0.
+    Caltrops,
+    /// Burns where it is set down, and keeps the dread off.
+    WatchCandle,
+    ClatterPot,
+    Grease,
+    ChalkDust,
 }
 
 impl ItemKind {
@@ -1131,6 +1148,17 @@ impl ItemKind {
         ItemKind::HornedHelm,
         ItemKind::CrestedHelm,
         ItemKind::GreatHelm,
+        ItemKind::Vial,
+        ItemKind::PotionFlask,
+        ItemKind::EmptyVial,
+        ItemKind::SmellingSalts,
+        ItemKind::Splint,
+        ItemKind::Whetstone,
+        ItemKind::Caltrops,
+        ItemKind::WatchCandle,
+        ItemKind::ClatterPot,
+        ItemKind::Grease,
+        ItemKind::ChalkDust,
     ];
 
     /// The kind's row in the item file.
@@ -1536,6 +1564,7 @@ impl Item {
             fuel: match kind {
                 ItemKind::Waterskin | ItemKind::BeerSkin => crate::provisions::rules().skin_drinks,
                 ItemKind::WoodenMug | ItemKind::BurialCup | ItemKind::BloodSkin => 1,
+                ItemKind::Whetstone => crate::potions::rules().goods.whet_uses,
                 _ => kind.burn_turns(),
             },
             count: kind.bundle(),
@@ -1592,8 +1621,15 @@ impl Item {
         if let Some(name) = self.dead_name() {
             return name;
         }
-        if let Some(name) = self.poured_name().or_else(|| self.piece_name()) {
+        if let Some(name) = self
+            .poured_name()
+            .or_else(|| self.piece_name())
+            .or_else(|| self.vessel_name())
+        {
             return name;
+        }
+        if self.is_scattered() {
+            return crate::potions::scattered_name();
         }
         let kind = self.kind;
         let counted = |name: String| {
@@ -1721,6 +1757,7 @@ impl Item {
                 } else {
                     0
                 };
+                let base = self.vessel_price().unwrap_or(base);
                 let tenths = match self.quality {
                     // Iron price, times the metal, times the wear, never
                     // under one silver.

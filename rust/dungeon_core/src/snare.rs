@@ -388,7 +388,7 @@ impl World {
                     }
                 }
             }
-            if self.snares.floods[n].full && inside {
+            if self.snares.floods[n].full && inside && !self.breath_holds(events) {
                 for _ in 0..turns.max(1) {
                     if self.over.is_some() {
                         break;

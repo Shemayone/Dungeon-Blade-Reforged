@@ -563,6 +563,9 @@ impl World {
             say(events, &t.volley_shield);
             return;
         }
+        if kind == TrapKind::GraveFire && self.fire_is_nothing(events) {
+            return;
+        }
         let clear = self.avoid_roll(kind, false, events);
         if clear {
             say(events, missed);

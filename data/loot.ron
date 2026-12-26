@@ -87,6 +87,18 @@
         (kind: GamingPieces, good: Figurine, share: 110, ranks: [Freeholder, Warrior, Noble], places: ["keepers_quarters"]),
         (kind: LiddedJar, good: OrganJar, share: 250, ranks: [Priest, Noble, Royal]),
         (kind: FamilyPapers, good: Writing, share: 180, ranks: [Noble], places: ["kin_vaults"], states: [SealedDry, Damp]),
+        // Draughts nobody has named (potions.ron), left for the dead to
+        // drink on the way, or by somebody who did not get to drink them.
+        (kind: Vial, good: Pottery, share: 170, ranks: [Commoner, Freeholder, Warrior, Priest, Noble]),
+        (kind: Vial, good: Vessel, share: 200),
+        (kind: PotionFlask, good: Vessel, share: 160, ranks: [Freeholder, Warrior, Priest, Noble, Royal]),
+        (kind: PotionFlask, good: OrganJar, share: 150, ranks: [Warrior, Priest, Noble, Royal]),
+        (kind: Vial, good: Supplies, share: 200),
+        (kind: PotionFlask, good: Sorcerous, share: 250),
+        (kind: Vial, good: Sorcerous, share: 250),
+        (kind: SmellingSalts, good: Supplies, share: 60, ranks: [Freeholder, Priest, Noble]),
+        (kind: Whetstone, good: Supplies, share: 90, ranks: [Warrior], places: ["warriors_rest"]),
+        (kind: WatchCandle, good: Supplies, share: 90, ranks: [Commoner, Freeholder, Priest], places: ["shrine"]),
     ],
     wear: [
         (SealedDry, [Good, Pristine]),

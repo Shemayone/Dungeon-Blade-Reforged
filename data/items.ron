@@ -279,4 +279,17 @@
     (id: HornedHelm, name: "horned helm", category: Wearable, size: (2, 2), slots: [Head], weight: 35, price: 170, wears: true, armour: [(Head, 3)]),
     (id: CrestedHelm, name: "crested helm", category: Wearable, size: (2, 2), slots: [Head], weight: 15, price: 80, wears: true, metal: Bronze, armour: [(Head, 2)]),
     (id: GreatHelm, name: "great helm", category: Wearable, size: (2, 2), slots: [Head], weight: 45, price: 300, wears: true, armour: [(Head, 4)], worn: (dim: 1, loud: 1)),
+    // Draughts in glass (potions.ron), and the glass
+    (id: Vial, name: "vial", category: Tool, size: (1, 1), weight: 3, price: 15),
+    (id: PotionFlask, name: "potion flask", category: Tool, size: (1, 2), weight: 12, price: 32),
+    (id: EmptyVial, name: "empty vial", category: Tool, size: (1, 1), weight: 1, price: 1, stack: 6),
+    // Things of use that are taken along and used up
+    (id: SmellingSalts, name: "smelling salts", category: Tool, size: (1, 1), weight: 1, price: 10, stack: 3),
+    (id: Splint, name: "splint", category: Tool, size: (1, 2), weight: 6, price: 3),
+    (id: Whetstone, name: "whetstone", category: Tool, size: (1, 1), weight: 8, price: 8),
+    (id: Caltrops, name: "caltrops", category: Tool, size: (1, 1), weight: 12, price: 10),
+    (id: WatchCandle, name: "watch candle", category: Tool, size: (1, 1), weight: 3, price: 6),
+    (id: ClatterPot, name: "clatter pot", category: Tool, size: (1, 1), weight: 8, price: 4),
+    (id: Grease, name: "pot of grease", category: Tool, size: (1, 1), weight: 6, price: 5),
+    (id: ChalkDust, name: "chalk dust", category: Tool, size: (1, 1), weight: 2, price: 3, stack: 4),
 ]

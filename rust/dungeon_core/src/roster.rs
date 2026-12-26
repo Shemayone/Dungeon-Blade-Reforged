@@ -246,7 +246,7 @@ impl World {
 
     /// A cloud of spores round the looter: Brawn at Hard or spore lung.
     pub(crate) fn breathe_spores(&mut self, events: &mut Vec<Event>) {
-        if self.player().health.spore_lung {
+        if self.player().health.spore_lung || self.breath_holds(events) {
             return;
         }
         let character = self.player().character.clone();

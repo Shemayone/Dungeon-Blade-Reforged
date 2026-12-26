@@ -240,14 +240,16 @@ impl World {
         }
         self.refresh_sight();
         let harm = rules().fall.harm[floors.min(4) - 1];
-        self.trap_harm(
-            TrapKind::Cracked,
-            if wet { harm / 2 } else { harm },
-            Location::Legs,
-            false,
-            events,
-        );
-        self.last_harm = "a fall".into();
+        if !self.falls_soft(events) {
+            self.trap_harm(
+                TrapKind::Cracked,
+                if wet { harm / 2 } else { harm },
+                Location::Legs,
+                false,
+                events,
+            );
+            self.last_harm = "a fall".into();
+        }
         if self.over.is_none() {
             self.add_dread(rules().fall.dread * floors as i32, events);
         }

@@ -18,6 +18,7 @@ use crate::entity::{Item, ItemId, ItemKind, ItemLocation, OpenState, StructureId
 use crate::geom::{Dir8, GridPos};
 use crate::loot::Find;
 use crate::noise::Sound;
+use crate::potions::Potion;
 use crate::rules::Skill;
 use crate::task::{Job, Task};
 use crate::tile::Tile;
@@ -96,10 +97,33 @@ pub enum RecipeId {
     WolfCloak,
     BearCloak,
     FurBoots,
+    Splints,
+    WatchCandles,
+    ClatterPot,
+    Grease,
+    ChalkDust,
+    SmellingSalts,
+    Mending,
+    Vigour,
+    OxStrength,
+    Quickness,
+    StoneSkin,
+    OwlSight,
+    StillHeart,
+    Courage,
+    Thistledown,
+    FireWard,
+    ClearBreath,
+    Purging,
+    Finding,
+    HallowedWater,
+    Venom,
+    Slumber,
+    BottledFire,
 }
 
 impl RecipeId {
-    pub const ALL: [RecipeId; 34] = [
+    pub const ALL: [RecipeId; 57] = [
         Self::HealingDraught,
         Self::Antidote,
         Self::BrightOil,
@@ -134,6 +158,29 @@ impl RecipeId {
         Self::WolfCloak,
         Self::BearCloak,
         Self::FurBoots,
+        Self::Splints,
+        Self::WatchCandles,
+        Self::ClatterPot,
+        Self::Grease,
+        Self::ChalkDust,
+        Self::SmellingSalts,
+        Self::Mending,
+        Self::Vigour,
+        Self::OxStrength,
+        Self::Quickness,
+        Self::StoneSkin,
+        Self::OwlSight,
+        Self::StillHeart,
+        Self::Courage,
+        Self::Thistledown,
+        Self::FireWard,
+        Self::ClearBreath,
+        Self::Purging,
+        Self::Finding,
+        Self::HallowedWater,
+        Self::Venom,
+        Self::Slumber,
+        Self::BottledFire,
     ];
 
     pub fn def(self) -> &'static RecipeDef {
@@ -184,6 +231,10 @@ pub struct RecipeDef {
     #[serde(default)]
     pub trinket: bool,
     pub makes: (ItemKind, u32),
+    /// What is in the vial that comes out. Only whoever knows it can make
+    /// it.
+    #[serde(default)]
+    pub potion: Option<Potion>,
     /// Wants a flame beside the work when away from camp.
     pub fire: bool,
     /// Turns a batch takes away from camp.
@@ -718,6 +769,9 @@ impl World {
         if !short.is_empty() {
             return Some(format!("You are short of {}.", short.join(", ")));
         }
+        if def.potion.is_some_and(|p| !self.knows_potion(p)) {
+            return Some("You do not know what it would have to taste of.".to_string());
+        }
         if !self.at_camp() && def.fire && !self.flame_beside() {
             return Some("Away from camp it wants a flame burning beside the work.".to_string());
         }
@@ -874,7 +928,17 @@ impl World {
         events.push(Event::Check(result.clone()));
         if result.success {
             let (kind, n) = def.makes;
-            self.hand_some(kind, n + result.critical as u32, events);
+            let n = n + result.critical as u32;
+            match def.potion {
+                Some(potion) => {
+                    for _ in 0..n {
+                        self.hand_potion(potion, events);
+                    }
+                }
+                None => {
+                    self.hand_some(kind, n, events);
+                }
+            }
             say(
                 events,
                 if result.critical {
@@ -1185,7 +1249,8 @@ impl World {
                 )
             }
             kind if kind.is_artifact() => return self.artifact_label(id),
-            _ => return self.oddment_label(id),
+            kind if kind.is_vessel() => self.drink_label(id),
+            _ => return self.goods_label(id).or_else(|| self.oddment_label(id)),
         })
     }
 
@@ -1263,6 +1328,12 @@ impl World {
             return spent;
         }
         if let Some(spent) = self.use_oddment(id, events) {
+            return spent;
+        }
+        if self.item(id).kind.is_vessel() {
+            return self.drink_potion(id, events);
+        }
+        if let Some(spent) = self.use_goods(id, events) {
             return spent;
         }
         match self.item(id).kind {
@@ -1532,7 +1603,7 @@ impl World {
 
     /// The throw itself: Marksmanship at Standard. A miss by 1 or 2 still
     /// lands where it was meant to.
-    fn throw_roll(&mut self, events: &mut Vec<Event>) -> (bool, bool) {
+    pub(crate) fn throw_roll(&mut self, events: &mut Vec<Event>) -> (bool, bool) {
         let character = self.player().character.clone();
         let mut modifiers: Vec<Modifier> = self.sight_modifier().into_iter().collect();
         let hurt = self.player().health.penalty();
@@ -1569,20 +1640,7 @@ impl World {
         let name = self.actor_name(target);
         self.use_up(id);
         let (_, lands) = self.throw_roll(events);
-        let at = if lands {
-            aim
-        } else {
-            let round: Vec<GridPos> = Dir8::ALL
-                .into_iter()
-                .map(|dir| aim.offset(dir.delta().0, dir.delta().1))
-                .filter(|p| self.is_passable(*p))
-                .collect();
-            if round.is_empty() {
-                aim
-            } else {
-                round[self.play_rng.range(0, round.len() as i32 - 1) as usize]
-            }
-        };
+        let at = if lands { aim } else { self.goes_wide(aim) };
         let wide = if lands {
             format!("at the {name}'s feet")
         } else {
@@ -1637,8 +1695,22 @@ impl World {
         cost::STEP
     }
 
+    /// A tile beside the one that was aimed at, for a throw that missed.
+    pub(crate) fn goes_wide(&mut self, aim: GridPos) -> GridPos {
+        let round: Vec<GridPos> = Dir8::ALL
+            .into_iter()
+            .map(|dir| aim.offset(dir.delta().0, dir.delta().1))
+            .filter(|p| self.is_passable(*p))
+            .collect();
+        if round.is_empty() {
+            aim
+        } else {
+            round[self.play_rng.range(0, round.len() as i32 - 1) as usize]
+        }
+    }
+
     /// Sleep dust over a tile and the eight around it.
-    fn dust_falls(&mut self, at: GridPos, events: &mut Vec<Event>) {
+    pub(crate) fn dust_falls(&mut self, at: GridPos, events: &mut Vec<Event>) {
         let d = recipes();
         let patch = Patch { pos: at, until: 0 };
         let under: Vec<ActorId> = self
@@ -1820,6 +1892,7 @@ impl World {
 
     /// Something has walked onto a cell: an alarm line there rings.
     pub(crate) fn trip_line(&mut self, id: ActorId, to: GridPos, events: &mut Vec<Event>) {
+        self.treads_on_caltrops(id, to, events);
         let Some(n) = self.brew.lines.iter().position(|l| *l == to) else {
             return;
         };
@@ -1955,7 +2028,7 @@ impl World {
                 }
                 self.hurt_creature(id, hits, events);
             }
-            if player_ticks > 0 && self.player().alive {
+            if player_ticks > 0 && self.player().alive && !self.fire_is_nothing(events) {
                 for _ in 0..player_ticks.min(3) {
                     if !self.player().alive || self.player().health.is_down() {
                         break;
@@ -1982,6 +2055,7 @@ impl World {
             .smokes
             .iter()
             .any(|s| s.covers(here) && s.until > now)
+            && !self.under(crate::potions::Potion::ClearBreath)
         {
             let p = self.player_mut();
             if p.stamina > 0 {
@@ -2059,6 +2133,7 @@ impl World {
             });
         }
         let mut seen = Vec::new();
+        let mut drinks = std::collections::BTreeSet::new();
         for id in self.carried_items() {
             let item = self.item(id);
             let kind = item.kind;
@@ -2069,6 +2144,12 @@ impl World {
                 // Empty mugs and part-used skins must not hide full ones.
                 let price = if matches!(kind, ItemKind::WoodenMug | ItemKind::BeerSkin) {
                     item.beer_name()
+                } else if let Some(c) = item.contents() {
+                    // One row for each draught, however many vials of it.
+                    if !drinks.insert(c.potion) {
+                        continue;
+                    }
+                    format!("have {}", self.carried_draughts(c.potion))
                 } else {
                     seen.push(kind);
                     format!("have {}", self.carried_count(kind))
@@ -2107,6 +2188,9 @@ impl World {
         let camp = self.at_camp();
         for id in RecipeId::ALL {
             let def = id.def();
+            if def.potion.is_some_and(|p| !self.knows_potion(p)) {
+                continue;
+            }
             let needs: Vec<String> = def
                 .needs
                 .iter()

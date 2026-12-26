@@ -260,6 +260,7 @@ impl World {
         let dodge = ch.attribute(Attribute::Agility) as i32 + ch.skill(Skill::Dodge) as i32
             - self.iron_penalty()
             - self.worn_stiff();
+        parts.extend(self.stone_stiff());
         if self.arcane_defence() != 0 {
             parts.push(Modifier::new(
                 crate::spells::Spell::SpellShield.name(),
@@ -737,6 +738,7 @@ impl World {
             || self.actor(target).grabbing
             || own.is_some_and(|(_, r)| r.gap);
         sum.push(("a short blade in the gap", if gap { weapon.gap } else { 0 }));
+        sum.push(("a whetted edge", self.whetted(item)));
         let damage: i32 = sum.iter().map(|(_, n)| n).sum();
         let at = self.actor(target).pos;
         let thud = match (blow, stats.bone) {
@@ -865,6 +867,9 @@ impl World {
         } else {
             hits
         };
+        if hits > 0 {
+            self.dulls(item, events);
+        }
         let hits = self.blade_wounds(target, item, hits, events);
         let before = self.actor(target).hits_taken;
         self.hurt_creature(target, hits, events);
@@ -1510,7 +1515,7 @@ impl World {
             events.push(Event::Message("Pain wakes you.".into()));
         }
         let armour = if armoured {
-            self.armour_met(location) + self.iron_armour()
+            self.armour_met(location) + self.iron_armour() + self.stone_skin()
         } else {
             0
         };

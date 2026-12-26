@@ -597,7 +597,7 @@ impl World {
         let mut out = Vec::new();
         if self.carried_light().is_some() {
             out.push(Modifier::new("carrying a light", -2));
-        } else if self.sight().brightness(self.player().pos) == 0 {
+        } else if self.no_light_on_looter() {
             out.push(Modifier::new("no light at all", 2));
         }
         if self.leaves_no_mark() {

@@ -454,6 +454,7 @@ pub struct Traveller {
     stable: crate::beasts::Stable,
     pales: crate::palisade::Palisade,
     looks: crate::look::Looks,
+    potions: crate::potions::Potions,
     /// The ground they left, as [`World::here_slot`] numbers it.
     slot: u16,
 }
@@ -954,6 +955,7 @@ impl World {
             stable,
             pales: self.pales.clone(),
             looks: self.looks.clone(),
+            potions: self.potions.clone(),
             slot: self.here_slot(),
         }
     }
@@ -1054,6 +1056,8 @@ impl World {
         };
         self.pales = t.pales;
         self.looks = t.looks;
+        self.potions = t.potions;
+        self.relabel_vessels();
         self.palisade_turn();
         self.seat_old_hands();
         let stones = std::mem::take(&mut self.lore.stones);

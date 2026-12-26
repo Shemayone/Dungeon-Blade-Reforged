@@ -1134,7 +1134,10 @@ fn item_group(kind: ItemKind) -> &'static str {
             | K::StrongVenom
             | K::SleepDust
             | K::WoundSalve
-            | K::CalmingDraught => "Brews and pots",
+            | K::CalmingDraught
+            | K::Vial
+            | K::PotionFlask
+            | K::EmptyVial => "Brews and pots",
             K::BogHerbs
             | K::Woundwort
             | K::Vervain

@@ -157,6 +157,8 @@ pub enum Action {
     Scratch,
     /// Get up on a horse or a mule, or see to one.
     Beast(crate::beasts::BeastAct),
+    /// A vial or a flask: smelled at, thrown, poured (`potions.rs`).
+    Potion(crate::potions::PotionAct),
 }
 
 /// Costs in hundredths of a turn.
@@ -352,7 +354,13 @@ impl World {
                 && self.riding().is_none()
                 && self.burden() != crate::carry::Burden::Unburdened;
             if !health.is_down() && !health.is_bleeding() && !self.toiling && !hauling {
-                self.player_mut().recover(spent.div_ceil(100), resting);
+                let wind = if self.under(crate::potions::Potion::Vigour) {
+                    3
+                } else {
+                    1
+                };
+                self.player_mut()
+                    .recover(spent.div_ceil(100) * wind, resting);
             }
             self.count_act();
             self.pass_time(spent, &mut events);
@@ -515,6 +523,7 @@ impl World {
             Action::Home(deal) => self.home_deal(deal, events),
             Action::Scratch => self.scratch_dog(events),
             Action::Beast(act) => self.beast_act(act, events),
+            Action::Potion(act) => self.resolve_potion(act, events),
             Action::Liquid(a) => self.resolve_liquid(a, events),
             Action::Blade(a) => self.blade_act(a, events),
             Action::Undead(cmd) => self.resolve_undead(cmd, events),
@@ -832,6 +841,9 @@ impl World {
         self.take_way(target, events);
         if self.player().pos == target {
             self.tread(from, forewarned, events);
+            if gait == Gait::Run {
+                self.runs_on_caltrops(events);
+            }
         }
         if self.player().pos == target {
             let how = match gait {
@@ -938,13 +950,13 @@ impl World {
             return cost::STEP;
         }
         self.glance_about(events);
-        cost::STEP * self.player().health.move_cost_percent() / 100
+        cost::STEP * self.walk_percent() / 100
     }
 
     /// What a step costs the looter at this pace, wounded and laden as
     /// they are.
     fn step_time(&self, pace: u32, burden: crate::carry::Burden) -> u32 {
-        pace * self.player().health.move_cost_percent() / 100 * burden.step_percent() / 100
+        pace * self.walk_percent() / 100 * burden.step_percent() / 100
     }
 
     /// Turns it takes the looter to go so many steps as they are now,
@@ -1112,7 +1124,11 @@ impl World {
                 )));
                 if let Some((_, text)) = self.item(i).body_words() {
                     events.push(Event::Message(text.clone()));
-                } else if let Some(parts) = self.item(i).craft_words() {
+                } else if let Some(parts) = self
+                    .item(i)
+                    .vessel_words()
+                    .or_else(|| self.item(i).craft_words())
+                {
                     // What this one looks like, and not what its like do.
                     events.extend(parts.into_iter().map(Event::Message));
                 } else if let Some(text) = crate::codex::examine_item(self.item(i).kind) {
@@ -1810,7 +1826,7 @@ impl World {
         let before = self.time;
         self.start_recovery();
         let fuel_before = self.carried_light().map(|i| (i, self.item(i).fuel));
-        let speed = self.player().speed();
+        let speed = self.player().speed() * self.quickness() / 100;
         self.player_mut().next_time += schedule::ticks(spent, speed);
         self.refresh_zone();
         while let Some(id) = schedule::next_actor(&self.actors) {
@@ -1879,6 +1895,7 @@ impl World {
         self.blood_turn(turns, events);
         self.bleed_turn(turns, events);
         self.brew_turn(turns, events);
+        self.potion_turn(turns, events);
         self.liquid_turn(events);
         self.puzzle_turn(turns, events);
         self.tomb_turn(events);

@@ -111,6 +111,7 @@ pub(crate) mod passages;
 pub mod path;
 pub mod perk;
 pub mod picture;
+pub mod potions;
 pub mod provisions;
 pub mod puzzle;
 pub mod raids;

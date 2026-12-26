@@ -402,6 +402,8 @@ pub enum Deal {
     Village(crate::village::Service),
     /// A horse, a mule or something for one.
     Stable(crate::beasts::StableDeal),
+    /// Have the witch say what is in a vial or a flask.
+    NamePotion(ItemId),
 }
 
 impl Deal {
@@ -424,7 +426,9 @@ impl Deal {
                 Trader::Diggers
             }
             Self::Retire => Trader::Keeper,
-            Self::Cleanse | Self::LiftCurse | Self::Lesson(_) => Trader::Witch,
+            Self::Cleanse | Self::LiftCurse | Self::Lesson(_) | Self::NamePotion(_) => {
+                Trader::Witch
+            }
             Self::Hire(_) | Self::Settle => Trader::Hiring,
             Self::Errand(_) | Self::BloodRite => Trader::Patron,
             Self::SealStones | Self::Letter | Self::Speak(1) => Trader::Keepers,
@@ -1875,7 +1879,8 @@ impl World {
     /// The item's worth with its stone named, in tenths.
     pub(crate) fn true_value(&self, id: ItemId) -> u32 {
         let mut item = self.item(id).clone();
-        item.identified = true;
+        // What is in unnamed glass is not to be read off a price.
+        item.identified |= !item.kind.is_vessel();
         item.value()
     }
 
@@ -2041,7 +2046,7 @@ impl World {
             Trader::Fence => {
                 let mut percent = self.haggle(Trader::Fence) as u32;
                 let mut why = format!("{percent} in the hundred");
-                if !item.identified {
+                if !item.identified && !item.kind.is_vessel() {
                     percent = percent * d.fence.unidentified / 100;
                     why.push_str(", halved for a stone nobody has named");
                 }
@@ -2078,10 +2083,16 @@ impl World {
                     )
                 })
             }
-            Trader::Witch => d
-                .witch_buys
-                .contains(&item.kind)
-                .then(|| (whole(value), "full value".to_string())),
+            Trader::Witch => d.witch_buys.contains(&item.kind).then(|| {
+                let why = if !item.kind.is_vessel() {
+                    "full value".to_string()
+                } else if item.identified {
+                    crate::potions::witch("buys", &[])
+                } else {
+                    crate::potions::witch("unknown", &[])
+                };
+                (whole(value), why)
+            }),
             Trader::Farrier => self.iron_bid(id),
             // The veiled buyer wants what has not been read by anyone.
             Trader::Patron => (item.kind == ItemKind::Testament && !item.read).then(|| {
@@ -2331,7 +2342,7 @@ impl World {
             Trader::Fence => {
                 for id in self.carried_items() {
                     let item = self.item(id);
-                    if !item.identified {
+                    if !item.identified && !item.kind.is_vessel() {
                         let price = whole(self.true_value(id) * d.fence.identify / 100);
                         out.push(Offer {
                             label: format!("Name the {}", item.display_name()),
@@ -2619,6 +2630,24 @@ impl World {
                         format!("All {dread} of your dread gone.")
                     },
                 });
+                for id in self.carried_items() {
+                    let item = self.item(id);
+                    if item.identified || item.contents().is_none() {
+                        continue;
+                    }
+                    let price = crate::potions::rules().naming * 10;
+                    out.push(Offer {
+                        label: crate::potions::witch("name", &[("what", &item.display_name())]),
+                        price: Some(price),
+                        deal: Deal::NamePotion(id),
+                        live: price <= funds,
+                        note: if price <= funds {
+                            crate::potions::witch("note", &[])
+                        } else {
+                            afford(price)
+                        },
+                    });
+                }
                 out.extend(self.lesson_offers(funds));
             }
             Trader::Hiring => out.extend(self.hire_offers()),
@@ -2976,6 +3005,25 @@ impl World {
                         silver(price)
                     ),
                 );
+                events.push(Event::Paid);
+            }
+            Deal::NamePotion(id) => {
+                let price = crate::potions::rules().naming * 10;
+                let Some(c) = self.item(id).contents() else {
+                    return crate::action::cost::FREE;
+                };
+                self.pay(price, events);
+                say(
+                    events,
+                    crate::potions::witch(
+                        "told",
+                        &[
+                            ("name", &crate::potions::capital(c.potion.name())),
+                            ("price", &silver(price)),
+                        ],
+                    ),
+                );
+                self.learn_potion(c.potion, events);
                 events.push(Event::Paid);
             }
             Deal::Spikes(id) => {

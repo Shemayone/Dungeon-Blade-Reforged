@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 92;
+pub const VERSION: u32 = 93;
 /// Clothes go on in layers from here on, and a looter has a look (`look.rs`).
 /// The slots themselves say in what form they were written (`clothes::slots`).
 const LAYERS: u32 = 92;
@@ -135,7 +135,13 @@ const MIGRATIONS: &[Migration] = &[
     before_the_palisade_in_parts,
     before_the_diggers_on_the_moor,
     before_the_layers,
+    before_the_potions,
 ];
+
+// What the looter knows of potions is appended. No vessel was made before.
+fn before_the_potions(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // What the burglars out on a field have done on this visit is appended.
 fn before_the_diggers_on_the_moor(body: &[u8]) -> Result<Vec<u8>, String> {
@@ -1234,6 +1240,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1297,6 +1304,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(90, crate::palisade::Palisade);
     field!(91, crate::wanderers::Wanderers);
     field!(92, crate::look::Looks);
+    field!(93, crate::potions::Potions);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1575,6 +1583,9 @@ mod tests {
         }
         if version < 92 {
             tail.extend(postcard::to_allocvec(&w.looks).unwrap());
+        }
+        if version < 93 {
+            tail.extend(postcard::to_allocvec(&w.potions).unwrap());
         }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();

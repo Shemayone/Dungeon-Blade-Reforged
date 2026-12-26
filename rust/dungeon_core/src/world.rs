@@ -369,6 +369,7 @@ pub struct World<
     Pales = crate::palisade::Palisade,
     Diggers = crate::wanderers::Wanderers,
     Appearance = crate::look::Looks,
+    Draughts = crate::potions::Potions,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -687,6 +688,9 @@ pub struct World<
     pub(crate) wanderers: Diggers,
     /// What the looter looks like (`look.rs`). It goes with them.
     pub(crate) looks: Appearance,
+    /// What the looter knows of potions, and what is at work in them
+    /// (`potions.rs`). It goes with them.
+    pub(crate) potions: Draughts,
 }
 
 impl World {
@@ -843,6 +847,7 @@ impl World {
             pales: Default::default(),
             wanderers: Default::default(),
             looks: Default::default(),
+            potions: crate::potions::Potions::new(seed),
         }
     }
 
@@ -1530,6 +1535,14 @@ impl World {
             rite,
             ..blank
         });
+        if kind.is_vessel() {
+            let at = match location {
+                ItemLocation::Ground(pos) => Some(pos),
+                ItemLocation::Container(c) => self.storage_pos(c),
+                _ => None,
+            };
+            self.fill_vessel(id, at.map_or(1, |p| self.tier_at(p)));
+        }
         Some(id)
     }
 
@@ -2399,6 +2412,10 @@ impl World {
             return None;
         }
         item.kind.light_radius()?;
+        // It has no handle: it is set down to be lit (`potions.rs`).
+        if item.kind == ItemKind::WatchCandle && !matches!(item.location, ItemLocation::Ground(_)) {
+            return None;
+        }
         if item.lit {
             Some(Interaction::Snuff)
         } else if item.fuel > 0 {
