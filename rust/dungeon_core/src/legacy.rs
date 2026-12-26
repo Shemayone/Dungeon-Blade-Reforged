@@ -455,6 +455,7 @@ impl World {
         self.haunt = None;
         self.leads_pass_on();
         self.beasts_pass_on();
+        self.potions_pass_on();
         self.next_listener();
         let wards = std::mem::take(&mut self.sorcery.wards);
         self.outfit(name, character, background);

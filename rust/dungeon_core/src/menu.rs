@@ -119,6 +119,8 @@ fn taken_on_the_spot(kind: ItemKind) -> bool {
             | ItemKind::Antidote
             | ItemKind::FlaskOfSpirits
             | ItemKind::CalmingDraught
+            | ItemKind::Vial
+            | ItemKind::PotionFlask
     )
 }
 
@@ -134,6 +136,7 @@ fn about(act: Action) -> Option<ItemId> {
         | Action::Liquid(LiquidAction::Pour(i))
         | Action::Liquid(LiquidAction::Throw(i, _))
         | Action::Ritual(RitualAction::Kit(KitAction::Salvage(i))) => Some(i),
+        Action::Potion(act) => Some(act.item()),
         _ => None,
     }
 }
@@ -191,6 +194,7 @@ impl World {
         }
         lines.extend(self.pouring_lines(id));
         lines.extend(self.blade_lines(id));
+        lines.extend(self.potion_lines(id));
         if !carried {
             return lines;
         }

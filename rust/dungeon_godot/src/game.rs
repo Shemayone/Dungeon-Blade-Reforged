@@ -1486,7 +1486,27 @@ impl Game {
             if !self.world.is_visible(figure.tile) {
                 // Red sight shows blood and thread through the stone.
                 let (x, y) = (actor.pos.x, actor.pos.y);
-                if self.world.red_sighted(id) && x >= x0 && x < x1 && y >= y0 && y < y1 {
+                let near = x >= x0 && x < x1 && y >= y0 && y < y1;
+                // Bat ears hear where it stands: rings going out from it.
+                if near && self.world.heard_through(id) {
+                    let at = Vector2::new(x as f32 + 0.5, y as f32 + 0.5) * TILE;
+                    for ring in 0..2 {
+                        let out = (self.anim_time as f32 * 0.8 + ring as f32 * 0.5).fract();
+                        let pale = Color::from_rgba(0.78, 0.86, 0.95, 0.7 * (1.0 - out));
+                        canvas
+                            .draw_arc_ex(
+                                at,
+                                TILE * (0.1 + 0.35 * out),
+                                0.0,
+                                std::f32::consts::TAU,
+                                20,
+                                pale,
+                            )
+                            .width(1.5)
+                            .done();
+                    }
+                }
+                if near && self.world.red_sighted(id) {
                     let beat = 0.45 + 0.2 * (self.anim_time * 3.0).sin() as f32;
                     let at = Vector2::new(x as f32 + 0.5, y as f32 + 0.5) * TILE;
                     canvas.draw_circle(at, TILE * 0.3, Color::from_rgba(0.75, 0.08, 0.06, beat));
@@ -3022,6 +3042,54 @@ impl Game {
         let got = self.world.hand_testament(roll).is_some();
         self.refresh_ui();
         got
+    }
+
+    /// What the looter knows of potions, carries and is under. For the test
+    /// scripts.
+    #[func]
+    fn potion_line(&self) -> GString {
+        (&self.world.potion_line()).into()
+    }
+
+    /// Gives potions, has them drunk or known, and so on; see
+    /// `World::qa_potions`. For the test scripts.
+    #[func]
+    fn qa_potions(&mut self, what: GString) -> bool {
+        let done = self.world.qa_potions(&what.to_string());
+        self.refresh_ui();
+        done
+    }
+
+    /// Does something with the first carried vessel of a potion or thing of
+    /// a kind: "drink", "taste", "throw" at a tile so far from the looter,
+    /// "decant" or "coat". For the test scripts.
+    #[func]
+    fn use_potion(&mut self, name: GString, what: GString, dx: i32, dy: i32) -> bool {
+        let Some(act) = self
+            .world
+            .qa_potion_act(&name.to_string(), &what.to_string(), dx, dy)
+        else {
+            return false;
+        };
+        self.act(act);
+        true
+    }
+
+    /// What a carried vessel of a potion is called now, a flask before a
+    /// vial. For the test scripts.
+    #[func]
+    fn potion_name(&self, name: GString) -> GString {
+        let name = self.world.qa_potion_name(&name.to_string());
+        (&name.unwrap_or_default()).into()
+    }
+
+    /// Starts choosing where to throw a carried potion, as its menu line
+    /// does. For the test scripts.
+    #[func]
+    fn start_potion_aim(&mut self, name: GString) -> bool {
+        self.world
+            .qa_potion_act(&name.to_string(), "throw", 0, 0)
+            .is_some_and(|act| self.start_aim(act))
     }
 
     /// The great traps of the mounds, as `World::qa_piece` tells: "tread"
@@ -5732,7 +5800,15 @@ impl Game {
             .current_level()
             .cell(here.x, here.y)
             .map_or(0, |cell| cell.items.len());
-        let name = item.map_or("none", |id| self.world.item(id).kind.name());
+        let name = item.map_or("none".to_string(), |id| {
+            let item = self.world.item(id);
+            // One vial is told from the next by what is in it.
+            if item.kind.is_vessel() {
+                item.display_name()
+            } else {
+                item.kind.name().to_string()
+            }
+        });
         GString::from(format!("{count} ground / {name}").as_str())
     }
 
@@ -6087,6 +6163,7 @@ impl Game {
             Action::Spell(s, ..) => s.def().range > 0,
             Action::Liquid(c) => c.needs_aim(),
             Action::Undead(c) => c.needs_aim(),
+            Action::Potion(c) => c.needs_aim(),
             _ => false,
         };
         if aimed {
@@ -6094,8 +6171,17 @@ impl Game {
             if self.inventory_visible() {
                 self.set_inventory_visible(false);
             }
+            let thrown = match action {
+                Action::Potion(_) => true,
+                Action::Liquid(c) => matches!(c, dungeon_core::liquids::LiquidAction::Throw(..)),
+                _ => false,
+            };
             self.aim = Some((action, self.world.player().pos, None));
-            self.log(spells::line("target"));
+            if thrown {
+                self.log(&dungeon_core::potions::aim_line());
+            } else {
+                self.log(spells::line("target"));
+            }
         }
         aimed
     }
@@ -9351,6 +9437,7 @@ impl Game {
             }
             Action::Liquid(cmd) => Action::Liquid(cmd.aimed(tile)),
             Action::Undead(cmd) => Action::Undead(cmd.aimed(tile)),
+            Action::Potion(cmd) => Action::Potion(cmd.aimed(tile)),
             _ => return,
         };
         self.act(action);
@@ -9365,6 +9452,12 @@ impl Game {
         if let Action::Liquid(dungeon_core::liquids::LiquidAction::Throw(id, _)) = act {
             valid = self.world.can_throw_amphora(cursor);
             if valid && self.world.amphora_contents(id).is_some() {
+                area = self.world.splash_cells(cursor);
+            }
+        } else if let Action::Potion(cmd) = act {
+            valid = self.world.can_throw_vessel(cmd.item(), cursor);
+            // A clatter pot is only heard. A vessel splashes.
+            if valid && self.world.item(cmd.item()).contents().is_some() {
                 area = self.world.splash_cells(cursor);
             }
         } else if let Action::Spell(s, mut a, _) = act {

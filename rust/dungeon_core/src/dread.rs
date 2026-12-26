@@ -107,6 +107,9 @@ impl World {
 
     /// Adds dread from one source, by the rules of the place, and says so.
     pub(crate) fn add_dread(&mut self, base: i32, events: &mut Vec<Event>) {
+        if self.under(crate::potions::Potion::Courage) {
+            return;
+        }
         let rise = self.dread_rise(base) - self.blessing_eases();
         if rise <= 0 {
             return;
@@ -285,6 +288,7 @@ impl World {
             && self.panic_left == 0
             && self.over.is_none()
             && !self.player().health.is_down()
+            && !self.salts_save(events)
         {
             self.break_and_run(events);
         }

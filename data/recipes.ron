@@ -5,6 +5,8 @@
 //   needs     what goes in, by item and how many
 //   trinket   also takes one small piece of metal (a ring, brooch or arm ring)
 //   makes     what comes out, and how many of it
+//   potion    what is in the vial that comes out. Such a row is only on the
+//             list of a looter who knows that potion
 //   fire      wants a flame burning beside the work when away from camp
 //   turns     how long a batch takes away from camp
 //   fumble    what a pair of ones brings on top of the waste:
@@ -134,5 +136,53 @@
          needs: [(BearPelt, 1)], makes: (FurCloak, 1), fire: false, turns: 250, fumble: Nothing),
         (id: FurBoots, name: "fur boots", skill: Crafting, difficulty: Standard,
          needs: [(FoxPelt, 1), (RabbitSkin, 2)], makes: (FurBoots, 1), fire: false, turns: 150, fumble: Nothing),
+        // Small helps, by hand.
+        (id: Splints, name: "two splints", skill: Crafting, difficulty: Easy,
+         needs: [(Firewood, 1), (BurialCloth, 1)], makes: (Splint, 2), fire: false, turns: 30, fumble: Nothing),
+        (id: WatchCandles, name: "two watch candles", skill: Crafting, difficulty: Easy,
+         needs: [(Wax, 2), (Vervain, 1)], makes: (WatchCandle, 2), fire: true, turns: 60, fumble: Scalded),
+        (id: ClatterPot, name: "a clatter pot", skill: Crafting, difficulty: Easy,
+         needs: [(SmallPot, 1), (SlingStones, 5)], makes: (ClatterPot, 1), fire: false, turns: 20, fumble: Nothing),
+        (id: Grease, name: "a pot of grease", skill: Crafting, difficulty: Easy,
+         needs: [(RawMeat, 2), (SmallPot, 1)], makes: (Grease, 1), fire: true, turns: 60, fumble: Scalded),
+        (id: ChalkDust, name: "chalk dust", skill: Crafting, difficulty: Easy,
+         needs: [(Chalk, 1)], makes: (ChalkDust, 2), fire: false, turns: 20, fumble: Nothing),
+        (id: SmellingSalts, name: "smelling salts", skill: Witchcraft, difficulty: Easy,
+         needs: [(Salt, 1), (BogHerbs, 1)], makes: (SmellingSalts, 2), fire: true, turns: 80, fumble: Nothing),
+        // Draughts in glass, for whoever knows them.
+        (id: Mending, name: "a draught of mending", skill: Witchcraft, difficulty: Standard, potion: Some(Mending),
+         needs: [(EmptyVial, 1), (Woundwort, 2), (Honeycomb, 1)], makes: (Vial, 1), fire: true, turns: 150, fumble: Sick),
+        (id: Vigour, name: "a draught of vigour", skill: Witchcraft, difficulty: Easy, potion: Some(Vigour),
+         needs: [(EmptyVial, 1), (Berries, 2), (FlaskOfSpirits, 1)], makes: (Vial, 1), fire: true, turns: 150, fumble: Nothing),
+        (id: OxStrength, name: "a draught of the ox", skill: Witchcraft, difficulty: Standard, potion: Some(OxStrength),
+         needs: [(EmptyVial, 1), (Mushrooms, 2), (Woundwort, 1)], makes: (Vial, 1), fire: true, turns: 150, fumble: Sick),
+        (id: Quickness, name: "a draught of quickness", skill: Witchcraft, difficulty: Hard, potion: Some(Quickness),
+         needs: [(EmptyVial, 1), (SpiderGland, 1), (Berries, 2)], makes: (Vial, 1), fire: true, turns: 150, fumble: Poisoned),
+        (id: StoneSkin, name: "a draught of stone skin", skill: Witchcraft, difficulty: Hard, potion: Some(StoneSkin),
+         needs: [(EmptyVial, 1), (Chalk, 2), (PineResin, 2)], makes: (Vial, 1), fire: true, turns: 150, fumble: Scalded),
+        (id: OwlSight, name: "a draught of owl sight", skill: Witchcraft, difficulty: Standard, potion: Some(OwlSight),
+         needs: [(EmptyVial, 1), (Feathers, 1), (Vervain, 1)], makes: (Vial, 1), fire: true, turns: 150, fumble: Nothing),
+        (id: StillHeart, name: "a draught of the still heart", skill: Poisons, difficulty: Hard, potion: Some(StillHeart),
+         needs: [(EmptyVial, 1), (Monkshood, 1), (GraveMold, 1)], makes: (Vial, 1), fire: true, turns: 150, fumble: Asleep),
+        (id: Courage, name: "a draught of courage", skill: Witchcraft, difficulty: Easy, potion: Some(Courage),
+         needs: [(EmptyVial, 1), (Vervain, 1), (FlaskOfSpirits, 1)], makes: (Vial, 1), fire: true, turns: 150, fumble: Nothing),
+        (id: Thistledown, name: "a draught of thistledown", skill: Witchcraft, difficulty: Standard, potion: Some(Thistledown),
+         needs: [(EmptyVial, 1), (Feathers, 2), (Honeycomb, 1)], makes: (Vial, 1), fire: true, turns: 150, fumble: Nothing),
+        (id: FireWard, name: "a draught of the cold hearth", skill: Witchcraft, difficulty: Standard, potion: Some(FireWard),
+         needs: [(EmptyVial, 1), (PineResin, 2), (Salt, 1)], makes: (Vial, 1), fire: true, turns: 150, fumble: Scalded),
+        (id: ClearBreath, name: "a draught of clear breath", skill: Witchcraft, difficulty: Standard, potion: Some(ClearBreath),
+         needs: [(EmptyVial, 1), (PineResin, 1), (BogHerbs, 2)], makes: (Vial, 1), fire: true, turns: 150, fumble: Nothing),
+        (id: Purging, name: "a purge", skill: Poisons, difficulty: Easy, potion: Some(Purging),
+         needs: [(EmptyVial, 1), (BogHerbs, 1), (Salt, 1)], makes: (Vial, 1), fire: true, turns: 150, fumble: Sick),
+        (id: Finding, name: "a draught of finding", skill: Witchcraft, difficulty: Hard, potion: Some(Finding),
+         needs: [(EmptyVial, 1), (Mushrooms, 1), (Vervain, 2)], makes: (Vial, 1), fire: true, turns: 150, fumble: Asleep),
+        (id: HallowedWater, name: "hallowed water", skill: Witchcraft, difficulty: Standard, potion: Some(HallowedWater),
+         needs: [(EmptyVial, 1), (Salt, 1), (Vervain, 2)], makes: (Vial, 1), fire: true, turns: 150, fumble: Nothing),
+        (id: Venom, name: "a vial of venom", skill: Poisons, difficulty: Standard, potion: Some(Venom),
+         needs: [(EmptyVial, 1), (SpiderGland, 1), (Monkshood, 1)], makes: (Vial, 1), fire: true, turns: 150, fumble: Poisoned),
+        (id: Slumber, name: "a draught of slumber", skill: Poisons, difficulty: Standard, potion: Some(Slumber),
+         needs: [(EmptyVial, 1), (Vervain, 1), (Monkshood, 1)], makes: (Vial, 1), fire: true, turns: 150, fumble: Asleep),
+        (id: BottledFire, name: "bottled fire", skill: Poisons, difficulty: Standard, potion: Some(BottledFire),
+         needs: [(EmptyVial, 1), (OilFlask, 1), (PineResin, 1)], makes: (Vial, 1), fire: true, turns: 150, fumble: Burnt),
     ],
 )

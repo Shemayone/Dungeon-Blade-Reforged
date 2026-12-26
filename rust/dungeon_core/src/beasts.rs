@@ -345,6 +345,7 @@ fn in_saddle(action: Action) -> bool {
         | Action::Mend(_)
         | Action::Dig(_)
         | Action::Liquid(_)
+        | Action::Potion(_)
         | Action::Home(_)
         | Action::Scratch => false,
         _ => true,

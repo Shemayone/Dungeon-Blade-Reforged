@@ -81,6 +81,11 @@ struct Words {
     directions: Vec<String>,
 }
 
+/// What is said of a throw that cannot be made; {reach} is still to fill.
+pub(crate) fn aim_words() -> &'static str {
+    &words().aim
+}
+
 fn words() -> &'static Words {
     static WORDS: OnceLock<Words> = OnceLock::new();
     WORDS.get_or_init(|| {
@@ -731,10 +736,14 @@ impl World {
 
     /// A valid landing spot needs an unobstructed path from the thrower.
     pub fn can_throw_amphora(&self, at: GridPos) -> bool {
+        self.can_throw_to(at, recipes().throw_reach)
+    }
+
+    pub(crate) fn can_throw_to(&self, at: GridPos, reach: u32) -> bool {
         let here = self.player().pos;
         if here.level != at.level
             || !self.is_passable(at)
-            || here.distance(at) > recipes().throw_reach
+            || here.distance(at) > reach
             || !self.is_visible(at)
         {
             return false;

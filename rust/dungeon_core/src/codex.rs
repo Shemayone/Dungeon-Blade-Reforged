@@ -24,6 +24,7 @@ use crate::combat::{CreatureStats, Family};
 use crate::data::data;
 use crate::entity::{Condition, ItemCategory, ItemKind, Material};
 use crate::perk::Perk;
+use crate::potions::Potion;
 use crate::rite::{Price, Refuse};
 use crate::ritual::{Grade, Ritual};
 use crate::ritual_kit;
@@ -1134,7 +1135,10 @@ fn item_group(kind: ItemKind) -> &'static str {
             | K::StrongVenom
             | K::SleepDust
             | K::WoundSalve
-            | K::CalmingDraught => "Brews and pots",
+            | K::CalmingDraught
+            | K::Vial
+            | K::PotionFlask
+            | K::EmptyVial => "Brews and pots",
             K::BogHerbs
             | K::Woundwort
             | K::Vervain
@@ -1153,7 +1157,11 @@ fn item_group(kind: ItemKind) -> &'static str {
 }
 
 fn made_by(kind: ItemKind) -> Option<&'static crate::brew::RecipeDef> {
-    recipes().recipes.iter().find(|r| r.makes.0 == kind)
+    // A draught in a vial has its line on the page about potions.
+    recipes()
+        .recipes
+        .iter()
+        .find(|r| r.makes.0 == kind && r.potion.is_none())
 }
 
 fn stones(tenths: u32) -> String {
@@ -1555,6 +1563,16 @@ fn items_in(group: &str) -> Vec<ItemKind> {
         .collect()
 }
 
+/// What goes into a brew, each thing linked.
+fn ingredients(r: &crate::brew::RecipeDef) -> String {
+    r.needs
+        .iter()
+        .map(|(k, n)| format!("{n} {}", link(&item_id(*k), &counted(k.name(), *n))))
+        .chain(r.trinket.then(|| "a ring, brooch or arm ring".to_string()))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 fn table(name: &str, known: &Known) -> Option<Block> {
     let s = |x: &str| x.to_string();
     let (head, rows): (Vec<String>, Vec<Vec<String>>) = match name {
@@ -1863,6 +1881,7 @@ fn table(name: &str, known: &Known) -> Option<Block> {
             recipes()
                 .recipes
                 .iter()
+                .filter(|r| r.potion.is_none())
                 .map(|r| {
                     let (k, n) = r.makes;
                     let what = if n > 1 {
@@ -1870,18 +1889,38 @@ fn table(name: &str, known: &Known) -> Option<Block> {
                     } else {
                         link(&item_id(k), k.name())
                     };
-                    let needs: Vec<String> = r
-                        .needs
-                        .iter()
-                        .map(|(k, n)| format!("{n} {}", link(&item_id(*k), &counted(k.name(), *n))))
-                        .chain(r.trinket.then(|| s("a ring, brooch or arm ring")))
-                        .collect();
                     row(&[
                         what,
                         link(&skill_id(r.skill), r.skill.name()),
                         difficulty_name(r.difficulty),
-                        needs.join(", "),
+                        ingredients(r),
                     ])
+                })
+                .collect(),
+        ),
+        "potions" => (
+            vec![s("Potion"), s("Drunk"), s("Thrown"), s("Price")],
+            Potion::ALL
+                .iter()
+                .map(|p| {
+                    let (drunk, thrown) = p.told_plainly();
+                    row(&[capital(p.name()), drunk, thrown, p.row().price.to_string()])
+                })
+                .collect(),
+        ),
+        "draughts" => (
+            vec![s("Potion"), s("Skill"), s("Difficulty"), s("From")],
+            recipes()
+                .recipes
+                .iter()
+                .filter_map(|r| {
+                    let potion = r.potion?;
+                    Some(row(&[
+                        capital(potion.name()),
+                        link(&skill_id(r.skill), r.skill.name()),
+                        difficulty_name(r.difficulty),
+                        ingredients(r),
+                    ]))
                 })
                 .collect(),
         ),

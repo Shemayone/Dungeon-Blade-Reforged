@@ -949,7 +949,9 @@ impl World {
         item.count = find.count.max(1);
         item.notable = find.notable;
         // A stone is a stone until someone who knows them looks.
-        item.identified = find.gem.is_none();
+        if !find.kind.is_vessel() {
+            item.identified = find.gem.is_none();
+        }
         self.settle_craft(id, find.work);
         if find.kind == ItemKind::GraveLamp {
             // The oil went up with the last prayer.

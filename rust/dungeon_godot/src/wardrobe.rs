@@ -127,6 +127,27 @@ pub fn cloth(dye: Dye) -> &'static Ramp {
     }
 }
 
+/// The three inks a liquid is drawn in on the pictures of vials and flasks
+/// (`tools/art/items_potions.py`), dark to light.
+pub const LIQUID: Ramp = [
+    0x461e5a, 0x8246a0, 0xc08ce0, 0xc08ce0, 0xc08ce0, 0xc08ce0, 0xc08ce0, 0xc08ce0,
+];
+
+/// The same three in the colour of a look.
+pub fn liquid((r, g, b): (u8, u8, u8)) -> Ramp {
+    let mix = |part: u32, white: u32| {
+        [r, g, b].iter().fold(0, |ink, c| {
+            let c = u32::from(*c);
+            (ink << 8) | ((c * part + (255 - c) * white) / 100)
+        })
+    };
+    let (dark, light) = (mix(55, 0), mix(100, 45));
+    let mut ramp = [light; 8];
+    ramp[0] = dark;
+    ramp[1] = mix(100, 0);
+    ramp
+}
+
 /// The picture in other colours: each ink of the first ramp of a pair turned
 /// into that of the second.
 pub fn recoloured(texture: &Gd<Texture2D>, swaps: &[(&Ramp, &Ramp)]) -> Option<Gd<Texture2D>> {

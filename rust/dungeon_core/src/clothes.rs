@@ -180,6 +180,9 @@ impl World {
     /// Noise of what the looter wears: each point is one more on every step
     /// and one off Stealth.
     pub fn worn_loud(&self) -> i32 {
+        if self.greased_left() > 0 {
+            return 0;
+        }
         (self.worn_sum(|w| w.loud) - self.worn_sum(|w| w.hush)).max(0)
     }
 

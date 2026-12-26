@@ -1,0 +1,72 @@
+// The draughts found in vials and potion flasks (`rust/dungeon_core/src/
+// potions.rs`), by number. What they say is in `data/text/potions.ron`.
+//
+// A potion:
+//   price    silver a draught fetches once it is known
+//   weight   how often a vial holds it, against the others
+//   from     the first tier it is found in; 1 if left out
+//   turns    how long it lasts
+//   amount   how much: armour, dread, stamina or tiles, by the potion
+//   foul     true for one that nobody would drink on purpose
+(
+    // A flask holds this many draughts, and is found with 1 to 3 in it.
+    flask: 3,
+    // Tasting one: turns, and how far short of the roll still tells good
+    // from bad.
+    taste_turns: 3,
+    near: 2,
+    throw_reach: 5,
+    // What the witch asks for naming one, in silver.
+    naming: 6,
+    // Percent of the time and the strength of one swallowed by mistake.
+    sip: 50,
+    // Hits a thrown potion takes: hallowed water from the dead and from
+    // spirits, and vitriol from anything.
+    holy_hits: (1, 2),
+    acid_hits: 2,
+    // Turns a thrown one holds a creature up: blinded, and with locked joints.
+    blind_turns: 20,
+    palsy_turns: 6,
+    // Hits that mending gives back to what it splashes.
+    mends: 2,
+
+    potions: [
+        (id: Mending, price: 36, weight: 90),
+        (id: Vigour, price: 12, weight: 80, turns: 100),
+        (id: OxStrength, price: 20, weight: 60, turns: 120, amount: 2),
+        (id: Quickness, price: 24, weight: 45, from: 2, turns: 50, amount: 125),
+        (id: StoneSkin, price: 24, weight: 50, from: 2, turns: 80, amount: 3),
+        (id: OwlSight, price: 14, weight: 60, turns: 250, amount: 7),
+        (id: StillHeart, price: 26, weight: 40, from: 2, turns: 100),
+        (id: Courage, price: 12, weight: 60, turns: 150, amount: 4),
+        (id: BatEars, price: 14, weight: 50, turns: 150, amount: 12),
+        (id: Thistledown, price: 16, weight: 40, turns: 150),
+        (id: FireWard, price: 14, weight: 40, turns: 150),
+        (id: ClearBreath, price: 12, weight: 45, turns: 200),
+        (id: Purging, price: 14, weight: 60, amount: 3),
+        (id: Finding, price: 22, weight: 45, amount: 9),
+        (id: HallowedWater, price: 16, weight: 55, amount: 3),
+        (id: Venom, price: 20, weight: 45, foul: true),
+        (id: Slumber, price: 12, weight: 45, turns: 30, foul: true),
+        (id: Blindness, price: 6, weight: 35, turns: 40, foul: true),
+        (id: Terror, price: 5, weight: 35, amount: 4, foul: true),
+        (id: Palsy, price: 5, weight: 35, foul: true),
+        (id: BottledFire, price: 14, weight: 40, amount: 5, foul: true),
+        (id: Vitriol, price: 18, weight: 35, from: 2, amount: 5, foul: true),
+        (id: CaptiveShade, price: 8, weight: 20, from: 3, foul: true),
+        (id: Dregs, price: 1, weight: 70, foul: true),
+    ],
+
+    // Things of use that are not drunk.
+    goods: (
+        salts_stamina: 4,
+        // Damage a whetstone adds, the wounding blows an edge lasts, and
+        // the edges a stone gives before it is worn through.
+        whet_damage: 1, whet_blows: 6, whet_uses: 5,
+        caltrops_bites: 4, caltrops_hurt: 2,
+        candle_reach: 3, candle_every: 20,
+        clatter_reach: 8, clatter_loudness: 12,
+        grease_turns: 300,
+        dust_reach: 4,
+    ),
+)

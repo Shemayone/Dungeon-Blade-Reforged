@@ -535,6 +535,21 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Potions nobody has named, and more to carry, 26 December 2026 (save version 93)
+
+Petr: "Can we add more consumables and potion system. With unknown potions findable in vials or potion flasks".
+
+- **Twenty-four potions,** fifteen that help and nine that nobody would drink on purpose. Most of the foul ones are worth having all the same, because they can be thrown or put to use: venom goes on a blade, vitriol through a lock, bottled fire at a crowd.
+- **A look stands for a potion for the whole of a game.** Thirty looks are dealt over twenty-four potions by the seed of the country, the same on all its fields. The next looter in the same country keeps the looks and knows none of them. To carry the knowledge over would have made dying a way of learning; to deal them anew would have made vessels already in the chest change color.
+- **Four ways to find out:** drink it, taste it (one try a day for each kind, by Witchcraft or Poisons), pay the witch 6 silver, or throw it and watch. A near miss at tasting says only wholesome or foul, so that the choice stays with the player.
+- **An unknown draught has one price,** whatever is in it, at the witch and under the pointer, or the price would have named it.
+- **Glass is kept.** A drunk vial is an empty vial, flasks and vials pour into each other, and seventeen of the potions can be brewed into an empty vial by whoever has learned them. The seven others are only found.
+- **What a vessel holds is rolled beside the stream of the world,** so no field changed for it.
+- **They lie in place of other things** in graves, not on top of them, so that the worth of a field did not move.
+- **Eight small helps,** each for something that had no answer or only one: smelling salts (panic), a splint (a broken leg), a whetstone, caltrops, a watch candle (dread underground), a clatter pot (a noise somewhere else), grease (stuck doors, loud mail) and chalk dust (traps). All can be bought in camp, and most can be made.
+- **Lasting draughts have an icon each.** Bat ears show what they hear as rings on the ground.
+- **Owed:** nothing. All numbers were chosen without Petr, who has not said how it plays.
+
 ### Cairns and the road, tested and mended, 26 December 2026 (no save change)
 
 Petr: "I would like to make general testing with cairns loot and random encounters." And while it was under way: "unique traps like pits filled with spears under some cover or rolling balls or flammable oil with spark lever should be in most medium or larger cairns." It was played by hand and counted (`survey.rs`: 1,048 mounds, 480 walks), and what was wrong or dull was changed.

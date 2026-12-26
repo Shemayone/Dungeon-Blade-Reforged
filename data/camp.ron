@@ -416,7 +416,7 @@
     ),
     smith: (pays: 60, repair: 25, pristine: 50),
     // The witch pays full value for these.
-    witch_buys: [OrganJar, LiddedJar, BogHerbs, Woundwort, Vervain, Monkshood, PineResin, SpiderGland, GraveMold, Bones],
+    witch_buys: [OrganJar, LiddedJar, BogHerbs, Woundwort, Vervain, Monkshood, PineResin, SpiderGland, GraveMold, Bones, Vial, PotionFlask],
     // And these do for what a hunter brings in.
     game_buys: [
         (Outfitter, [DeerHide, BoarHide, FoxPelt, RabbitSkin, ElkHide, Fleece, WolfPelt, BearPelt, Feathers]),
@@ -565,6 +565,16 @@
         (trader: Outfitter, item: FeltHat, stage: Camp),
         (trader: Outfitter, item: WoolHood, stage: Camp),
         (trader: Outfitter, item: WolfHood, stage: Camp),
+        // Glass for potions, and things that are used up.
+        (trader: Witch, item: EmptyVial, stage: Camp),
+        (trader: Witch, item: SmellingSalts, stage: Camp),
+        (trader: Witch, item: WatchCandle, stage: Camp),
+        (trader: Smith, item: Whetstone, stage: Camp),
+        (trader: Smith, item: Caltrops, stage: Camp),
+        (trader: Outfitter, item: Splint, stage: Camp),
+        (trader: Outfitter, item: ClatterPot, stage: Camp),
+        (trader: Outfitter, item: Grease, stage: Camp),
+        (trader: Outfitter, item: ChalkDust, stage: Camp),
     ],
 
     // The bonesetter. nights is how long the looter lies up. Each rating

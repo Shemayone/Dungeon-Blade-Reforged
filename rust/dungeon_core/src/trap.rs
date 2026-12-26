@@ -611,6 +611,9 @@ impl World {
         } else if self.traps[id].kind.is_open_work() {
             // It goes by the clock, not by the foot.
         } else if self.traps[id].is_armed() {
+            if self.plate_stays_up(id, events) {
+                return;
+            }
             if forewarned && self.traps[id].kind.has_plate() && self.steps_over(events) {
                 return;
             }
@@ -983,7 +986,7 @@ impl World {
         let now = self.turn();
         self.clouds.retain(|c| c.until > now);
         for _ in 0..turns.min(CLOUD_TURNS as u32) {
-            if self.over.is_some() {
+            if self.over.is_some() || self.under(crate::potions::Potion::ClearBreath) {
                 return;
             }
             let here = self.player().pos;

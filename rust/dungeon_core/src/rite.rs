@@ -537,6 +537,9 @@ impl World {
             return true;
         }
         let actor = self.actor(id);
+        if self.passes_for_dead(id) {
+            return true;
+        }
         // Laid to rest by the old words, it walks home past the looter.
         if self.rested.contains(&id) && actor.mind.state != State::Hunting {
             return true;

@@ -28,7 +28,7 @@ use crate::crypt::Style;
 use crate::figure::{Sheet, MADE};
 use crate::flora::{worn_look, worn_square, Worn};
 use crate::paint::TILE;
-use crate::wardrobe::{cloth, recoloured, WOOL};
+use crate::wardrobe::{cloth, liquid, recoloured, LIQUID, WOOL};
 
 /// File stem and width of one frame in pixels.
 const SPRITES: &[(&str, f32)] = &[
@@ -88,6 +88,13 @@ fn item_slug(item: &Item) -> String {
     match (item.kind, item.gem) {
         (ItemKind::Gem, Some(gem)) if item.identified => slug(gem.name()),
         (ItemKind::WoodenMug, _) if item.fuel == 0 => "empty_mug".into(),
+        (ItemKind::Caltrops, _) if item.is_scattered() => "caltrops_scattered".into(),
+        (ItemKind::WatchCandle, _) if item.lit => "watch_candle_lit".into(),
+        (ItemKind::PotionFlask, _) if item.fuel != 0 => match item.contents() {
+            None => "potion_flask_empty".into(),
+            Some(c) if c.draughts < 3 => format!("potion_flask_{}", c.draughts),
+            Some(_) => "potion_flask".into(),
+        },
         (kind, _) => slug(kind.name()),
     }
 }
@@ -766,9 +773,14 @@ impl Art {
                 .insert(full.to_string(), texture.clone());
             return texture;
         }
-        // `items/robe_inv@red.png` is `items/robe_inv.png` in red.
+        // `items/robe_inv@red.png` is `items/robe_inv.png` in red, and
+        // `items/vial_inv@7.png` is a vial with the seventh look in it.
         if let Some((plain, dye)) = full.strip_suffix(".png").and_then(|p| p.split_once('@')) {
             let texture = self.stored(&format!("{plain}.png")).and_then(|t| {
+                if let Ok(look) = dye.parse() {
+                    let ink = liquid(dungeon_core::potions::look_colour(look));
+                    return recoloured(&t, &[(&LIQUID, &ink)]);
+                }
                 let dye = Dye::ALL.into_iter().find(|d| d.name() == dye)?;
                 recoloured(&t, &[(&WOOL, cloth(dye))])
             });
@@ -1741,6 +1753,9 @@ impl Art {
             if self.sheet(&made).is_some() {
                 return made;
             }
+        }
+        if let Some(c) = item.contents() {
+            return format!("items/{plain}{ending}@{}", c.look);
         }
         match item.dye() {
             Some(dye) => format!("items/{plain}{ending}@{}", dye.name()),

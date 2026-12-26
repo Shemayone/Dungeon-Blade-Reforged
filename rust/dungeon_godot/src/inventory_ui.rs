@@ -119,7 +119,8 @@ fn icon(p: &mut Page, art: &Art, it: &dungeon_core::Item, area: Rect2) {
 
 fn item_detail(world: &World, item: ItemId) -> String {
     let it = world.item(item);
-    let worth = if it.gem.is_some() && !it.identified {
+    let unnamed = it.gem.is_some() || it.contents().is_some();
+    let worth = if unnamed && !it.identified {
         "Unknown value".to_string()
     } else if world.bones_not_sold(item).is_some() {
         "Nobody buys it".to_string()

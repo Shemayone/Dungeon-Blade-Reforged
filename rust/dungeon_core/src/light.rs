@@ -45,6 +45,7 @@ impl ItemKind {
             ItemKind::Torch => Some(5),
             ItemKind::OilLamp => Some(4),
             ItemKind::GraveLamp => Some(3),
+            ItemKind::WatchCandle => Some(2),
             _ => None,
         }
     }
@@ -55,13 +56,14 @@ impl ItemKind {
             ItemKind::Torch => 360,
             ItemKind::OilLamp => 1440,
             ItemKind::GraveLamp => 720,
+            ItemKind::WatchCandle => 150,
             _ => 0,
         }
     }
 
     /// True if it burns up and is gone, false if it can be refilled.
     pub fn burns_away(self) -> bool {
-        self == ItemKind::Torch
+        matches!(self, ItemKind::Torch | ItemKind::WatchCandle)
     }
 }
 
@@ -438,6 +440,20 @@ impl World {
             }
         }
 
+        // An owl's eyes find the floor and the walls with no light on them.
+        // What the looter is seen by is another matter: `no_light_on_looter`.
+        let owl = self.owl_reach();
+        if owl > 0 {
+            fov::field_of_view((here.x, here.y), owl, opaque, |x, y| {
+                if let Some(i) = index(x, y) {
+                    if !self.arcane_dark(GridPos::new(here.level, x, y)) {
+                        visible[i] = true;
+                        light[i] = light[i].max(DIM_LIGHT);
+                    }
+                }
+            });
+        }
+
         self.necro_sight(&mut visible);
 
         // The camp is home: all of it is known, and nothing in it hides.
@@ -470,6 +486,24 @@ impl World {
         self.levels
             .get(pos.level)
             .is_some_and(|l| l.is_remembered(pos.x, pos.y))
+    }
+
+    /// Whether no light falls on the looter, whatever their own eyes make
+    /// of the dark.
+    pub(crate) fn no_light_on_looter(&self) -> bool {
+        let here = self.player().pos;
+        if self.sight.brightness(here) == 0 {
+            return true;
+        }
+        if self.owl_reach() == 0
+            || self.sight.brightness(here) > DIM_LIGHT
+            || self.ambient_light(here.level) > 0
+        {
+            return false;
+        }
+        let mut lit = false;
+        self.cast_lights(|cell, _| lit |= cell == here);
+        !lit
     }
 
     pub fn sight(&self) -> &Sight {

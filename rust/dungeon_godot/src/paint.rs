@@ -1096,6 +1096,17 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::SmallPot
         | K::BrightOil
         | K::SmokePot
+        | K::Vial
+        | K::PotionFlask
+        | K::EmptyVial
+        | K::SmellingSalts
+        | K::Splint
+        | K::Whetstone
+        | K::Caltrops
+        | K::WatchCandle
+        | K::ClatterPot
+        | K::Grease
+        | K::ChalkDust
         | K::GhostSalt
         | K::FlaskOfSpirits
         | K::WeakVenom

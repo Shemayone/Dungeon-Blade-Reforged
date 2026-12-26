@@ -110,7 +110,13 @@ impl World {
     /// What the looter carries without penalty, in tenths of a stone:
     /// 16 stones, and 4 more for each point of Strength and of Packing.
     pub fn carry_limit(&self) -> u32 {
-        self.player().character.carry_limit().max(0) as u32 * 10
+        let own = self.player().character.carry_limit().max(0) as u32 * 10;
+        // Whoever weighs nothing carries half as much again.
+        if self.under(crate::potions::Potion::Thistledown) {
+            own * 3 / 2
+        } else {
+            own
+        }
     }
 
     /// How far the burdened band runs, in quarters of the carry limit:
