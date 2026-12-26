@@ -1650,7 +1650,8 @@ impl Art {
             | TrapKind::RollingStone
             | TrapKind::Volley
             | TrapKind::GraveFire
-            | TrapKind::Cracked => return false,
+            | TrapKind::Cracked
+            | TrapKind::OilFlint => return false,
         };
         self.blit_sheet(c, path, state * 2 + highlight as u32, at, false)
     }

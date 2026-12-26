@@ -266,16 +266,12 @@ impl World {
             return;
         }
         let roll = self.play_rng.range(1, 100) as u32;
-        #[cfg(test)]
-        crate::survey::note(format!("wandering chance on level {level}"), self.wandering_chance(level));
         if roll > self.wandering_chance(level) {
             return;
         }
         // Whatever comes, the place settles a little after.
         self.alarm_x100[level] /= 2;
         let what = Wandering::from_roll(self.play_rng.range(1, 100) as u32);
-        #[cfg(test)]
-        crate::survey::note(format!("wandering {what:?}"), 1);
         let count = match what {
             Wandering::Creature => 1,
             Wandering::Stronger => 1,
@@ -877,11 +873,16 @@ mod tests {
             (3..=20).contains(&results),
             "{results} results in 40 checks"
         );
-        // Nothing wanders on the surface.
+        // By day the surface gives signs and nothing else.
         let mut w = World::new_demo(1);
-        w.under_turns = 49;
-        w.raise_alarm(1, &mut Vec::new());
-        assert_eq!(w.under_turns, 49);
+        w.no_wandering = false;
+        let there = w.actors.len();
+        for _ in 0..40 {
+            w.under_turns = 49;
+            w.raise_alarm(1, &mut Vec::new());
+            assert_eq!(w.under_turns, 0);
+        }
+        assert_eq!(w.actors.len(), there);
     }
 
     #[test]

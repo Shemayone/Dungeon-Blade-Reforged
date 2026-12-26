@@ -70,6 +70,8 @@ SECOND=(
   "remains remains remains 1"
   "discoveries discoveries discoveries 7"
   "roused roused roused 7"
+  "pieces pieces pieces 7"
+  "flint flint flint 7"
   "maze maze maze 7"
   "map map map 8"
   "roster roster roster 7"

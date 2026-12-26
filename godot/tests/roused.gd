@@ -16,7 +16,7 @@ static func run(test: Node) -> void:
 	await test.get_tree().create_timer(0.15).timeout
 	await test._stand_still()
 
-	for met in [["footpads", 1, KEY_4, "rival looter"], ["dead", 7, KEY_3, ""]]:
+	for met in [["footpads", 1, KEY_4, "rival looter"], ["dead", 7, KEY_3, "walker"]]:
 		game.region_line("meet %d" % met[1])
 		await test.get_tree().create_timer(0.5).timeout
 		await test._shot("01_%s_met" % met[0])

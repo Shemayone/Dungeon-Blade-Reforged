@@ -164,6 +164,7 @@ impl World {
 
     /// Sets the score of the occupied crypt: for scripted runs.
     pub fn qa_stir(&mut self, level: u32) {
+        self.no_wandering = false;
         if let Some(zone) = self.occupied_cairn() {
             self.cairns.zones.entry(zone).or_default().level = level.min(100);
         }
@@ -406,9 +407,7 @@ impl World {
     fn who_answers(&self, zone: u16) -> Vec<(usize, u32)> {
         let r = rules();
         let tier = self.cairn_tier(zone);
-        let custom = self
-            .burial_profile_at(self.player().pos)
-            .map(|p| p.kind);
+        let custom = self.burial_profile_at(self.player().pos).map(|p| p.kind);
         let lately: Vec<ActorKind> = self
             .actors
             .iter()
@@ -438,10 +437,7 @@ impl World {
         let graves: Vec<GridPos> = self
             .structures()
             .filter(|(_, s)| {
-                s.kind.is_burial()
-                    && !s.gone
-                    && s.state == OpenState::Open
-                    && s.pos.level == CRYPTS
+                s.kind.is_burial() && !s.gone && s.state == OpenState::Open && s.pos.level == CRYPTS
             })
             .map(|(_, s)| s.pos)
             .collect();
@@ -601,6 +597,7 @@ impl World {
 mod tests {
     use super::*;
     use crate::ai::State;
+    use crate::entity::EquipSlot;
     use crate::rng::Rng;
     use crate::{
         Action, ActorId, Background, Interaction, InteractionTarget, ItemKind, ItemLocation, Sound,
@@ -778,13 +775,9 @@ mod tests {
         let stone = w.spawn_structure(StructureKind::Flagstone, at(5));
         w.structures[stone.0 as usize].hidden = true;
         let torch = w
-            .spawn_item(ItemKind::Torch, ItemLocation::Ground(at(1)))
+            .spawn_item(ItemKind::Torch, ItemLocation::Equipped(EquipSlot::OffHand))
             .unwrap();
         w.items[torch.0 as usize].lit = true;
-        w.perform(Action::Interact(
-            InteractionTarget::Item(torch),
-            Interaction::Take,
-        ));
         assert_eq!(w.carried_light(), Some(torch));
         let mut seen = [false; 4];
         for seed in 0..60 {

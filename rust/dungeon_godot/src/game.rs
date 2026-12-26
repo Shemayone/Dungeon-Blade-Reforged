@@ -3020,6 +3020,29 @@ impl Game {
         got
     }
 
+    /// The great traps of the mounds, as `World::qa_piece` tells: "tread"
+    /// goes on onto the plate, and "pull" pulls the lever. For the test
+    /// scripts.
+    #[func]
+    fn piece_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        match what.as_str() {
+            "" => {}
+            "tread" | "pull" => {
+                let ask = if what == "pull" { "lever" } else { "tread" };
+                if let Some(action) = self.world.qa_piece(ask) {
+                    self.refresh_ui();
+                    self.act(action);
+                }
+            }
+            _ => {
+                self.world.qa_piece(&what);
+                self.refresh_ui();
+            }
+        }
+        GString::from(self.world.piece_line().as_str())
+    }
+
     /// Snares set, the flood, levers and the crossbows carried. For the
     /// test scripts.
     #[func]
@@ -3702,7 +3725,6 @@ impl Game {
     #[func]
     fn roused_line(&mut self, level: i64) -> GString {
         if level >= 0 {
-            self.world.no_wandering = false;
             self.world.qa_stir(level as u32);
             self.refresh_ui();
         }

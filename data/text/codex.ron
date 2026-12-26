@@ -1618,11 +1618,11 @@
                 ),
                 (
                     heading: "How rich",
-                    text: ["Offering marks are cut below the sign. A few scattered ones mean a meagre burial, a neat row a modest one, and a tally that runs on to a second stone a rich one. Half of all cairns are modest and one in five is rich. The marks are honest: a rich one holds about twice what a meagre one does, more often a great deal more, and is worth the walk past two others."],
+                    text: ["Offering marks are cut below the sign. A few scattered ones mean a meagre burial, a neat row a modest one, and a tally that runs on to a second stone a rich one. Half of all cairns are modest and one in six is rich. The marks are honest: a rich one holds about twice what a meagre one does, more often a great deal more, and is worth the walk past two others."],
                 ),
                 (
                     heading: "How it is guarded",
-                    text: ["Masons left marks for each other where they set traps. No mark means a clear way in, for about two in five. One chisel mark means some traps, and a stone marked over and over means many. A robbed cairn can carry the marks with the traps long sprung."],
+                    text: ["Masons left marks for each other where they set traps. No mark means a clear way in: about two small cairns in five, and one barrow in five. One chisel mark means some traps, and a stone marked over and over means many. A robbed cairn can carry the marks with the traps long sprung."],
                 ),
                 (
                     heading: "False graves",
@@ -1722,7 +1722,7 @@
                 (
                     heading: "When one goes off",
                     list: [
-                        "Pits: 4 damage. A spiked one does 8 more. The lidded kind shuts again overhead. Climbing out takes a while, and a looter in a pit has -2 to attack and to Defence.",
+                        "Pits: 4 damage. A pit of spears lies under a false floor and does 8 more, or 5 in graves of tier 1. The lidded kind shuts again overhead. Climbing out takes a while, and a looter in a pit has -2 to attack and to Defence.",
                         "Blades do 9, spears 7 and a crossbow 7. Three darts do 3 each and are dipped in something that takes 2 stamina, or 4 from tier 3 down. A falling block does 12 to the head and leaves rubble in the way.",
                         "Gas hangs for about 20 turns. Choking gas wears down stamina, at 3 a turn, sleeping gas puts the looter down for 30 turns, and panic gas gives 4 dread.",
                         "A slab shuts the way behind. It can be lifted or broken.",
@@ -1741,7 +1741,7 @@
             group: "Inside",
             lead: [
                 "Some traps do not go off once and have done. They go on working, or they set something going that takes a few turns to arrive. The tiles that will be struck when the looter has made the next move are hatched in red, so what counts is where one stands, not how one rolls.",
-                "They are set in straight passages one tile wide, in great barrows and in the maze, from tier 2 down, and on the ways across the chasms of the [[sunk_tombs|sunk tombs]].",
+                "They are set in straight passages one tile wide, in great barrows and in the maze, from tier 2 down, and on the ways across the chasms of the [[sunk_tombs|sunk tombs]]. Besides those, three in four barrows and great barrows hold a rolling stone, a flint and oil trap or a covered pit of spears, in any tier. Mounds that show no traps on the outside have none, and small cairns are not worth the trouble.",
             ],
             sections: [
                 (
@@ -1755,10 +1755,16 @@
                 (
                     heading: "By a plate, once",
                     list: [
-                        "A rolling stone is let go behind whoever trod on the plate and comes down the passage at three tiles a turn. It does 14 damage, and armour is no help. Get round a corner or out at the end. It is loud from the first turn to the last.",
+                        "A rolling stone is let go behind whoever trod on the plate and comes down the line at three tiles a turn, through a room if there is one on the way. It does 14 damage, and armour is no help. Step aside, get round a corner or out at the end. It is loud from the first turn to the last.",
                         "An arrow volley comes out of a stone face at the end of the line: four flights, one every second turn, 6 damage each. The first body on the line stops the arrow. So does a shield, for a looter on guard.",
+                        "A flint and oil trap lets oil out over the floor for two tiles round its plate. Three turns later a flint comes down and lights it, for 8 damage to the legs of whoever is still standing there, and the floor burns for thirty turns.",
+                        "In graves of tier 1 a plate does six tenths of its harm.",
                         "A plate that has been found can be stepped over when sneaking, with an Easy [[dodge|Dodge]] roll.",
                     ],
+                ),
+                (
+                    heading: "The lever with a flint",
+                    text: ["Every flint and oil trap has an iron lever on a wall a few steps from it, and the lever is in plain sight: whoever sees one should look at the floor. Pulled before anybody has trodden on the plate, it lets the oil go. Pulled while the oil runs, it holds the flint back. Pulled once more, it lights the oil, under whoever has walked into it."],
                 ),
                 (
                     heading: "Cracked floor",

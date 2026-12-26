@@ -737,19 +737,7 @@ impl Bot {
             }
             trip.mounds += 1;
             let tier = w.mound_info(m).map_or(1, |i| i.tier);
-            let size = w.mound_info(m).map_or(9, |i| i.size);
-            let (from, held) = (w.turn(), self.worth_held(w));
-            let hurt = w.player().health.wounds.len();
             let (burials, why) = self.delve(w);
-            #[cfg(test)]
-            {
-                use crate::survey::note;
-                note(format!("size {size}: turns below"), (w.turn() - from) as u32);
-                note(format!("size {size}: burials"), burials);
-                note(format!("size {size}: silver taken"), self.worth_held(w).saturating_sub(held));
-                note(format!("size {size}: wounds"), w.player().health.wounds.len().saturating_sub(hurt) as u32);
-                note(format!("size {size}: disturbance at the end"), w.cairns.zones.get(&(m as u16 + 1)).map_or(0, |u| u.level));
-            }
             self.say(format!(
                 "  {state:?} mound {m} tier {tier}: {burials} burials, turn {}, acts {}, funds {}, back on {:?}",
                 w.turn(),
@@ -776,13 +764,6 @@ impl Bot {
         trip.home = w.at_camp() && w.over.is_none();
         trip.haul = w.funds().saturating_sub(before) / 10;
         trip
-    }
-
-    fn worth_held(&self, w: &World) -> u32 {
-        w.carried_items().iter().filter(|i| !self.own.contains(i)).map(|i| {
-            let it = w.item(*i);
-            if it.kind == ItemKind::Coins { it.value() / 10 } else { it.value() / 20 }
-        }).sum::<u32>()
     }
 
     /// Why the looter should go home now, if they should.

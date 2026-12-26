@@ -36,6 +36,9 @@ extends Node
 ## `--scenario=stand` meets footpads and one of the dead on the map of the
 ## country, and fights them on the ground where they stand.
 ## `--scenario=roused` fills the count of a cairn and sees who gets up.
+## `--scenario=pieces` treads on the plate of a rolling stone, on that of a
+## flint and oil trap and on the cover of a pit of spears; `--scenario=flint`
+## works the lever of the oil.
 ## `--scenario=below` sits down in the lit room, leaves a body at the three
 ## skulls, talks the king of the ghouls into a letter and sees the lamplighter
 ## in camp; then has the king get up from his table, and puts the lamps out.
@@ -302,6 +305,13 @@ func _ready() -> void:
 		return
 	if scenario == "shovel":
 		await _run_shovel()
+		return
+	if scenario == "pieces" or scenario == "flint":
+		var pieces := preload("res://tests/pieces.gd")
+		if scenario == "pieces":
+			await pieces.run(self)
+		else:
+			await pieces.lever(self)
 		return
 	if scenario == "roused":
 		await preload("res://tests/roused.gd").cairn(self)

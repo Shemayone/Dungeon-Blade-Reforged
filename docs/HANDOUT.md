@@ -535,6 +535,19 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Cairns and the road, tested and mended, 26 December 2026 (no save change)
+
+Petr: "I would like to make general testing with cairns loot and random encounters." And while it was under way: "unique traps like pits filled with spears under some cover or rolling balls or flammable oil with spark lever should be in most medium or larger cairns." It was played by hand and counted (`survey.rs`: 1,048 mounds, 480 walks), and what was wrong or dull was changed.
+
+- **A cairn has more than one answer.** The count of disturbance used to stand near the top in every mound, and twelve of fourteen awakenings were the poltergeist. It fills more slowly now, murmurs at 25 and warns at 50. From 75 on the mound acts: something hidden shows itself, a stone falls, the light goes out, a voice speaks. At 100 somebody gets up, one of ten kinds, by the tier and by who is buried there, seldom the same twice running, and the dead get up beside the grave that was opened.
+- **The marks on the stone tell the truth.** Meagre, modest and rich cairns paid 32, 35 and 45 silver at the middle, so reading the marks was for nothing. They pay about 25, 40 and 70 now, and the middle of all cairns is 38 (the limit is 40). A rich tomb takes the better of two draws of its fortune and a meagre one the worse.
+- **Small cairns have eight new shapes** beside the six they had, and five kinds of trap where it was nearly always darts.
+- **Three in four barrows and great barrows hold a great trap:** a covered pit of spears, a rolling stone, or flint and oil. Before, four in ten mounds of every size had no trap at all, and a stone wanted a passage of eleven tiles, which hardly any barrow has. A stone may now cross a room (seven tiles are enough), and only one barrow in eight is built without traps. Small cairns get none of these, and the marks outside still tell the truth: a mound that shows no traps has none. `set_pieces` in `engines.rs`, numbers in `data/engines.ron`.
+- **Flint and oil is new.** A plate lets oil out over the floor for two tiles round. Three turns later the flint comes down. The iron lever on the wall is in plain sight and is the way to notice it: it holds the flint back while the oil runs, lights what was held back, and lets the whole of it go under somebody else. In tier 1 a plate does six tenths of its harm, because a first expedition goes there.
+- **Thirty-four signs were written and never shown,** for the maze, the open moor and the night. Each place gives its own now.
+- **Nobody was ever fought on the road and nobody ever died there.** Footpads, a pack and the walking dead can be stood up to, on the ground of that hexagon. Six meetings are new: the king's men who want a share of grave goods, bearers with a coffin, a hurt digger, a peddler, a procession of the dead, a stranger's fire. A long way there and back has 2.2 meetings where it had 1.8.
+- **Owed:** nothing. Petr has not said how it plays.
+
 ### The burglars out on the moor, 26 December 2026 (save version 91)
 
 Petr: "Wandering npcs at cairns need some more depth, some will be digging between cairns. Some will explore cairns or dig their entrance." Until now one passer walked up and down before every fourth mound and that was all they did.

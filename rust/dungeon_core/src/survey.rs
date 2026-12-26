@@ -125,7 +125,7 @@ fn tell(name: &str, worlds: &[World], size: u8) {
     let mut guards = Vec::new();
     let mut guarded = 0;
     let mut traps = Vec::new();
-    let mut trapped = 0;
+    let (mut trapped, mut great) = (0, 0);
     let mut stands = Vec::new();
     let mut best: Vec<(u32, String)> = Vec::new();
     let mut by_wealth: BTreeMap<String, Vec<u32>> = BTreeMap::new();
@@ -155,10 +155,16 @@ fn tell(name: &str, worlds: &[World], size: u8) {
             }
             let p = w.burial_profile_at(*mouth);
             if let Some(p) = p {
-                by_wealth.entry(format!("{:?}", p.wealth)).or_default().push(sum);
+                by_wealth
+                    .entry(format!("{:?}", p.wealth))
+                    .or_default()
+                    .push(sum);
                 decoys += usize::from(p.decoy.is_some());
             }
-            by_rank.entry(format!("{:?}", info.rank)).or_default().push(sum);
+            by_rank
+                .entry(format!("{:?}", info.rank))
+                .or_default()
+                .push(sum);
             graves.push(
                 w.structures
                     .iter()
@@ -189,6 +195,10 @@ fn tell(name: &str, worlds: &[World], size: u8) {
                 .map(|t| format!("{:?}", t.kind))
                 .collect();
             trapped += usize::from(!armed.is_empty());
+            great += usize::from(w.traps().iter().any(|t| {
+                let here = t.pos.level == CRYPTS && w.zone_at(t.pos) == zone;
+                here && t.is_armed() && t.kind.is_set_piece()
+            }));
             traps.extend(armed);
             rooms.extend(
                 w.rooms()
@@ -204,7 +214,7 @@ fn tell(name: &str, worlds: &[World], size: u8) {
         }
     }
     line("states", count(states.iter().cloned()), states.len());
-    println!("mounds not robbed {opened}; with nothing at all {bare}; false graves {decoys}; hidden flagstones {secrets}; guarded {guarded}; trapped {trapped}");
+    println!("mounds not robbed {opened}; with nothing at all {bare}; false graves {decoys}; hidden flagstones {secrets}; guarded {guarded}; trapped {trapped}, {great} of them by a great trap");
     spread("silver at the fence", worth);
     spread("things", things);
     spread("graves", graves);
@@ -253,7 +263,7 @@ thread_local! {
 }
 
 /// Marks that something happened, and how much of it.
-pub(crate) fn note(what: impl Into<String>, n: u32) {
+fn note(what: impl Into<String>, n: u32) {
     TALLY.with(|t| t.borrow_mut().entry(what.into()).or_default().push(n));
 }
 
@@ -265,30 +275,7 @@ fn tallied() {
     });
 }
 
-/// What a greedy looter meets in the cairns, trip after trip.
-#[test]
-#[ignore = "prints a survey"]
-fn what_happens_in_cairns() {
-    use crate::Background as B;
-    for seed in 0..env("SEEDS", 6) {
-        for b in [B::Warrior, B::Thief] {
-            let c = crate::campaign::play(300 + seed, b, env("TRIPS", 8) as usize);
-            note("trips", c.trips.len() as u32);
-            note("deaths", c.deaths.len() as u32);
-            for (_, how) in &c.deaths {
-                note(format!("death: {how}"), 1);
-            }
-            for t in &c.trips {
-                note(format!("why: {}", t.why), 1);
-                note("haul", t.haul);
-                note("mounds a trip", t.mounds);
-            }
-        }
-    }
-    tallied();
-}
-
-/// What is met on the way to the fields and back, and what comes of it.
+/// What is met on the way to a near, a middle and a far field, and back.
 #[test]
 #[ignore = "prints a survey"]
 fn what_the_road_brings() {
@@ -326,17 +313,36 @@ fn what_the_road_brings() {
                     }
                     drop(events);
                     while let Some(m) = w.country.met {
-                        note(format!("{ring} met {:?}{}", m.trouble, if m.night { " night" } else { "" }), 1);
+                        note(
+                            format!(
+                                "{ring} met {:?}{}",
+                                m.trouble,
+                                if m.night { " night" } else { "" }
+                            ),
+                            1,
+                        );
                         if last == Some(m.trouble) {
                             note(format!("{ring} same as the last one"), 1);
                         }
                         last = Some(m.trouble);
                         leg += 1;
-                        let (wounds, funds, dread) = (w.player().health.wounds.len(), w.funds(), w.player().dread);
+                        let (wounds, funds, dread) =
+                            (w.player().health.wounds.len(), w.funds(), w.player().dread);
                         w.perform(Action::AnswerRoad(0));
-                        note(format!("after {:?}: wounds", m.trouble), (w.player().health.wounds.len() - wounds.min(w.player().health.wounds.len())) as u32);
-                        note(format!("after {:?}: silver lost", m.trouble), funds.saturating_sub(w.funds()) / 10);
-                        note(format!("after {:?}: dread", m.trouble), (w.player().dread - dread).max(0) as u32);
+                        note(
+                            format!("after {:?}: wounds", m.trouble),
+                            (w.player().health.wounds.len()
+                                - wounds.min(w.player().health.wounds.len()))
+                                as u32,
+                        );
+                        note(
+                            format!("after {:?}: silver lost", m.trouble),
+                            funds.saturating_sub(w.funds()) / 10,
+                        );
+                        note(
+                            format!("after {:?}: dread", m.trouble),
+                            (w.player().dread - dread).max(0) as u32,
+                        );
                     }
                 }
                 note(format!("{ring} leg turns"), (w.turn() - from) as u32);

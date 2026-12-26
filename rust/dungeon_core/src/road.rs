@@ -651,7 +651,10 @@ impl World {
             (Trouble::Chain, "skirt") => {
                 *turns += r.bier;
                 if self.trail_check(Skill::Stealth, hard, events) {
-                    say(events, &ends["unseen"].replace("{duration}", &duration(r.bier)));
+                    say(
+                        events,
+                        &ends["unseen"].replace("{duration}", &duration(r.bier)),
+                    );
                 } else {
                     say(events, &ends["seen"]);
                     self.last_harm = "the king's men".into();
@@ -663,11 +666,15 @@ impl World {
                     say(events, &t.chain.pass);
                 } else {
                     // Talk that fails is dearer than an open pack.
-                    let share = (self.kings_share() * 2).max(self.road_toll()).min(self.purse());
+                    let share = (self.kings_share() * 2)
+                        .max(self.road_toll())
+                        .min(self.purse());
                     if share > 0 && self.pay(share, events) {
                         say(
                             events,
-                            &t.chain.fail.replace("{silver}", &crate::camp::silver(share)),
+                            &t.chain
+                                .fail
+                                .replace("{silver}", &crate::camp::silver(share)),
                         );
                     } else {
                         say(events, &ends["nothing"]);
@@ -753,8 +760,8 @@ impl World {
                     match self.hear_of_place() {
                         Some(line) => say(events, line),
                         None => {
-                            let silver = self.play_rng.range(1, 6) as u32
-                                * crate::country::map().drowned;
+                            let silver =
+                                self.play_rng.range(1, 6) as u32 * crate::country::map().drowned;
                             say(
                                 events,
                                 &ends["left"].replace("{silver}", &silver.to_string()),
@@ -1470,10 +1477,12 @@ mod tests {
             }
             let came = w.actors().filter(|(_, a)| a.alive).count() > actors;
             let told = events.iter().any(|e| matches!(e, Event::Message(_)));
-            came || told
+            (came, told)
         };
-        assert!(run(true), "a hundred checks by night and nothing");
-        assert!(!run(false), "the day is quiet on the surface");
+        assert!(run(true).0, "a hundred checks by night and nothing");
+        let (came, told) = run(false);
+        assert!(!came, "nothing comes over the barrows by day");
+        assert!(told, "but the field gives a sign now and then");
     }
 
     #[test]

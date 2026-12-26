@@ -58,6 +58,7 @@ struct Rules {
     /// How often the tomb's fortune is drawn, by its marks.
     draws: Vec<u32>,
     hazards: Vec<(Hazards, u32)>,
+    barrow_hazards: Vec<(Hazards, u32)>,
     guarded: usize,
     thick: usize,
     extra_traps: Vec<(TrapKind, u32)>,
@@ -141,7 +142,13 @@ pub(crate) fn prepare(
     let r = rules();
     let kind = pick(customs, &r.customs[info.rank as usize].1);
     let wealth = pick(customs, &r.wealth);
-    let mut density = pick(hazards, &r.hazards);
+    // Whoever raised more than a cairn had something to keep.
+    let odds = if info.size == 0 {
+        &r.hazards
+    } else {
+        &r.barrow_hazards
+    };
+    let mut density = pick(hazards, odds);
     if !traps_armed {
         density = Hazards::Clear;
     }

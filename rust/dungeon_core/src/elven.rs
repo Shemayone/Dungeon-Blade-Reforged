@@ -756,13 +756,16 @@ impl World {
 
     fn step_by(&self, to: GridPos) -> Option<GridPos> {
         let free = |p: &GridPos| self.is_passable(*p) && self.actor_at(*p).is_none();
-        crate::Dir8::ALL
-            .into_iter()
-            .map(|d| {
+        let beside = || {
+            crate::Dir8::ALL.into_iter().map(|d| {
                 let (x, y) = d.delta();
                 to.offset(x, y)
             })
-            .find(free)
+        };
+        // Dry ground first: what is poured out in water is gone.
+        beside()
+            .find(|p| free(p) && !self.standing_water(*p))
+            .or_else(|| beside().find(free))
             .or(Some(to).filter(free))
     }
 
@@ -1107,8 +1110,12 @@ mod tests {
         let mut w = asked();
         w.qa_elven("cup").unwrap();
         let (cup, here) = (cup(&w), w.player().pos);
-        w.perform(Action::Liquid(LiquidAction::Pour(cup)));
-        assert_eq!(w.blood_bonus(here), Some(rules().elven.pool_bonus));
+        let told = w.perform(Action::Liquid(LiquidAction::Pour(cup)));
+        assert_eq!(
+            w.blood_bonus(here),
+            Some(rules().elven.pool_bonus),
+            "{told:?}"
+        );
         w.consume_blood(here);
         w.elven_settle(&mut Vec::new());
         assert!(w.elven.field.pools.is_empty());
