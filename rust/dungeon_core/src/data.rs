@@ -16,6 +16,7 @@ use serde::Deserialize;
 
 use crate::actor::ActorKind;
 use crate::background::{Background, KitPlace};
+use crate::clothes::{Dye, Wear};
 use crate::combat::{CreatureStats, WeaponStats};
 use crate::entity::{Condition, EquipSlot, GemKind, ItemCategory, ItemKind, Make, Material};
 use crate::loot::{Good, Lying, Rank, TombState};
@@ -78,8 +79,14 @@ pub struct ItemDef {
     pub wears: bool,
     #[serde(default)]
     pub weapon: Option<WeaponStats>,
+    /// What it stops, and where.
     #[serde(default)]
-    pub armour: Option<(Location, i32)>,
+    pub armour: Vec<(Location, i32)>,
+    #[serde(default)]
+    pub worn: Wear,
+    /// The one metal it is ever made of.
+    #[serde(default)]
+    pub metal: Option<Material>,
     #[serde(default)]
     pub shield: i32,
 }
@@ -138,6 +145,12 @@ pub struct BackgroundDef {
     pub attributes: Vec<(Attribute, u8)>,
     pub skills: Vec<(Skill, u8)>,
     pub kit: Vec<(ItemKind, KitPlace)>,
+    /// Common gear they go without.
+    #[serde(default)]
+    pub without: Vec<ItemKind>,
+    /// The colour of their clothes, and of their cloak and hood.
+    #[serde(default)]
+    pub cloth: (Dye, Dye),
     /// The purse a new looter reaches camp with.
     pub silver: u32,
 }
@@ -326,8 +339,8 @@ impl GameData {
             if d.size.0 == 0 || d.size.1 == 0 || d.size.0 > 4 || d.size.1 > 4 {
                 return bad("has a size outside 1 to 4 cells a side");
             }
-            if d.weight > 120 {
-                return bad("weighs more than twelve stones");
+            if d.weight > 160 {
+                return bad("weighs more than sixteen stones");
             }
             if d.bundle == 0 || d.stack == 0 || d.bundle > d.stack.max(d.bundle) {
                 return bad("has a bundle or stack of zero");
@@ -345,10 +358,13 @@ impl GameData {
                     return bad("is a weapon without damage or speed");
                 }
             }
-            if let Some((_, stops)) = d.armour {
-                if stops < 1 || d.slots.is_empty() {
-                    return bad("is armour that stops nothing or cannot be worn");
-                }
+            if d.armour.iter().any(|(_, stops)| *stops < 1)
+                || (!d.armour.is_empty() && d.slots.is_empty())
+            {
+                return bad("is armour that stops nothing or cannot be worn");
+            }
+            if d.metal.is_some() && !d.wears {
+                return bad("is of a metal that does not wear");
             }
         }
 

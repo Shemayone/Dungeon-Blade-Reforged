@@ -3,7 +3,7 @@
 use crate::action::Action;
 use crate::actor::{Actor, ActorId, ActorKind};
 use crate::ai::{Heard, Mind, State};
-use crate::background::{common_kit, Background, KitPlace};
+use crate::background::{Background, KitPlace};
 use crate::check::{self, CheckResult, Difficulty, Modifier};
 use crate::combat::AttackRoll;
 use crate::container::{Container, ContainerId};
@@ -372,6 +372,7 @@ pub struct World<
     Works = crate::engines::Engines,
     Pales = crate::palisade::Palisade,
     Diggers = crate::wanderers::Wanderers,
+    Appearance = crate::look::Looks,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -688,6 +689,8 @@ pub struct World<
     /// What the burglars out on this field have done on this visit
     /// (`wanderers.rs`).
     pub(crate) wanderers: Diggers,
+    /// What the looter looks like (`look.rs`). It goes with them.
+    pub(crate) looks: Appearance,
 }
 
 impl World {
@@ -843,6 +846,7 @@ impl World {
             engines: Default::default(),
             pales: Default::default(),
             wanderers: Default::default(),
+            looks: Default::default(),
         }
     }
 
@@ -949,20 +953,17 @@ impl World {
 
         // The pack first, so there is somewhere to put things; then the
         // background's gear, which takes a slot before common gear does.
-        let own = background.map(|b| b.kit()).unwrap_or_default();
-        let (bags, rest): (Vec<_>, Vec<_>) = common_kit()
-            .iter()
-            .partition(|(kind, _)| *kind == ItemKind::Bag);
-        for (kind, place) in bags.into_iter().chain(own).chain(rest) {
+        w.looks.own = crate::look::Look::of(background);
+        for (kind, place) in crate::background::whole_kit(background) {
             let location = match place {
-                KitPlace::Worn(slot) => ItemLocation::Equipped(*slot),
+                KitPlace::Worn(slot) => ItemLocation::Equipped(slot),
                 KitPlace::Pack => match w.player_bag() {
                     Some(bag) => ItemLocation::Container(bag),
                     None => ItemLocation::Ground(w.player().pos),
                 },
             };
-            // A knight's mail has seen better days.
-            let quality = if *kind == ItemKind::ChainmailCoat {
+            // The metal that a new looter wears has seen better days.
+            let quality = if kind.is_metal_armour() {
                 Quality {
                     condition: crate::entity::Condition::Damaged,
                     ..Quality::PLAIN
@@ -970,8 +971,9 @@ impl World {
             } else {
                 Quality::PLAIN
             };
-            w.spawn_item_with(*kind, location, quality);
+            w.spawn_item_with(kind, location, quality);
         }
+        w.dye_the_kit();
 
         // A new looter has made no bargains yet, but for the sorcerer,
         // who made one before they came: a mark, and the rite it bought.
@@ -1500,7 +1502,7 @@ impl World {
             ItemLocation::Gone => return None,
         }
         let container = self.new_container(kind.container_size());
-        let quality = kind.has_quality().then_some(quality);
+        let quality = kind.has_quality().then(|| kind.cast(quality));
         // A scroll has one rite on it, settled by which scroll it is and
         // how deep a place it lies in.
         let rite = (kind == ItemKind::Scroll).then(|| {
@@ -1521,6 +1523,9 @@ impl World {
             };
             blank.fuel =
                 crate::spells::Spell::on_scroll(id, at.map_or(1, |p| self.tier_at(p))) as u32;
+        }
+        if let Some(dye) = self.cloth_colour(id, kind) {
+            blank.fuel = dye as u32;
         }
         self.items.push(Item {
             location,

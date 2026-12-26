@@ -23,6 +23,8 @@ RAMPS = {
     "skin": "1e0c12 3d181c 662a24 934630 bd6a3c dd965a f3c186 ffe6b8",
     "tan": "190b0f 34151a 552520 7d3c29 a65a35 c98249 e6ae70 fad9a4",
     "pale": "22131f 44283a 6f4654 9c6c6c c4978a e2bfa6 f6dfc6 fff6e6",
+    "brown": "14080a 2a1412 45231b 663827 8a5236 b07449 d49d69 f0ca98",
+    "dark": "0d0709 1b0f10 2e1a18 472a22 633d2e 83573f 9f7353 be926c",
     "bone": "18110f 33271f 57452f 806944 aa8f5e cdb585 e8d7ac fbf4d8",
     "leather": "120a0c 241113 3d1f18 5b3221 7e4a2c a36a3c c8925a e6bd85",
     "fur": "0f0a0d 1f1516 35251f 50392b 6f523a 937150 b8966e dcc09a",
@@ -43,6 +45,11 @@ RAMPS = {
     "blue": "0a0c18 141a30 202c4e 30457a 47659c 6b8dba 9dbad6 d8e6f0",
     "umber": "140809 26110f 40201a 5e3324 804a30 a56a44 ca9264 eec493",
     "blond": "24100c 4a2412 7c4518 b0742a d6a040 efc767 fbe59a fff9d8",
+    "dye": "150a13 310e23 551440 7f1e5c ab2f78 cf5593 ea8ab4 fcc6da",
+    "wool": "150e0b 2a1c14 45301f 634730 846142 a68059 c8a57b e6cca6",
+    "copper": "1c0806 3d120a 6e210f a03a16 cb5a22 e8843c f7b066 ffdca0",
+    "ash": "0f0d12 1f1c23 34303a 4d4852 6d6771 8f8990 b4aeb0 d8d3d0",
+    "white": "26232c 47434f 6d6976 95919c b7b4bb d3d1d3 eae8e6 fffdf8",
     "ivory": "1e1418 40302f 6b5449 977a63 bfa384 dfc8a6 f4e6c8 fffbea",
     "hesk": "0b1224 14263f 1f3f63 375e82 508aab 74b9d1 a8e4ee f5ffff",
     "bronzed": "08181f 0f2a32 17404b 256069 438c8a 64bdaf 9debcf f4fffb",
@@ -449,6 +456,7 @@ class Fig:
             for x in range(1, 34):
                 if live[y, x] and not solid[y, x - 1] and MATS[top[y, x]] in cold and idx[y, x] < 3:
                     out[y, x, :3] = RAMPS["hair"][cold[MATS[top[y, x]]]]
+        self.edge = np.zeros((N, N), bool)    # the outline alone
         for y in range(N):
             for x in range(N):
                 if solid[y, x] or self.in_hole(x, y - (n % 6 in (2, 3))):
@@ -461,4 +469,5 @@ class Fig:
                             best = c
                 if best is not None:
                     out[y, x] = (*best, 255)
+                    self.edge[y, x] = True
         return Image.fromarray(out, "RGBA")

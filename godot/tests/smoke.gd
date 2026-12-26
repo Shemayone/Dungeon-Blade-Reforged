@@ -181,6 +181,9 @@ func _ready() -> void:
 	if scenario == "wanderers":
 		await preload("res://tests/wanderers.gd").run(self)
 		return
+	if scenario == "clothes":
+		await preload("res://tests/clothes.gd").run(self)
+		return
 	if scenario == "camp_life":
 		await preload("res://tests/camp_life.gd").run(self)
 		return
@@ -763,15 +766,15 @@ func _run_pack() -> void:
 	_alone()
 	game.hud_line("fill")
 	await _key(KEY_I)
-	await _click(71, 207)
+	await _click(67, 416)
 	if not game.qa_pack(false).ends_with("/ dagger"):
 		return _fail("click selects the main hand: " + game.qa_pack(false))
 	await _key(KEY_TAB)
-	if not game.qa_pack(false).ends_with("/ leather cap"):
+	if not game.qa_pack(false).ends_with("/ wool hood"):
 		return _fail("Tab takes focus from a stationary pointer: " + game.qa_pack(false))
 	await _key(KEY_TAB, true)
 	await _shot("65_worn_and_carried")
-	var hand := Vector2(71, 207)
+	var hand := Vector2(67, 416)
 	var free := Vector2(493, 255)
 	await _pack_drag(hand, free, true)
 	if not game.hud_line("").contains("main dagger") or game.screen_line() != "pack":
@@ -782,7 +785,7 @@ func _run_pack() -> void:
 	await _pack_drag(free, hand)
 	if not game.hud_line("").contains("main dagger"):
 		return _fail("dragging back readies the dagger")
-	await _double_click(71, 207)
+	await _double_click(67, 416)
 	if not game.hud_line("").contains("main none"):
 		return _fail("a double click stows the dagger")
 	await _key(KEY_ENTER)
@@ -1031,7 +1034,7 @@ func _run_context() -> void:
 	if game.context_line() != "" or game.screen_line() != "pack":
 		return _fail("Escape puts only the menu away")
 	# With the mouse, on what is worn.
-	await _click(71, 207, MOUSE_BUTTON_RIGHT)
+	await _click(67, 416, MOUSE_BUTTON_RIGHT)
 	if not game.context_line().contains("Put it in the bag"):
 		return _fail("a right click opens the dagger's menu: " + game.context_line())
 	await _shot("483_a_dagger_in_hand")
@@ -1097,7 +1100,7 @@ func _run_context() -> void:
 	await _click(int(icon.x), int(icon.y))
 	if not game.status_line("").contains("list true"):
 		return _fail("an icon opens the list over the pack: " + game.status_line(""))
-	await _click(71, 207, MOUSE_BUTTON_RIGHT)
+	await _click(67, 416, MOUSE_BUTTON_RIGHT)
 	if game.context_line() != "" or not game.status_line("").contains("list false"):
 		return _fail("a click beside the list only closes it: " + game.context_line())
 	if game.screen_line() != "pack":
@@ -5885,8 +5888,8 @@ func _run_hud() -> void:
 	await _shot("473_bars_hands_and_minimap")
 	var dress: String = game.dress_line()
 	print("dressed: ", dress)
-	if not dress.begins_with("thief_bare") or not dress.contains("held_dagger"):
-		return _fail("the thief is drawn bare with the dagger in hand: " + dress)
+	if not dress.begins_with("~man_") or not dress.contains("held_dagger"):
+		return _fail("the thief is laid together with the dagger in hand: " + dress)
 	await _key(KEY_1)
 	await _key(KEY_KP_5)
 	line = game.hud_line("")

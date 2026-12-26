@@ -11,8 +11,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use dungeon_core::below::Dweller;
 use dungeon_core::bushcraft::Raised;
+use dungeon_core::clothes::Dye;
 use dungeon_core::gate::Fallen;
 use dungeon_core::jobs::Sought;
+use dungeon_core::look::Look;
 use dungeon_core::spots::Spot;
 use dungeon_core::wildlife::Carcass;
 use dungeon_core::{
@@ -23,8 +25,10 @@ use godot::classes::{AtlasTexture, CanvasItem, ResourceLoader, Texture2D};
 use godot::prelude::*;
 
 use crate::crypt::Style;
+use crate::figure::{Sheet, MADE};
 use crate::flora::{worn_look, worn_square, Worn};
 use crate::paint::TILE;
+use crate::wardrobe::{cloth, recoloured, WOOL};
 
 /// File stem and width of one frame in pixels.
 const SPRITES: &[(&str, f32)] = &[
@@ -70,6 +74,10 @@ pub struct Art {
     /// it, loaded the first time each is wanted. `None` is "looked, and
     /// there is no such file".
     sheets: RefCell<HashMap<String, Option<Gd<Texture2D>>>>,
+    /// The sheets that figures are laid together from, and the figures
+    /// (`figure.rs`).
+    pub(crate) parts: RefCell<HashMap<String, Sheet>>,
+    pub(crate) figures: RefCell<HashMap<String, Sheet>>,
 }
 
 /// The file name the art set uses for a thing: its name with spaces and
@@ -697,6 +705,8 @@ impl Art {
         Self {
             sprites,
             sheets: RefCell::default(),
+            parts: RefCell::default(),
+            figures: RefCell::default(),
         }
     }
 
@@ -745,6 +755,27 @@ impl Art {
     fn stored(&self, full: &str) -> Option<Gd<Texture2D>> {
         if let Some(known) = self.sheets.borrow().get(full) {
             return known.clone();
+        }
+        if full.contains(MADE) {
+            let texture = full
+                .strip_prefix("res://art/heroic/")
+                .and_then(|p| p.strip_suffix(".png"))
+                .and_then(|p| self.made(p));
+            self.sheets
+                .borrow_mut()
+                .insert(full.to_string(), texture.clone());
+            return texture;
+        }
+        // `items/robe_inv@red.png` is `items/robe_inv.png` in red.
+        if let Some((plain, dye)) = full.strip_suffix(".png").and_then(|p| p.split_once('@')) {
+            let texture = self.stored(&format!("{plain}.png")).and_then(|t| {
+                let dye = Dye::ALL.into_iter().find(|d| d.name() == dye)?;
+                recoloured(&t, &[(&WOOL, cloth(dye))])
+            });
+            self.sheets
+                .borrow_mut()
+                .insert(full.to_string(), texture.clone());
+            return texture;
         }
         let texture = if ResourceLoader::singleton().exists(full) {
             try_load::<Texture2D>(full).ok()
@@ -841,7 +872,10 @@ impl Art {
         let look = figure.strip_suffix("_bare").unwrap_or(figure);
         for (n, layer) in sheets.iter().enumerate() {
             let own = format!("{look}_{layer}");
-            let name = if n > 0 && self.new_sheet(&format!("player/{own}_d")).is_some() {
+            let name = if n > 0
+                && !look.starts_with(MADE)
+                && self.new_sheet(&format!("player/{own}_d")).is_some()
+            {
                 own.as_str()
             } else {
                 layer
@@ -1119,8 +1153,12 @@ impl Art {
         let tint = Color::from_rgba(0.96, 1., 1., alpha);
         if let Some(bg) = ghost.background.filter(|_| ghost.pose == 0) {
             let shade = Color::from_rgba(0.47, 0.59, 1., alpha * 0.76);
-            let bare =
-                self.blit_sheet_tinted(c, "player/whisperer_fallen", bg as u32, at, mirror, tint);
+            let look = crate::figure::in_kit(&Look::of(Some(bg)), Some(bg));
+            let bare = if look.starts_with(MADE) {
+                self.blit_sheet_tinted(c, &format!("player/{look}_d"), 0, at, mirror, shade)
+            } else {
+                self.blit_sheet_tinted(c, "player/whisperer_fallen", bg as u32, at, mirror, tint)
+            };
             if let Some(layer) = ghost.weapon.and_then(|k| crate::game::held_sheet(k, false)) {
                 let (sheet, mirrored) = self.sided(&format!("player/held_{layer}"), !mirror);
                 self.blit_sheet_tinted(c, &sheet, 0, at, mirrored, shade);
@@ -1704,7 +1742,10 @@ impl Art {
                 return made;
             }
         }
-        format!("items/{plain}{ending}")
+        match item.dye() {
+            Some(dye) => format!("items/{plain}{ending}@{}", dye.name()),
+            None => format!("items/{plain}{ending}"),
+        }
     }
 
     pub fn ground_item(
@@ -1852,7 +1893,7 @@ impl Art {
         for layer in layers {
             // The new armour and helms are cut to each looter.
             let own = format!("{look}_{layer}");
-            if self.new_sheet(&format!("player/{own}_d")).is_some() {
+            if !look.starts_with(MADE) && self.new_sheet(&format!("player/{own}_d")).is_some() {
                 draw(c, &own);
             } else {
                 draw(c, layer);
@@ -1862,16 +1903,15 @@ impl Art {
     }
 
     /// The field's idle strip, also used to preview the chosen looter.
-    pub fn player_preview(
-        &self,
-        background: Option<dungeon_core::Background>,
-    ) -> Option<Gd<Texture2D>> {
-        let slug = background.map_or_else(|| "wanderer".into(), background_slug);
-        self.sheet(&format!("player/{slug}_d"))
+    pub fn player_preview(&self, look: &str) -> Option<Gd<Texture2D>> {
+        self.sheet(&format!("player/{look}_d"))
     }
 
     /// The portrait of a background, for the creation screen.
     pub fn portrait(&self, c: &mut Gd<CanvasItem>, look: &str, dest: Rect2) -> bool {
+        if look.starts_with(MADE) {
+            return self.face(c, look, dest);
+        }
         let Some(texture) = self.sheet(&format!("player/{look}_portrait")) else {
             return false;
         };
@@ -1968,55 +2008,25 @@ mod every_kind_has_a_picture {
         Some((at(16)?, at(20)?))
     }
 
-    /// The new figures stand in for the old ones sheet by sheet, so one
-    /// that is missing would show an old looter in the middle of a blow.
+    /// What is held has the frames it had in the old style. The figures that
+    /// hold it are laid together (`figure.rs`).
     #[test]
-    fn every_looter_sheet_is_there_in_the_new_style() {
+    fn everything_that_is_held_is_there_in_the_new_style() {
         let mut names: Vec<String> = Vec::new();
-        for folder in ["player", "camp"] {
-            for file in std::fs::read_dir(art().join(folder)).expect("no folder") {
-                let file = file.expect("unreadable").file_name();
-                let Some(name) = file.to_str().and_then(|f| f.strip_suffix(".png")) else {
-                    continue;
-                };
-                // Portraits are Petr's own; the game mirrors the new
-                // figures instead of keeping a sheet for each side.
-                let figure = match folder {
-                    "player" => !name.ends_with("_portrait") && !name.ends_with("_a"),
-                    // Hired hands sit there too, and keep their old look.
-                    _ => {
-                        name == "customers"
-                            || name
-                                .strip_prefix("seated_")
-                                .is_some_and(|n| LOOKS.contains(&n))
-                    }
-                };
-                if figure {
-                    names.push(format!("{folder}/{name}"));
-                }
+        for file in std::fs::read_dir(art().join("player")).expect("no folder") {
+            let file = file.expect("unreadable").file_name();
+            let Some(name) = file.to_str().and_then(|f| f.strip_suffix(".png")) else {
+                continue;
+            };
+            // The game mirrors what looks right instead of keeping both.
+            let held = name.starts_with("held_") || name.starts_with("off_");
+            if held && !name.ends_with("_a") {
+                names.push(format!("player/{name}"));
             }
         }
-        assert!(names.len() > 90, "only {} sheets found", names.len());
-        let mut wrong = Vec::new();
-        for name in names {
-            let old = size(&name);
-            let worn = name.starts_with("player/armour_") || name.starts_with("player/helm_");
-            let new = if worn {
-                // Cut to each looter's own figure.
-                let kind = &name["player/".len()..];
-                LOOKS
-                    .iter()
-                    .map(|look| format!("heroic/player/{look}_{kind}"))
-                    .collect()
-            } else {
-                vec![format!("heroic/{name}")]
-            };
-            wrong.extend(
-                new.into_iter()
-                    .filter(|n| size(n).is_none() || size(n) != old),
-            );
-        }
-        assert!(wrong.is_empty(), "missing or of another size: {wrong:?}");
+        assert!(names.len() > 60, "only {} sheets found", names.len());
+        names.retain(|n| size(n).is_none() || size(&format!("heroic/{n}")) != size(n));
+        assert!(names.is_empty(), "missing or of another size: {names:?}");
     }
 
     /// The people and creatures in the new style have the frames of the old.
@@ -2037,19 +2047,6 @@ mod every_kind_has_a_picture {
         }
         assert!(found >= 61, "only {found} drawn");
     }
-
-    const LOOKS: [&str; 10] = [
-        "thief",
-        "ranger",
-        "warrior",
-        "knight",
-        "barbarian",
-        "mage",
-        "sorcerer",
-        "gravedigger",
-        "necromancer",
-        "wanderer",
-    ];
 
     #[test]
     fn every_item_and_gem_has_a_picture() {

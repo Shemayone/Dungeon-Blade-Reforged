@@ -5,18 +5,22 @@
 `camp/diggers.png` has four frames of 64 pixels for every class, in the
 order of `players.NAMES`: the spade sunk, the spade lifted with earth on
 it, the pick raised and the pick brought down. The figures are the bare ones
-of `heroes_build.py`, so that has to be run first.
+of `players.py`, for the old art style. In the new one the game bends the
+looter's own figure over in the same way, and lays `tools()` on it
+(`DIGGING` in the front end's `figure.rs`).
 
 `surface/pits.png` has eight frames: a pit at four depths with its heap
 beside it, one of the day before, and three heaps from an entrance.
 """
 import math
 import random
+from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 from players import NAMES
 
+ART = Path(__file__).resolve().parents[2] / "godot" / "art"
 INK = "#150f1c"
 WOOD, OAK, SHINE = "#7d4a2c", "#b0713c", "#e0a35c"
 IRON, STEEL, GLINT = "#4d5a70", "#9fb0c0", "#eef4f2"
@@ -31,8 +35,7 @@ def strip(frames):
 
 
 def figure(name, sheet):
-    from heroes_build import OUT
-    with Image.open(OUT / f"player/{name}_bare_{sheet}.png") as im:
+    with Image.open(ART / f"player/{name}_bare_{sheet}.png") as im:
         return im.convert("RGBA").crop((0, 0, 64, 64))
 
 
@@ -99,7 +102,9 @@ def fist(im, figure_, box):
 
 def digging(name, n):
     r = random.Random(40 + n)
-    if n in (0, 3):
+    if name is None:
+        body = Image.new("RGBA", (64, 64))
+    elif n in (0, 3):
         body = leaning(figure(name, "act"), .16, 4)
     else:
         body = figure(name, "d" if n == 1 else "act")
@@ -121,6 +126,11 @@ def digging(name, n):
         clods(d, r, 58, 56, 4, 5)
         fist(im, body, (47, 22, 55, 30))
     return im
+
+
+def tools():
+    """The four beats with nobody at them."""
+    return strip([digging(None, n) for n in range(4)])
 
 
 def blob(r, x, y, a, b, rough=.16, n=26):

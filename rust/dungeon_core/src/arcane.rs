@@ -934,11 +934,12 @@ impl World {
                     self.items[id.0 as usize].lit = true
                 }
                 Scroll | ArcaneSpellbook | BloodSpellbook | NecromancySpellbook | SpellScroll
-                | Plank | BurialCloth | Rope | PartedRope | Bandage | LinenTunic | LinenBoots
-                | BogHerbs | Woundwort | Vervain | Monkshood | PineResin | Bow | HornBow
-                | LongBow | Quarterstaff | Arrows | Bolts | Sling | Wax => {
+                | Plank | BurialCloth | Rope | PartedRope | Bandage | BogHerbs | Woundwort
+                | Vervain | Monkshood | PineResin | Bow | HornBow | LongBow | Quarterstaff
+                | Arrows | Bolts | Sling | Wax => {
                     self.destroy_item(id);
                 }
+                kind if kind.worn().cloth => self.destroy_item(id),
                 _ => continue,
             }
             say(events, words().burn.replace("{thing}", &name));
@@ -1033,17 +1034,17 @@ impl World {
     fn metal_armour(&self, id: ActorId) -> bool {
         // Creatures have a single armour rating instead of kit slots.
         // Shells, stone, and spirits do not count as worn metal.
-        self.actor(id).equipment.iter().flatten().any(|&item| {
-            matches!(
-                self.item(item).kind,
-                ItemKind::ChainmailCoat | ItemKind::ChainmailCoif | ItemKind::ChainmailLegs
-            )
-        }) || self.combat_stats(id).is_some_and(|s| {
-            s.armour > 0
-                && !s.traits.shell
-                && !s.traits.stone
-                && matches!(s.family, Family::Living | Family::Risen)
-        })
+        self.actor(id)
+            .equipment
+            .iter()
+            .flatten()
+            .any(|&item| self.item(item).kind.is_metal_armour())
+            || self.combat_stats(id).is_some_and(|s| {
+                s.armour > 0
+                    && !s.traits.shell
+                    && !s.traits.stone
+                    && matches!(s.family, Family::Living | Family::Risen)
+            })
     }
 
     /// Build the complete chain before anyone falls or spills blood.

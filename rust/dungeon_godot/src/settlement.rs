@@ -1,6 +1,7 @@
 //! The camp is drawn on the same square grid as its terrain and people.
 use crate::{
-    art::{background_slug, Art, Pose},
+    art::{Art, Pose},
+    figure,
     paint::TILE,
 };
 use dungeon_core::{
@@ -59,7 +60,9 @@ impl Art {
                 continue;
             }
             let frame = beat.wrapping_add(i as u32);
-            if self.at_work(c, &walker, frame) {
+            let who = world.walker_name(walker.route);
+            let look = figure::named(world, &who, Some(walker.background));
+            if self.at_work(c, &walker, &look, frame) {
                 continue;
             }
             if walker.activity == Activity::Walking {
@@ -68,7 +71,7 @@ impl Art {
                     at(p.x, p.y),
                     walker.facing_right,
                     frame,
-                    Some(&background_slug(walker.background)),
+                    Some(&look),
                     Pose::Idle,
                 );
             } else {
@@ -77,10 +80,10 @@ impl Art {
                 } else {
                     2
                 };
-                self.blit_sheet(
+                self.customer(
                     c,
-                    "camp/customers",
-                    walker.background as u32 * 6 + pair + (frame / 3) % 2,
+                    (&look, walker.background),
+                    pair + (frame / 3) % 2,
                     at(p.x, p.y),
                     !walker.facing_right,
                 );
@@ -90,10 +93,12 @@ impl Art {
             for sleeper in world.camp_sleepers() {
                 let p = sleeper.pos;
                 let frame = beat.wrapping_add(sleeper.route as u32);
-                self.blit_sheet(
+                let who = world.walker_name(sleeper.route);
+                let look = figure::named(world, &who, Some(sleeper.background));
+                self.customer(
                     c,
-                    "camp/customers",
-                    sleeper.background as u32 * 6 + 4 + (frame / 4) % 2,
+                    (&look, sleeper.background),
+                    4 + (frame / 4) % 2,
                     at(p.x, p.y),
                     false,
                 );
@@ -101,11 +106,27 @@ impl Art {
         }
     }
 
+    /// Somebody with a mug (from frame 0), with a skin (2) or in bed (4).
+    fn customer(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        (look, background): (&str, dungeon_core::Background),
+        frame: u32,
+        at: Vector2,
+        left: bool,
+    ) {
+        if look.starts_with(figure::MADE) {
+            self.blit_sheet(c, &format!("camp/customer_{look}"), frame, at, left);
+        } else {
+            let row = background as u32 * 6;
+            self.blit_sheet(c, "camp/customers", row + frame, at, left);
+        }
+    }
+
     /// Somebody out on a burial field with a tool or a torch in hand, or
     /// sitting down. False for those who are only passing.
-    fn at_work(&self, c: &mut Gd<CanvasItem>, w: &CampWalker, frame: u32) -> bool {
+    fn at_work(&self, c: &mut Gd<CanvasItem>, w: &CampWalker, look: &str, frame: u32) -> bool {
         let (p, left) = (at(w.pos.x, w.pos.y), !w.facing_right);
-        let look = background_slug(w.background);
         // Two beats bent over it, one to lift or to draw back.
         let swing = u32::from((frame / 2) % 3 == 2);
         let does = match w.activity {
@@ -113,22 +134,21 @@ impl Art {
             Activity::Walking if w.pos.level == 1 => Activity::Search,
             does => does,
         };
+        let (sheet, first) = if look.starts_with(figure::MADE) {
+            (format!("camp/digger_{look}"), 0)
+        } else {
+            ("camp/diggers".to_string(), w.background as u32 * 4)
+        };
+        let bare = crate::game::bare(look);
         match does {
-            Activity::Dig | Activity::Unearth => {
-                self.blit_sheet(c, "camp/diggers", w.background as u32 * 4 + swing, p, left)
-            }
-            Activity::Break => {
-                let blow = 3 - swing;
-                self.blit_sheet(c, "camp/diggers", w.background as u32 * 4 + blow, p, left)
-            }
+            Activity::Dig | Activity::Unearth => self.blit_sheet(c, &sheet, first + swing, p, left),
+            Activity::Break => self.blit_sheet(c, &sheet, first + 3 - swing, p, left),
             Activity::Carry => {
                 // Both hands are on the sack.
-                let bare = format!("{look}_bare");
                 self.player_dressed(c, p, w.facing_right, frame, &[&bare], Pose::Idle);
                 self.blit_sheet(c, "camp/life", 0, p, left)
             }
             Activity::Ready | Activity::Search | Activity::Wary => {
-                let bare = format!("{look}_bare");
                 let sheets = [bare.as_str(), "held_torch"];
                 self.player_dressed(c, p, w.facing_right, frame, &sheets, Pose::Idle)
             }
@@ -301,7 +321,8 @@ impl Art {
 
     /// Somebody on a bench.
     fn sitter(&self, c: &mut Gd<CanvasItem>, name: &str, at: Vector2, beat: u32, left: bool) {
-        self.blit_sheet(c, &format!("camp/seated_{name}"), (beat / 3) % 2, at, left);
+        let look = figure::person(name, at.x.to_bits() as u64);
+        self.blit_sheet(c, &format!("camp/seated_{look}"), (beat / 3) % 2, at, left);
     }
 
     /// The tables before the alehouse, and who has a mug in front of them at
@@ -378,7 +399,7 @@ impl Art {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::art::background_slug;
     use dungeon_core::Background;
 
     /// How many frames of 64 pixels a sheet holds, from its PNG header.

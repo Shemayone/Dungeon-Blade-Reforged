@@ -99,6 +99,11 @@ pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
     if let Some(kind) = in_hand {
         world.qa_arm(kind)?;
     }
+    if case == "axe" {
+        // Bare arms, so that a blow is not turned into a graze and there is
+        // the breath left for a second move.
+        world.qa_dress("bare, hide kilt, fur boots");
+    }
     if case == "strife" {
         world.spawn_gang(here.offset(2, 0), 3)?;
     }

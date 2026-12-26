@@ -98,9 +98,12 @@ fn price(b: Background, kind: ActorKind) -> f64 {
     let dodge = c.attribute(Attribute::Agility) as i32 + c.skill(Skill::Dodge) as i32;
     let defence = 6 + dodge.max(attack + weapon.parry) + worn(&|k| k.shield_bonus());
     let mail = |at: Location| {
-        worn(&|k| match k.armour() {
-            Some((place, stops)) if place == at => stops,
-            _ => 0,
+        worn(&|k| {
+            k.armour()
+                .iter()
+                .filter(|(p, _)| *p == at)
+                .map(|(_, n)| n)
+                .sum()
         })
     };
     let mut hurt = 0.0;

@@ -3071,7 +3071,9 @@ mod tests {
         let scroll_of = |w: &World| w.carried_scrolls()[0];
         // Learned: the scroll is used up.
         let mut w = world(Background::Sorcerer);
-        let (scroll, what) = scroll_of(&w);
+        let (scroll, _) = scroll_of(&w);
+        let what = RiteId::CorpseLight;
+        w.items[scroll.0 as usize].rite = Some(what);
         assert!(w
             .rite_rows()
             .iter()

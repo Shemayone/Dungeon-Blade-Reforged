@@ -5,7 +5,7 @@ use dungeon_core::{ActorId, ActorKind, GridPos, Scenery as Feature, StructureKin
 use godot::classes::{CanvasItem, INode2D, Node2D};
 use godot::prelude::*;
 
-use crate::art::{background_slug, Pose, WYRM_TILES};
+use crate::art::{Pose, WYRM_TILES};
 use crate::game::Game;
 use crate::paint::TILE;
 
@@ -103,31 +103,15 @@ impl INode2D for Shadows {
                 let at = at + game.seat();
                 // A single silhouette. Projecting each piece of armour would
                 // multiply opacity anywhere the clothing overlaps the body.
-                let look = world.background().map(background_slug);
-                let name = look.as_deref().unwrap_or("wanderer");
+                let look = crate::figure::of_player(world);
+                let bare = crate::game::bare(&look);
                 let frame = (game.anim_time * 6.) as u32;
+                let (c, right, pose) = (&mut canvas, figure.right, figure.pose);
+                let sheets = [bare.as_str()];
                 if game.mount().is_some() {
-                    let bare = format!("{name}_bare");
-                    let (c, right) = (&mut canvas, figure.right);
-                    let look = [bare.as_str()];
-                    game.art
-                        .player_seated(c, at, right, frame, &look, figure.pose);
-                } else if !game.art.player_dressed(
-                    &mut canvas,
-                    at,
-                    figure.right,
-                    frame,
-                    &[&format!("{name}_bare")],
-                    figure.pose,
-                ) {
-                    game.art.player(
-                        &mut canvas,
-                        at,
-                        figure.right,
-                        frame,
-                        Some(name),
-                        figure.pose,
-                    );
+                    game.art.player_seated(c, at, right, frame, &sheets, pose);
+                } else if !game.art.player_dressed(c, at, right, frame, &sheets, pose) {
+                    game.art.player(c, at, right, frame, Some(&look), pose);
                 }
             } else {
                 game.creature_sprite(&mut canvas, id, &figure, at);
