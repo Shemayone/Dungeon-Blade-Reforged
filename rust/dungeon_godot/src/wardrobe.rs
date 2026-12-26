@@ -3,6 +3,7 @@
 //! the place of another.
 
 use dungeon_core::clothes::Dye;
+use dungeon_core::look::{HairColour, Skin};
 use godot::classes::{Image, ImageTexture, Texture2D};
 use godot::prelude::*;
 
@@ -27,12 +28,91 @@ const VIOLET: Ramp = [
 const UMBER: Ramp = [
     0x140809, 0x26110f, 0x40201a, 0x5e3324, 0x804a30, 0xa56a44, 0xca9264, 0xeec493,
 ];
-const BLACK: Ramp = [
+pub const BLACK: Ramp = [
     0x09070c, 0x110d15, 0x1c1722, 0x2b2431, 0x3f3745, 0x5a5160, 0x7b7380, 0xa8a0a6,
 ];
-const STEEL: Ramp = [
+pub const STEEL: Ramp = [
     0x0f0f17, 0x20212e, 0x363a4c, 0x555c70, 0x7c8496, 0xa7aeb8, 0xd2d6d6, 0xfbf8ec,
 ];
+
+/// What the sheets of a figure have in the place of its skin, of its hair and
+/// of dyed cloth.
+pub const SKIN: Ramp = [
+    0x1e0c12, 0x3d181c, 0x662a24, 0x934630, 0xbd6a3c, 0xdd965a, 0xf3c186, 0xffe6b8,
+];
+const PALE: Ramp = [
+    0x22131f, 0x44283a, 0x6f4654, 0x9c6c6c, 0xc4978a, 0xe2bfa6, 0xf6dfc6, 0xfff6e6,
+];
+const TAN: Ramp = [
+    0x190b0f, 0x34151a, 0x552520, 0x7d3c29, 0xa65a35, 0xc98249, 0xe6ae70, 0xfad9a4,
+];
+const BROWN: Ramp = [
+    0x14080a, 0x2a1412, 0x45231b, 0x663827, 0x8a5236, 0xb07449, 0xd49d69, 0xf0ca98,
+];
+const DARK: Ramp = [
+    0x0d0709, 0x1b0f10, 0x2e1a18, 0x472a22, 0x633d2e, 0x83573f, 0xa87c5b, 0xd0aa84,
+];
+pub const HAIR: Ramp = [
+    0x07060c, 0x0d0c16, 0x161626, 0x24263b, 0x383c57, 0x555c7a, 0x7d86a2, 0xb0bacb,
+];
+const AUBURN: Ramp = [
+    0x150708, 0x2d0d0c, 0x4b1710, 0x712716, 0x9b401f, 0xc4642f, 0xe4934d, 0xfbc684,
+];
+const COPPER: Ramp = [
+    0x1c0806, 0x3d120a, 0x6e210f, 0xa03a16, 0xcb5a22, 0xe8843c, 0xf7b066, 0xffdca0,
+];
+const BLOND: Ramp = [
+    0x24100c, 0x4a2412, 0x7c4518, 0xb0742a, 0xd6a040, 0xefc767, 0xfbe59a, 0xfff9d8,
+];
+const ASH: Ramp = [
+    0x0f0d12, 0x1f1c23, 0x34303a, 0x4d4852, 0x6d6771, 0x8f8990, 0xb4aeb0, 0xd8d3d0,
+];
+const WHITE: Ramp = [
+    0x26232c, 0x47434f, 0x6d6976, 0x95919c, 0xb7b4bb, 0xd3d1d3, 0xeae8e6, 0xfffdf8,
+];
+pub const DYE: Ramp = [
+    0x150a13, 0x310e23, 0x551440, 0x7f1e5c, 0xab2f78, 0xcf5593, 0xea8ab4, 0xfcc6da,
+];
+/// What things are made of, for the legs of one who sits.
+pub const BRONZE: Ramp = [
+    0x1f0d0c, 0x432010, 0x704014, 0xa0661e, 0xcb922e, 0xebbd4a, 0xfbe08a, 0xfff8d2,
+];
+pub const LEATHER: Ramp = [
+    0x120a0c, 0x241113, 0x3d1f18, 0x5b3221, 0x7e4a2c, 0xa36a3c, 0xc8925a, 0xe6bd85,
+];
+pub const FUR: Ramp = [
+    0x0f0a0d, 0x1f1516, 0x35251f, 0x50392b, 0x6f523a, 0x937150, 0xb8966e, 0xdcc09a,
+];
+pub const BONE: Ramp = [
+    0x18110f, 0x33271f, 0x57452f, 0x806944, 0xaa8f5e, 0xcdb585, 0xe8d7ac, 0xfbf4d8,
+];
+pub const IRON: Ramp = [
+    0x0a0910, 0x14131c, 0x23232f, 0x383a49, 0x555866, 0x787c89, 0xa4a8ae, 0xd8dad6,
+];
+/// The one ink of the eyes on the sheets.
+pub const EYES: u32 = 0x3f8fb0;
+
+pub fn skin(skin: Skin) -> &'static Ramp {
+    match skin {
+        Skin::Pale => &PALE,
+        Skin::Fair => &SKIN,
+        Skin::Tan => &TAN,
+        Skin::Brown => &BROWN,
+        Skin::Dark => &DARK,
+    }
+}
+
+pub fn hair(colour: HairColour) -> &'static Ramp {
+    match colour {
+        HairColour::Black => &HAIR,
+        HairColour::Brown => &UMBER,
+        HairColour::Auburn => &AUBURN,
+        HairColour::Red => &COPPER,
+        HairColour::Blond => &BLOND,
+        HairColour::Grey => &ASH,
+        HairColour::White => &WHITE,
+    }
+}
 
 pub fn cloth(dye: Dye) -> &'static Ramp {
     match dye {
@@ -93,6 +173,23 @@ mod tests {
             ("umber", UMBER),
             ("black", BLACK),
             ("steel", STEEL),
+            ("skin", SKIN),
+            ("pale", PALE),
+            ("tan", TAN),
+            ("brown", BROWN),
+            ("dark", DARK),
+            ("hair", HAIR),
+            ("auburn", AUBURN),
+            ("copper", COPPER),
+            ("blond", BLOND),
+            ("ash", ASH),
+            ("white", WHITE),
+            ("dye", DYE),
+            ("gold", BRONZE),
+            ("leather", LEATHER),
+            ("fur", FUR),
+            ("bone", BONE),
+            ("iron", IRON),
         ] {
             let inks: Vec<String> = ramp.iter().map(|c| format!("{c:06x}")).collect();
             let row = format!("\"{name}\": \"{}\"", inks.join(" "));

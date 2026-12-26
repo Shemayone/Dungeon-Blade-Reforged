@@ -19,6 +19,7 @@ from pathlib import Path
 
 import bodies
 import garments
+import grubstake
 import heroes
 import numpy as np
 from heroes import Fig, Kit
@@ -63,6 +64,8 @@ def on_each(fn):
 
 
 def jobs():
+    yield "seat", ("whole", seat)
+    yield "counter", ("whole", counter)
     yield "skin_trunk", ("each", bodies.trunk)
     yield "skin_arms", ("each", bodies.arms)
     for face in bodies.MEN + bodies.WOMEN:
@@ -79,8 +82,41 @@ def jobs():
             yield f"{kind}_{plane}", ("wear", kind, plane)
 
 
+def seat():
+    """At a table: a log, and the legs of whoever sits on it, which go over
+    the figure cut off at the hips. The thighs are in the ramp `dye` and the
+    shins and feet in `skin`, for the game to put in what is worn there."""
+    base, legs = Fig(2), Fig(3)
+    base.limb("log", [(16, 50, 7.4), (38, 51, 7.4)], "leather", bias=-.10)
+    base.lump("end", 37, 51, 5.4, 7, "fur", bias=.05)
+    base.lump("ring", 37.4, 51, 3, 4.2, "leather", bias=.1)
+    for part, d, y, b in (("far", 3, 44, -.06), ("near", 0, 46.6, .03)):
+        legs.limb(part, [(28 + d, y, 4.6), (37 + d, y - .6, 4), (43.4 + d, y + .6, 3.2)], "dye", bias=b)
+        legs.limb(part, [(43.4 + d, y + .6, 3.2), (43.6 + d, y + 6, 2.9), (43 + d, 57.4 - d / 2, 2)], "skin", (part,), bias=b)
+        heroes.shoe(legs, part + "f", 43 + d, 58.4 - d / 2, "skin", b, 6)
+    return strip([base.done(), legs.done()])
+
+
+def counter():
+    """What goes over somebody at a counter: two beats with a mug, two with
+    a skin, and two of the blanket in a bed."""
+    none = Image.new("RGBA", (64, 64))
+    return strip([grubstake.customer("wanderer", activity, beat, none)
+                  for activity in ("mug", "skin", "sleep") for beat in range(2)])
+
+
+def strip(frames):
+    out = Image.new("RGBA", (64 * len(frames), 64))
+    for i, frame in enumerate(frames):
+        out.paste(frame, (64 * i, 0))
+    return out
+
+
 def make(job):
     name, (how, fn, *rest) = job
+    if how == "whole":
+        fn().save(OUT / f"{name}.png")
+        return name, True
     if how == "each":
         im = on_each(fn)
     elif how == "wear":

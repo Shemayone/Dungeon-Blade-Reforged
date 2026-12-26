@@ -53,6 +53,7 @@ fn reply_lift(page: &Dialogue) -> f32 {
 
 fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
     let area = rect(55., 361. - lift, 192., 192.);
+    let mut looter = String::new();
     let face = match d.portrait {
         Portrait::Guide(_) => "portraits/radnar".into(),
         Portrait::Fighter => "portraits/varashi".into(),
@@ -74,16 +75,23 @@ fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
         Portrait::Sorceress => "portraits/ysveth".to_string(),
         Portrait::Trader(t) => format!("portraits/{}", t.person().id),
         Portrait::Villager(who) => format!("portraits/{}", format!("{who:?}").to_lowercase()),
-        Portrait::Looter(bg) => format!(
-            "player/{}_portrait",
-            bg.map_or_else(|| "wanderer".into(), crate::art::background_slug)
-        ),
+        Portrait::Looter(bg) => {
+            let own = d.name == game.world.player().name;
+            looter = if own {
+                crate::figure::of_player(&game.world)
+            } else {
+                crate::figure::named(&game.world, &d.name, bg)
+            };
+            String::new()
+        }
     };
     let frame = area.grow(8.);
     let mid = frame.center();
     p.c.draw_rect(frame, CLARET);
     p.c.draw_circle(mid, 89., Color::from_rgba8(128, 40, 59, 255));
-    if let Some(texture) = game.art.sheet(&face) {
+    if !looter.is_empty() {
+        game.art.portrait(&mut p.c, &looter, area);
+    } else if let Some(texture) = game.art.sheet(&face) {
         if let Portrait::Ghost(_, stage) = d.portrait {
             let side = texture.get_height() as f32;
             p.c.draw_texture_rect_region(&texture, area, rect(side * stage as f32, 0., side, side));

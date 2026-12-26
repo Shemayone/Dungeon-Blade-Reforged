@@ -1848,7 +1848,7 @@ mod tests {
         for kind in ItemKind::ALL {
             let def = kind.def();
             assert!(!def.name.is_empty());
-            assert!(def.weight <= 120, "{kind:?}");
+            assert!(def.weight <= 160, "{kind:?}");
             assert_eq!(def.price == 0, kind.is_artifact(), "{kind:?}");
         }
         assert_eq!(ItemKind::ChainmailCoat.weight(), 120);

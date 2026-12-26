@@ -2261,9 +2261,11 @@ mod tests {
         assert_eq!(w.player().stamina, w.player().character.stamina_pool());
         assert_eq!(worn(&w, EquipSlot::MainHand), Some(ItemKind::Sword));
         assert_eq!(worn(&w, EquipSlot::OffHand), Some(ItemKind::Shield));
-        // The mail takes the place of the common tunic.
+        // The mail goes over the common tunic, and a surcoat over that.
         assert_eq!(worn(&w, EquipSlot::Body), Some(ItemKind::ChainmailCoat));
-        assert_eq!(worn(&w, EquipSlot::Feet), Some(ItemKind::Sandals));
+        assert_eq!(worn(&w, EquipSlot::Under), Some(ItemKind::LinenTunic));
+        assert_eq!(worn(&w, EquipSlot::Over), Some(ItemKind::Surcoat));
+        assert_eq!(worn(&w, EquipSlot::Feet), Some(ItemKind::LeatherBoots));
         let torches = carried_kinds(&w)
             .iter()
             .filter(|k| **k == ItemKind::Torch)
@@ -2285,7 +2287,9 @@ mod tests {
         // No background: the common kit and nothing in the hands.
         let w = World::new_practice(3, "Nobody", crate::rules::Character::default(), None);
         assert_eq!(worn(&w, EquipSlot::MainHand), None);
-        assert_eq!(worn(&w, EquipSlot::Body), Some(ItemKind::LinenTunic));
+        assert_eq!(worn(&w, EquipSlot::Body), None);
+        assert_eq!(worn(&w, EquipSlot::Under), Some(ItemKind::LinenTunic));
+        assert_eq!(worn(&w, EquipSlot::Feet), Some(ItemKind::Sandals));
         assert!(w.player_bag().is_some());
     }
 

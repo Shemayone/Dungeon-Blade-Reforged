@@ -324,6 +324,14 @@ def main(args):
     legs = Image.new("RGBA", (SIDE * len(DRESSED), SIDE))
     for k, dress in enumerate(DRESSED):
         legs.paste(rider(*dress).done(), (SIDE * k, 0))
+    # The leg of a looter with a body of their own (`looters_build.py`): in
+    # trousers and in a robe, for the game to put into colours.
+    own = Image.new("RGBA", (SIDE * 2, SIDE))
+    for k, robe in enumerate((False, True)):
+        own.paste(rider("dye", "dye" if robe else "skin", robe).done(), (SIDE * k, 0))
+    own.save(wildlife.OUT.parent / "heroic" / "looter" / "rider.png")
+    if "--leg" in args:
+        return
     sheets = {
         "horse": sheet(HORSE, False), "horse_packed": sheet(HORSE, True),
         "mule": sheet(MULE, False), "mule_packed": sheet(MULE, True),

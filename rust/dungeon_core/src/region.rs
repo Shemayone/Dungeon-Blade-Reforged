@@ -453,7 +453,7 @@ pub struct Traveller {
     /// Horses and mules, their bags as numbers of the parcel.
     stable: crate::beasts::Stable,
     pales: crate::palisade::Palisade,
-    look: crate::look::Look,
+    looks: crate::look::Looks,
     /// The ground they left, as [`World::here_slot`] numbers it.
     slot: u16,
 }
@@ -953,7 +953,7 @@ impl World {
             kennel: std::mem::take(&mut self.kennel),
             stable,
             pales: self.pales.clone(),
-            look: self.look,
+            looks: self.looks.clone(),
             slot: self.here_slot(),
         }
     }
@@ -1053,7 +1053,7 @@ impl World {
             ..t.camp
         };
         self.pales = t.pales;
-        self.look = t.look;
+        self.looks = t.looks;
         self.palisade_turn();
         self.seat_old_hands();
         let stones = std::mem::take(&mut self.lore.stones);

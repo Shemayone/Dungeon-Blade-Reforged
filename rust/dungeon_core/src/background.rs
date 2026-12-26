@@ -33,6 +33,24 @@ pub fn common_kit() -> &'static [(ItemKind, KitPlace)] {
     &crate::data::data().backgrounds.common_kit
 }
 
+/// All that a looter of this background sets out with, the bag first. The
+/// background's own gear takes a slot before common gear does.
+pub fn whole_kit(background: Option<Background>) -> Vec<(ItemKind, KitPlace)> {
+    let own = background.map(|b| b.kit()).unwrap_or_default();
+    let without = background.map_or(&[][..], |b| &b.def().without);
+    let (bags, rest): (Vec<_>, Vec<_>) = common_kit()
+        .iter()
+        .partition(|(kind, _)| *kind == ItemKind::Bag);
+    let mut kit: Vec<(ItemKind, KitPlace)> = Vec::new();
+    for &(kind, place) in bags.into_iter().chain(own).chain(rest) {
+        let taken = |k: &(ItemKind, KitPlace)| k.1 == place && place != KitPlace::Pack;
+        if !without.contains(&kind) && !kit.iter().any(taken) {
+            kit.push((kind, place));
+        }
+    }
+    kit
+}
+
 impl Background {
     pub const ALL: [Background; 9] = [
         Self::Thief,

@@ -314,7 +314,7 @@ impl World {
         }
     }
 
-    pub(crate) fn walker_name(&self, route: usize) -> String {
+    pub fn walker_name(&self, route: usize) -> String {
         let mut rng = crate::rng::Rng::new(self.street_seed() ^ route as u64);
         crate::faction::pick(&mut rng, &crate::text::text().living_given)
     }

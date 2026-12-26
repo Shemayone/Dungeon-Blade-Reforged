@@ -8,8 +8,9 @@ use dungeon_core::GridPos;
 use godot::classes::CanvasItem;
 use godot::prelude::*;
 
-use crate::art::{background_slug, Pose};
+use crate::art::Pose;
 use crate::dog::{pixel, DogView};
+use crate::figure;
 use crate::game::{dress, Game};
 use crate::paint::TILE;
 
@@ -181,23 +182,22 @@ impl Game {
             return;
         };
         self.art_of_beast(canvas, i, beast, at, right);
-        let look = self
-            .world
-            .background()
-            .map_or("wanderer".to_string(), background_slug);
-        let (base, layers) = dress(&self.world, &look);
-        let base = base.unwrap_or(look.clone());
+        let look = figure::of_player(&self.world);
+        let (base, layers) = dress(&self.world);
         let sheets: Vec<&str> = std::iter::once(base.as_str())
             .chain(layers.iter().map(String::as_str))
             .collect();
         let (seat, frame) = (self.seat(), (self.anim_time * 6.) as u32);
         self.art
             .player_seated(canvas, at + seat, right, frame, &sheets, pose);
-        let mail = layers.iter().any(|l| l == "armour_mail");
-        let leg = leg_of(&look, mail);
-        let bob = Vector2::new(0., seat.y + SEAT);
-        self.art
-            .blit_large(canvas, "creatures/rider", leg, at + bob, !right);
+        let at = at + Vector2::new(0., seat.y + SEAT);
+        let (sheet, leg) = if look.starts_with(figure::MADE) {
+            (format!("creatures/rider_{look}"), 0)
+        } else {
+            let mail = layers.iter().any(|l| l == "armour_mail");
+            ("creatures/rider".to_string(), leg_of(&look, mail))
+        };
+        self.art.blit_large(canvas, &sheet, leg, at, !right);
     }
 
     pub(crate) fn draw_beasts(&self, canvas: &mut Gd<CanvasItem>, open_country: bool) {
@@ -216,7 +216,7 @@ impl Game {
     }
 }
 
-/// The frame of `creatures/rider.png` with a looter's own leg (`DRESSED` in
+/// The frame of `creatures/rider.png` with a painted looter's own leg (`DRESSED` in
 /// the painter).
 fn leg_of(look: &str, mail: bool) -> u32 {
     match look {

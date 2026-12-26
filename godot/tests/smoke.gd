@@ -170,6 +170,9 @@ func _ready() -> void:
 	if scenario == "cup":
 		await preload("res://tests/cup.gd").run(self)
 		return
+	if scenario == "clothes":
+		await preload("res://tests/clothes.gd").run(self)
+		return
 	if scenario == "camp_life":
 		await preload("res://tests/camp_life.gd").run(self)
 		return

@@ -6,7 +6,7 @@ use godot::classes::{
 use godot::global::{Key, MouseButton};
 use godot::prelude::*;
 
-use crate::art::{background_slug, Art, Pose};
+use crate::art::{Art, Pose};
 use crate::front::{rect, Page, FAINT, GOLD, LIGHT, LINE, RAISED, SELECTED};
 use crate::game::{dress, Game};
 use crate::paint;
@@ -60,11 +60,25 @@ fn at_feet(world: &World) -> &[ItemId] {
         .map_or(&[], |c| &c.items)
 }
 
+/// The slots stand round the figure: what is on the head over it, clothes
+/// from the outermost in on one side, the rest on the other, the hands below.
 fn slot_rect(slot: EquipSlot) -> Rect2 {
-    let i = slot.index();
+    let (column, row) = match slot {
+        EquipSlot::Head => return rect(124., 69., CELL, CELL),
+        EquipSlot::Over => (0, 0),
+        EquipSlot::Body => (0, 1),
+        EquipSlot::Under => (0, 2),
+        EquipSlot::Arms => (0, 3),
+        EquipSlot::MainHand => (0, 4),
+        EquipSlot::Bag => (1, 0),
+        EquipSlot::Trinket => (1, 1),
+        EquipSlot::Legs => (1, 2),
+        EquipSlot::Feet => (1, 3),
+        EquipSlot::OffHand => (1, 4),
+    };
     rect(
-        38. + (i % 2) as f32 * 170.,
-        80. + (i / 2) as f32 * 67.,
+        34. + column as f32 * 180.,
+        69. + row as f32 * 55.,
         CELL,
         CELL,
     )
@@ -260,9 +274,7 @@ impl IControl for InventoryUi {
         let mut p = Page::overlay(self.to_gd().upcast());
         p.window(Rect2::new(Vector2::ZERO, size));
 
-        let look = world
-            .background()
-            .map_or_else(|| "wanderer".into(), background_slug);
+        let look = crate::figure::of_player(world);
         let face = rect(23., 17., 48., 48.);
         p.c.draw_rect(face, RAISED);
         art.portrait(&mut p.c, &look, face);
@@ -311,19 +323,17 @@ impl IControl for InventoryUi {
         p.text(BAG_ORIGIN.x, 77., &caption, 13, tone);
 
         // The same equipped layers as the figure on the map.
-        let (base, layers) = dress(world, &look);
-        if let Some(base) = base {
-            let sheets: Vec<_> = std::iter::once(base.as_str())
-                .chain(layers.iter().map(String::as_str))
-                .collect();
-            p.c.draw_set_transform_ex(Vector2::new(81., 111.))
-                .scale(Vector2::splat(4.))
-                .done();
-            art.player_dressed(&mut p.c, Vector2::ZERO, true, 0, &sheets, Pose::Idle);
-            p.c.draw_set_transform(Vector2::ZERO);
-        }
-        p.rule(100., 252., 88.);
-        p.center(rect(96., 265., 96., 21.), "Belt   1   2", 12, GOLD);
+        let (base, layers) = dress(world);
+        let sheets: Vec<_> = std::iter::once(base.as_str())
+            .chain(layers.iter().map(String::as_str))
+            .collect();
+        p.c.draw_set_transform_ex(Vector2::new(81., 120.))
+            .scale(Vector2::splat(4.))
+            .done();
+        art.player_dressed(&mut p.c, Vector2::ZERO, true, 0, &sheets, Pose::Idle);
+        p.c.draw_set_transform(Vector2::ZERO);
+        p.rule(100., 262., 88.);
+        p.center(rect(96., 267., 96., 21.), "Belt   1   2", 12, GOLD);
         let held = self.held.as_ref().map(|h| h.item);
         let spot = self.spot_at(world, storage, self.mouse);
         for slot in EquipSlot::ALL {
@@ -340,9 +350,9 @@ impl IControl for InventoryUi {
                 }
             }
             p.center(
-                rect(area.position.x - 20., area.end().y + 1., CELL + 40., 19.),
+                rect(area.position.x - 20., area.end().y, CELL + 40., 13.),
                 slot.name(),
-                12,
+                11,
                 FAINT,
             );
         }

@@ -2122,6 +2122,20 @@ pub(crate) mod tests {
         for a in w.actors.iter_mut().skip(1) {
             a.alive = false;
         }
+        // In clothes that neither warm nor chill, for the bare numbers.
+        let warm = |i: &ItemId| w.item(*i).kind.worn().warm != 0;
+        let warm: Vec<ItemId> = w
+            .player()
+            .equipment
+            .iter()
+            .flatten()
+            .copied()
+            .filter(warm)
+            .collect();
+        for item in warm {
+            w.destroy_item(item);
+        }
+        assert_eq!(w.worn_warm(), 0);
         (w, shelf)
     }
 

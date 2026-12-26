@@ -1694,7 +1694,10 @@ mod tests {
         let mut w = World::from_rows(CORRIDOR, Background::Knight, 1);
         let id = w.spawn_actor(ActorKind::Shambler, at(8, 1)).unwrap();
         let total = |w: &World| w.stealth_modifiers(id).iter().map(|m| m.value).sum::<i32>();
-        // In the dark, in a mail coat.
+        // In the dark, in a mail coat with a surcoat to muffle it.
+        assert_eq!(w.worn_loud(), 0);
+        assert_eq!(total(&w), 2);
+        w.player_mut().equipment[crate::EquipSlot::Over.index()] = None;
         assert_eq!(w.worn_loud(), 1);
         assert_eq!(total(&w), 2 - 1);
         light_up(&mut w);

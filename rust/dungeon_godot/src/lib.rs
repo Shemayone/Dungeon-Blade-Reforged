@@ -23,6 +23,7 @@ mod dialogue_ui;
 mod dog;
 mod engines;
 mod feedback;
+mod figure;
 mod flora;
 mod front;
 mod game;
@@ -53,6 +54,7 @@ mod status_ui;
 mod stonework;
 mod trade_ui;
 mod village;
+
 mod wardrobe;
 mod zoom;
 

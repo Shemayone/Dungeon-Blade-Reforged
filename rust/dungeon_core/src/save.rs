@@ -928,7 +928,7 @@ fn decode_world_from(bytes: &[u8], dir: Option<&Path>) -> Result<World, SaveErro
     }
     if header.version < LAYERS {
         world.sort_layers();
-        world.look = crate::look::Look::of(world.background());
+        world.looks.own = crate::look::Look::of(world.background());
     }
     if header.version < 53 {
         world.restore_voice();
@@ -1288,7 +1288,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(88, crate::beasts::Stable);
     field!(89, crate::engines::Engines);
     field!(90, crate::palisade::Palisade);
-    field!(91, crate::look::Look);
+    field!(91, crate::look::Looks);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1319,7 +1319,7 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
     }
     if version < LAYERS {
         replay.start.sort_layers();
-        replay.start.look = crate::look::Look::of(replay.start.background());
+        replay.start.looks.own = crate::look::Look::of(replay.start.background());
     }
     Ok(replay)
 }
@@ -1563,7 +1563,7 @@ mod tests {
             tail.extend(postcard::to_allocvec(&w.pales).unwrap());
         }
         if version < 91 {
-            tail.extend(postcard::to_allocvec(&w.look).unwrap());
+            tail.extend(postcard::to_allocvec(&w.looks).unwrap());
         }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();

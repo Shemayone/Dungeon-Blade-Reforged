@@ -1,5 +1,6 @@
 //! The main scene node: owns the world, draws the map and handles input.
 
+use dungeon_core::look::Look;
 use dungeon_core::{bushcraft, camp_life::Deed, ritual::RitualAction, spells};
 use dungeon_core::{
     Action, ActorId, ActorKind, Background, Blow, Character, ContainerId, Dir8, Event, GridPos,
@@ -22,6 +23,7 @@ use crate::context_ui::{ContextUi, Line, Pick};
 use crate::creation_ui::CreationUi;
 use crate::dialogue_ui::DialogueUi;
 use crate::feedback::Feedback;
+use crate::figure;
 use crate::hud_ui::HudUi;
 use crate::inventory_ui::{self, InventoryUi};
 use crate::leads_ui::LeadsPage;
@@ -147,6 +149,8 @@ pub struct Game {
     retiring: bool,
     /// The world about to be made forgives a looter who goes down.
     pub(crate) forgiving_start: bool,
+    /// The look picked for the looter about to be made.
+    pub(crate) chosen_look: Option<Look>,
     /// The ring of the region the next field is made in.
     ring: String,
     /// The kind of field a lone game is made as.
@@ -253,6 +257,7 @@ impl INode2D for Game {
             lone: false,
             heir: false,
             forgiving_start: false,
+            chosen_look: None,
             retiring: false,
             ring: "near".to_string(),
             profile: "maze_field".to_string(),
@@ -835,8 +840,7 @@ impl INode2D for Game {
                         let look = self
                             .world
                             .old_hand(n)
-                            .and_then(|r| r.background)
-                            .map(crate::art::background_slug);
+                            .map(|r| figure::named(&self.world, &r.name, r.background));
                         if !self.art.old_hand(&mut canvas, at, look.as_deref()) {
                             paint::structure(&mut canvas, st, at);
                         }
@@ -3986,6 +3990,25 @@ impl Game {
         GString::from(self.world.dead_line().as_str())
     }
 
+    /// What the looter wears and looks like, for the test scripts: the
+    /// words of `World::qa_dress`.
+    #[func]
+    fn clothes_line(&mut self, what: GString) -> GString {
+        let said = self.world.qa_dress(&what.to_string());
+        self.refresh_ui();
+        GString::from(said.as_str())
+    }
+
+    /// The page of looks in character creation, for the test scripts:
+    /// "open", "random", "theirs", or a part and a step ("Hair 2").
+    #[func]
+    fn looks_line(&mut self, what: GString) -> GString {
+        let Some(creation) = &mut self.creation else {
+            return GString::new();
+        };
+        GString::from(creation.bind_mut().qa_look(&what.to_string()).as_str())
+    }
+
     /// Climbing and looking gear, for the test scripts: "" reads it, the
     /// rest as `World::qa_gear` has them.
     #[func]
@@ -4079,12 +4102,8 @@ impl Game {
     /// body, then each layer over it.
     #[func]
     fn dress_line(&self) -> GString {
-        let look = self
-            .world
-            .background()
-            .map_or("wanderer".to_string(), crate::art::background_slug);
-        let (base, layers) = dress(&self.world, &look);
-        GString::from(format!("{} {}", base.unwrap_or_default(), layers.join(" ")).trim())
+        let (base, layers) = dress(&self.world);
+        GString::from(format!("{base} {}", layers.join(" ")).trim())
     }
 
     /// Where a carried thing is shown at an open counter, on the page.
@@ -6709,8 +6728,7 @@ impl Game {
             let slug = self
                 .world
                 .fallen_risen(id)
-                .and_then(|f| f.background)
-                .map(crate::art::background_slug);
+                .map(|f| figure::named(&self.world, &f.name, f.background));
             if self.art.risen_looter(
                 canvas,
                 at,
@@ -6779,40 +6797,29 @@ impl Game {
         pose: Pose,
         beat: u32,
     ) {
-        let look = self.world.background().map(crate::art::background_slug);
+        let look = figure::of_player(&self.world);
         if self.world.seated() && self.world.death().is_none() {
-            let name = look.as_deref().unwrap_or("wanderer");
-            if self.art.blit_sheet(
-                &mut canvas,
-                &format!("camp/seated_{name}"),
-                (beat / 3) % 2,
-                at,
-                !facing_right,
-            ) {
-                return;
-            }
-        }
-        let frame = (self.anim_time * 6.0) as u32;
-        let look = look.as_deref().unwrap_or("wanderer");
-        let (mut base, mut layers) = dress(&self.world, look);
-        if self.feedback.magic.is_some() && pose == Pose::Strike {
-            base = Some(format!("{look}_bare"));
-            layers.retain(|layer| !layer.starts_with("held_"));
-        }
-        if let Some(base) = base {
-            let sheets: Vec<&str> = std::iter::once(base.as_str())
-                .chain(layers.iter().map(String::as_str))
-                .collect();
+            let sheet = format!("camp/seated_{look}");
+            let seat = (beat / 3) % 2;
             if self
                 .art
-                .player_dressed(&mut canvas, at, facing_right, frame, &sheets, pose)
+                .blit_sheet(&mut canvas, &sheet, seat, at, !facing_right)
             {
                 return;
             }
         }
-        if !self
-            .art
-            .player(&mut canvas, at, facing_right, frame, Some(look), pose)
+        let frame = (self.anim_time * 6.0) as u32;
+        let (mut base, mut layers) = dress(&self.world);
+        if self.feedback.magic.is_some() && pose == Pose::Strike {
+            base = bare(&look);
+            layers.retain(|layer| !layer.starts_with("held_"));
+        }
+        let sheets: Vec<&str> = std::iter::once(base.as_str())
+            .chain(layers.iter().map(String::as_str))
+            .collect();
+        let art = &self.art;
+        if !art.player_dressed(&mut canvas, at, facing_right, frame, &sheets, pose)
+            && !art.player(&mut canvas, at, facing_right, frame, Some(&look), pose)
         {
             paint::player(&mut canvas, at, facing_right);
         }
@@ -7235,6 +7242,7 @@ impl Game {
     /// fields, and the body where it fell.
     fn succeed(&mut self, name: &str, character: Character, background: Option<Background>) {
         let events = self.world.next_looter(name, character, background);
+        self.wear_the_look();
         self.settle_home();
         self.clear_the_ground();
         self.enter_play();
@@ -7278,6 +7286,7 @@ impl Game {
     /// The new looter takes the tent of one who retired.
     fn take_over(&mut self, name: &str, character: Character, background: Option<Background>) {
         let events = self.world.retire(name, character, background);
+        self.wear_the_look();
         self.clear_the_ground();
         self.enter_play();
         self.save_now();
@@ -7307,11 +7316,18 @@ impl Game {
         }
     }
 
+    fn wear_the_look(&mut self) {
+        if let Some(look) = self.chosen_look.take() {
+            self.world.set_look(look);
+        }
+    }
+
     /// Puts a new looter into their world and hands over the keys.
     fn arrive(&mut self, world: World, name: &str, background: Option<Background>) {
         self.world = world;
         self.world
             .set_forgiving(std::mem::take(&mut self.forgiving_start));
+        self.wear_the_look();
         // The fields of whoever was here before go with their save.
         let _ = dungeon_core::save::forget(self.save_dir());
         self.clear_the_ground();
@@ -8820,7 +8836,7 @@ impl Game {
                         let px = self.player_pixel_center();
                         if miss && self.world.shield_held() {
                             self.audio.play_at("block_shield", px, 0.0);
-                        } else if !miss && self.world.mail_worn() > 0 {
+                        } else if !miss && self.world.worn_loud() > 0 {
                             self.audio.play_at("hit_metal", px, 0.0);
                         }
                     }
@@ -8863,7 +8879,7 @@ impl Game {
                         sound_id(sound, underground)
                     };
                     self.audio.play_at(id, px, gain);
-                    if own_step && self.world.mail_worn() > 0 {
+                    if own_step && self.world.worn_loud() > 0 {
                         self.audio.play_at("mail_jingle", px, gain);
                     }
                 }
@@ -9905,12 +9921,7 @@ impl Game {
             phase: dungeon_core::light::day_phase(self.world.turn()),
             pace: m.hexes().map(|h| self.world.hex_percent(h)).collect(),
             beasts: !self.world.beasts().is_empty(),
-            face: format!(
-                "player/{}_portrait",
-                self.world
-                    .background()
-                    .map_or_else(|| "wanderer".into(), crate::art::background_slug)
-            ),
+            face: figure::of_player(&self.world),
             after: self.world.after().map(|a| a.key()),
             after_title: self.world.ending_sheet().map_or(String::new(), |s| s.title),
         }
@@ -11353,11 +11364,22 @@ fn qa_trader(who: &str) -> Option<Trader> {
     })
 }
 
-/// What the looter's figure is drawn from: the sheet of the body (the
-/// bare figure, or the plain one for a mage or sorcerer whose hand holds
-/// their flame), and the sheets of what they wear and hold over it, in
-/// the order they are laid on.
-pub(crate) fn dress(world: &World, look: &str) -> (Option<String>, Vec<String>) {
+/// The figure with nothing in its hands: the painted ones have a sheet for
+/// that, and one that is laid together never has anything.
+pub(crate) fn bare(look: &str) -> String {
+    if look.starts_with(figure::MADE) {
+        look.to_string()
+    } else {
+        format!("{look}_bare")
+    }
+}
+
+/// What the looter's figure is drawn from: the sheet of the body, dressed
+/// (`figure.rs`), and those of what is held over it. In the old art the body
+/// is the painted one of a background, and what is worn goes over it too.
+pub(crate) fn dress(world: &World) -> (String, Vec<String>) {
+    let look = figure::of_player(world);
+    let made = look.starts_with(figure::MADE);
     use dungeon_core::{EquipSlot, ItemKind as K};
     let worn = |slot: EquipSlot| world.player().equipment[slot.index()].map(|i| (i, world.item(i)));
     let main = worn(EquipSlot::MainHand);
@@ -11373,8 +11395,8 @@ pub(crate) fn dress(world: &World, look: &str) -> (Option<String>, Vec<String>) 
             _ => None,
         })
     });
-    layers.extend(coat.map(str::to_string));
-    if let Some((_, it)) = worn(EquipSlot::Head) {
+    layers.extend(coat.filter(|_| !made).map(str::to_string));
+    if let Some((_, it)) = worn(EquipSlot::Head).filter(|_| !made) {
         match it.kind {
             K::ChainmailCoif
             | K::Skullcap
@@ -11399,16 +11421,21 @@ pub(crate) fn dress(world: &World, look: &str) -> (Option<String>, Vec<String>) 
         }
     }
     let held = main.and_then(|(_, it)| held_sheet(it.kind, it.lit));
-    let flame = matches!(look, "mage" | "sorcerer") && main.is_none();
-    if flame {
-        // The plain figure has the flame in hand, and nothing else in it.
-        layers.retain(|l| !l.starts_with("held_"));
-        return (Some(look.to_string()), layers);
+    let caster = matches!(
+        world.background(),
+        Some(Background::Mage | Background::Sorcerer)
+    );
+    if caster && main.is_none() {
+        // The painted figure has the flame in hand already.
+        if made {
+            layers.push("held_flame".to_string());
+        }
+        return (look, layers);
     }
     if let Some(held) = held {
         layers.push(format!("held_{held}"));
     }
-    (Some(format!("{look}_bare")), layers)
+    (bare(&look), layers)
 }
 
 /// A log line as a looter in dread reads it back: `age` lines older than

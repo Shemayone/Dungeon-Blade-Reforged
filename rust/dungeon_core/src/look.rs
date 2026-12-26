@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::background::Background;
 use crate::clothes::Dye;
+use crate::entity::{EquipSlot, ItemKind, ItemLocation};
 use crate::rng::Rng;
 use crate::world::World;
 
@@ -128,6 +129,54 @@ impl Face {
             women
         } else {
             men
+        }
+    }
+}
+
+/// What can be picked when a looter is made, in the order it is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    Body,
+    Build,
+    Face,
+    Skin,
+    Eyes,
+    Hair,
+    HairColour,
+    Beard,
+    Mark,
+    Cloth,
+    Cloak,
+}
+
+impl Part {
+    pub const ALL: [Part; 11] = [
+        Self::Body,
+        Self::Build,
+        Self::Face,
+        Self::Skin,
+        Self::Eyes,
+        Self::Hair,
+        Self::HairColour,
+        Self::Beard,
+        Self::Mark,
+        Self::Cloth,
+        Self::Cloak,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Body => "Body",
+            Self::Build => "Build",
+            Self::Face => "Face",
+            Self::Skin => "Skin",
+            Self::Eyes => "Eyes",
+            Self::Hair => "Hair",
+            Self::HairColour => "Hair color",
+            Self::Beard => "Beard",
+            Self::Mark => "Mark",
+            Self::Cloth => "Clothes",
+            Self::Cloak => "Cloak or hood",
         }
     }
 }
@@ -323,6 +372,64 @@ impl Look {
         }
     }
 
+    /// The next choice of one part, or the one before it.
+    pub fn turn(&mut self, part: Part, step: i32) {
+        fn on<T: Copy + PartialEq>(all: &[T], now: T, step: i32) -> T {
+            let at = all.iter().position(|t| *t == now).unwrap_or(0) as i32;
+            all[(at + step).rem_euclid(all.len() as i32) as usize]
+        }
+        let woman = self.body.woman();
+        match part {
+            Part::Body => {
+                self.body = Body::of(!woman, self.body.build());
+                let at = Face::choices(woman).iter().position(|f| *f == self.face);
+                self.face = Face::choices(!woman)[at.unwrap_or(0)];
+                if !woman {
+                    self.beard = Beard::None;
+                }
+            }
+            Part::Build => {
+                let build = (self.body.build() as i32 + step).rem_euclid(3);
+                self.body = Body::of(woman, build as usize);
+            }
+            Part::Face => self.face = on(Face::choices(woman), self.face, step),
+            Part::Skin => self.skin = on(Skin::ALL, self.skin, step),
+            Part::Eyes => self.eyes = on(Eyes::ALL, self.eyes, step),
+            Part::Hair => self.hair = on(Hair::ALL, self.hair, step),
+            Part::HairColour => self.colour = on(HairColour::ALL, self.colour, step),
+            Part::Beard => self.beard = on(Beard::ALL, self.beard, step),
+            Part::Mark => self.mark = on(Mark::ALL, self.mark, step),
+            Part::Cloth => self.cloth = on(&Dye::ALL, self.cloth, step),
+            Part::Cloak => self.cloak = on(&Dye::ALL, self.cloak, step),
+        }
+    }
+
+    /// The word for what is picked of one part.
+    pub fn word(&self, part: Part) -> &'static str {
+        match part {
+            Part::Body if self.body.woman() => "Woman",
+            Part::Body => "Man",
+            Part::Build => self.body.name(),
+            Part::Face => self.face.name(),
+            Part::Skin => self.skin.name(),
+            Part::Eyes => self.eyes.name(),
+            Part::Hair => self.hair.name(),
+            Part::HairColour => self.colour.name(),
+            Part::Beard => self.beard.name(),
+            Part::Mark => self.mark.name(),
+            Part::Cloth => self.cloth.name(),
+            Part::Cloak => self.cloak.name(),
+        }
+    }
+
+    /// The colour of what they set out in.
+    pub fn dye_for(&self, slot: EquipSlot) -> Dye {
+        match slot {
+            EquipSlot::Over | EquipSlot::Head => self.cloak,
+            _ => self.cloth,
+        }
+    }
+
     /// The look of somebody else, always the same for the same number.
     pub fn stranger(number: u64, background: Option<Background>) -> Look {
         Self::roll(&mut Rng::new(number ^ 0x0100_CED0_F00D), background)
@@ -345,15 +452,90 @@ impl Look {
     }
 }
 
+/// The look of the looter in hand, and of those before them by name, who
+/// may lie in a field, walk again or sit at the fire.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Looks {
+    pub(crate) own: Look,
+    before: Vec<(String, Look)>,
+}
+
 impl World {
     pub fn look(&self) -> Look {
-        self.look
+        self.looks.own
+    }
+
+    /// The look of a looter who died or gave the barrows up, or of anybody
+    /// else by that name: always the same one.
+    pub fn look_of(&self, name: &str, background: Option<Background>) -> Look {
+        self.looks
+            .before
+            .iter()
+            .rev()
+            .find(|(n, _)| n == name)
+            .map_or_else(
+                || {
+                    let number = name.bytes().fold(0xCBF2_9CE4_8422_2325, |h: u64, b| {
+                        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3)
+                    });
+                    Look::stranger(number, background)
+                },
+                |(_, look)| *look,
+            )
+    }
+
+    /// For the test scripts: "bare" takes everything off, "look 7" is the
+    /// look of that number, "red robe, great helm" puts those on, each in
+    /// place of what was there. Says what is worn, from slot to slot.
+    pub fn qa_dress(&mut self, what: &str) -> String {
+        for word in what.split(", ").filter(|w| !w.is_empty()) {
+            if let Some(n) = word.strip_prefix("look ").and_then(|n| n.parse().ok()) {
+                self.set_look(Look::stranger(n, self.background()));
+                continue;
+            }
+            for slot in EquipSlot::ALL {
+                let hand = matches!(
+                    slot,
+                    EquipSlot::Bag | EquipSlot::MainHand | EquipSlot::OffHand
+                );
+                if word == "bare" && !hand {
+                    self.undress(slot);
+                }
+            }
+            let dye = Dye::ALL.into_iter().find(|d| word.starts_with(d.name()));
+            let plain = dye.map_or(word, |d| word[d.name().len()..].trim_start());
+            let kind = ItemKind::ALL.iter().find(|k| k.name() == plain);
+            let Some((kind, slot)) = kind.and_then(|k| Some((*k, *k.equip_slots().first()?)))
+            else {
+                continue;
+            };
+            self.undress(slot);
+            self.spawn_item(kind, ItemLocation::Equipped(slot));
+            if let (Some(id), Some(dye)) = (self.player().equipment[slot.index()], dye) {
+                self.items[id.0 as usize].fuel = dye as u32;
+            }
+        }
+        let worn = self.player().equipment.iter().flatten();
+        let names: Vec<String> = worn.map(|i| self.item(*i).display_name()).collect();
+        format!("{:?} wears {}", self.looks.own.body, names.join(", "))
+    }
+
+    fn undress(&mut self, slot: EquipSlot) {
+        if let Some(id) = self.player().equipment[slot.index()] {
+            self.destroy_item(id);
+        }
+    }
+
+    /// Before the next looter takes the place of this one.
+    pub(crate) fn remember_the_look(&mut self) {
+        let name = self.player().name.clone();
+        self.looks.before.push((name, self.looks.own));
     }
 
     /// What was picked for a looter who has just been made: their clothes
     /// take its colours.
     pub fn set_look(&mut self, look: Look) {
-        self.look = look;
+        self.looks.own = look;
         self.dye_the_kit();
     }
 }
@@ -412,9 +594,50 @@ mod tests {
             ..w.look()
         };
         w.set_look(look);
-        let coat = w.player().equipment[crate::EquipSlot::Over.index()].unwrap();
+        let coat = w.player().equipment[EquipSlot::Over.index()].unwrap();
         assert_eq!(w.item(coat).display_name(), "blue surcoat");
         let w: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
         assert_eq!(w.look(), look);
+    }
+
+    #[test]
+    fn every_part_goes_all_the_way_round() {
+        for part in Part::ALL {
+            let start = Look::of(None);
+            let mut look = start;
+            let mut seen = 0;
+            loop {
+                look.turn(part, 1);
+                seen += 1;
+                assert_eq!(
+                    Face::choices(look.body.woman()).contains(&look.face),
+                    true,
+                    "{part:?}"
+                );
+                if look == start {
+                    break;
+                }
+                assert!(seen < 20, "{part:?}");
+            }
+            assert!(seen > 1, "{part:?}");
+            look.turn(part, 1);
+            look.turn(part, -1);
+            assert_eq!(look, start, "{part:?}");
+        }
+    }
+
+    #[test]
+    fn the_look_of_the_dead_is_not_forgotten() {
+        let b = Background::Knight;
+        let mut w = World::new_practice(7, "Ysolde", b.character(), Some(b));
+        let look = Look {
+            body: Body::ManHeavy,
+            ..w.look()
+        };
+        w.set_look(look);
+        w.next_looter("Osric", Default::default(), None);
+        assert_eq!(w.look(), Look::of(None));
+        assert_eq!(w.look_of("Ysolde", Some(b)), look);
+        assert_eq!(w.look_of("Nobody", None), w.look_of("Nobody", None));
     }
 }

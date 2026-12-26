@@ -15,11 +15,11 @@ use dungeon_core::wayside::Tomb;
 use godot::classes::canvas_item::TextureFilter;
 use godot::classes::{
     CanvasItem, Control, Font, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion,
-    Texture2D,
 };
 use godot::global::{HorizontalAlignment, Key, MouseButton, MouseButtonMask};
 use godot::prelude::*;
 
+use crate::art::Art;
 use crate::front::{
     capitalised, rect, Page, FAINT, GOLD, INK, LIGHT, LINE, PAGE, RAISED, SELECTED,
 };
@@ -778,7 +778,7 @@ impl RegionUi {
             (24.0 * z).clamp(20.0, 30.0) as i32,
             GOLD,
         );
-        self.pin(&mut p, on(self.stands(data)), z, sheet(&data.face));
+        self.pin(&mut p, on(self.stands(data)), z, &game.art, &data.face);
         rose(&mut p, Vector2::new(60.0, VIEW.size.y - 60.0));
         for (area, label) in ZOOMS.iter().zip(["+", "-", &country::words().whole]) {
             let area = Rect2::new(area.position - VIEW.position, area.size);
@@ -1222,7 +1222,7 @@ impl RegionUi {
     }
 
     /// The looter: their face on a pin.
-    fn pin(&self, p: &mut Page, at: Vector2, zoom: f32, face: Option<Gd<Texture2D>>) {
+    fn pin(&self, p: &mut Page, at: Vector2, zoom: f32, art: &Art, face: &str) {
         let at = at - Vector2::new(0.0, 8.0 * zoom);
         let size = if zoom < 0.7 {
             28.0
@@ -1242,9 +1242,7 @@ impl RegionUi {
         p.c.draw_rect(area.grow(3.0), GOLD);
         p.c.draw_colored_polygon(&foot(0.0), GOLD);
         p.c.draw_rect(area, Color::from_rgba8(63, 18, 38, 255));
-        if let Some(face) = face {
-            p.c.draw_texture_rect(&face, area, false);
-        }
+        art.portrait(&mut p.c, face, area);
     }
 }
 

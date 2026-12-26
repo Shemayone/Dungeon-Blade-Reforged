@@ -23,6 +23,8 @@ RAMPS = {
     "skin": "1e0c12 3d181c 662a24 934630 bd6a3c dd965a f3c186 ffe6b8",
     "tan": "190b0f 34151a 552520 7d3c29 a65a35 c98249 e6ae70 fad9a4",
     "pale": "22131f 44283a 6f4654 9c6c6c c4978a e2bfa6 f6dfc6 fff6e6",
+    "brown": "14080a 2a1412 45231b 663827 8a5236 b07449 d49d69 f0ca98",
+    "dark": "0d0709 1b0f10 2e1a18 472a22 633d2e 83573f a87c5b d0aa84",
     "bone": "18110f 33271f 57452f 806944 aa8f5e cdb585 e8d7ac fbf4d8",
     "leather": "120a0c 241113 3d1f18 5b3221 7e4a2c a36a3c c8925a e6bd85",
     "fur": "0f0a0d 1f1516 35251f 50392b 6f523a 937150 b8966e dcc09a",

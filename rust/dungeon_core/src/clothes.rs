@@ -222,13 +222,7 @@ impl World {
                 continue;
             };
             if self.item(id).kind.worn().dyed {
-                let outer = matches!(slot, EquipSlot::Over | EquipSlot::Head);
-                let dye = if outer {
-                    self.look.cloak
-                } else {
-                    self.look.cloth
-                };
-                self.items[id.0 as usize].fuel = dye as u32;
+                self.items[id.0 as usize].fuel = self.looks.own.dye_for(slot) as u32;
             }
         }
     }

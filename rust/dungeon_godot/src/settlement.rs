@@ -1,6 +1,7 @@
 //! The camp is drawn on the same square grid as its terrain and people.
 use crate::{
-    art::{background_slug, Art, Pose},
+    art::{Art, Pose},
+    figure,
     paint::TILE,
 };
 use dungeon_core::{
@@ -58,13 +59,15 @@ impl Art {
                 continue;
             }
             let frame = beat.wrapping_add(i as u32);
+            let who = world.walker_name(walker.route);
+            let look = figure::named(world, &who, Some(walker.background));
             if walker.activity == Activity::Walking {
                 self.player(
                     c,
                     at(p.x, p.y),
                     walker.facing_right,
                     frame,
-                    Some(&background_slug(walker.background)),
+                    Some(&look),
                     Pose::Idle,
                 );
             } else {
@@ -73,10 +76,10 @@ impl Art {
                 } else {
                     2
                 };
-                self.blit_sheet(
+                self.customer(
                     c,
-                    "camp/customers",
-                    walker.background as u32 * 6 + pair + (frame / 3) % 2,
+                    (&look, walker.background),
+                    pair + (frame / 3) % 2,
                     at(p.x, p.y),
                     !walker.facing_right,
                 );
@@ -86,14 +89,33 @@ impl Art {
             for sleeper in world.camp_sleepers() {
                 let p = sleeper.pos;
                 let frame = beat.wrapping_add(sleeper.route as u32);
-                self.blit_sheet(
+                let who = world.walker_name(sleeper.route);
+                let look = figure::named(world, &who, Some(sleeper.background));
+                self.customer(
                     c,
-                    "camp/customers",
-                    sleeper.background as u32 * 6 + 4 + (frame / 4) % 2,
+                    (&look, sleeper.background),
+                    4 + (frame / 4) % 2,
                     at(p.x, p.y),
                     false,
                 );
             }
+        }
+    }
+
+    /// Somebody with a mug (from frame 0), with a skin (2) or in bed (4).
+    fn customer(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        (look, background): (&str, dungeon_core::Background),
+        frame: u32,
+        at: Vector2,
+        left: bool,
+    ) {
+        if look.starts_with(figure::MADE) {
+            self.blit_sheet(c, &format!("camp/customer_{look}"), frame, at, left);
+        } else {
+            let row = background as u32 * 6;
+            self.blit_sheet(c, "camp/customers", row + frame, at, left);
         }
     }
 
@@ -248,7 +270,8 @@ impl Art {
 
     /// Somebody on a bench.
     fn sitter(&self, c: &mut Gd<CanvasItem>, name: &str, at: Vector2, beat: u32, left: bool) {
-        self.blit_sheet(c, &format!("camp/seated_{name}"), (beat / 3) % 2, at, left);
+        let look = figure::person(name, at.x.to_bits() as u64);
+        self.blit_sheet(c, &format!("camp/seated_{look}"), (beat / 3) % 2, at, left);
     }
 
     /// The tables before the alehouse, and who has a mug in front of them at

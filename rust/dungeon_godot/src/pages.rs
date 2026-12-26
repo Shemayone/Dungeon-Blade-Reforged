@@ -185,9 +185,7 @@ pub(crate) fn sheet(world: &World, theme: &Gd<Theme>, px: i32) -> Option<Layout>
 
         // Who it is, and how they feel.
         let face = rect(0.0, 0.0, 56.0, 56.0);
-        let look = world
-            .background()
-            .map_or_else(|| "wanderer".into(), crate::art::background_slug);
+        let look = crate::figure::of_player(world);
         l.pieces.push(Piece::Card(face));
         l.pieces.push(Piece::Face(face, look));
         let room = l.width - 68.0;
