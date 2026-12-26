@@ -2515,14 +2515,18 @@ mod tests {
             let def = id.def();
             assert!(!def.needs.is_empty(), "{id:?}");
             assert_eq!(RecipeId::from_id(&format!("{id:?}")), Some(id));
-            // Brews, poisons and meat want the fire; other work for the
-            // hands does not.
+            // Brews, poisons, meat, wax and fat want the fire; other work
+            // for the hands does not.
             assert_eq!(
                 def.fire,
                 def.skill != Skill::Crafting
                     || matches!(
                         id,
-                        RecipeId::BrightOil | RecipeId::RoastMeat | RecipeId::RoastFish
+                        RecipeId::BrightOil
+                            | RecipeId::RoastMeat
+                            | RecipeId::RoastFish
+                            | RecipeId::WatchCandles
+                            | RecipeId::Grease
                     )
             );
         }

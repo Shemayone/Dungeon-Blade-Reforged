@@ -17,6 +17,7 @@ use crate::actor::ActorId;
 use crate::carry::Burden;
 use crate::dread::Fear;
 use crate::light::DIM_LIGHT;
+use crate::potions::Potion;
 use crate::rite::{rites, Refuse, RiteId};
 use crate::ritual::Ritual;
 use crate::road::Weather;
@@ -156,6 +157,20 @@ statuses! {
     Pallbearers "pallbearers" Good,
     GhostSalt "ghost_salt" Good,
     BreathStilled "breath_stilled" Good,
+    // What is drunk, rubbed on or tied up.
+    Vigour "vigour" Good,
+    OxStrength "ox_strength" Good,
+    Quickness "quickness" Good,
+    StoneSkin "stone_skin" Good,
+    OwlSight "owl_sight" Good,
+    StillHeart "still_heart" Good,
+    Courage "courage" Good,
+    BatEars "bat_ears" Good,
+    Thistledown "thistledown" Good,
+    FireWard "fire_ward" Good,
+    ClearBreath "clear_breath" Good,
+    Greased "greased" Good,
+    Splinted "splinted" Good,
 }
 
 /// One icon with everything there is to say about it.
@@ -360,6 +375,7 @@ impl World {
         self.place_statuses(&mut found);
         self.stance_statuses(stride, &mut found);
         self.magic_statuses(&mut found);
+        self.potion_statuses(&mut found);
         let mut cards: Vec<StatusCard> = found.into_iter().map(|(s, w)| w.card(s)).collect();
         cards.sort_by_key(|c| c.status as usize);
         cards
@@ -407,7 +423,7 @@ impl World {
             add(Status::LightWound, w);
         }
         if let Some(w) = self.wound_slots(Severity::Serious) {
-            let walk = health.move_cost_percent();
+            let walk = self.walk_percent();
             let slow = walk > 100 && !health.is_down();
             add(
                 Status::SeriousWound,
@@ -739,6 +755,35 @@ impl World {
         }
     }
 
+    /// What a draught is doing, and what is rubbed on or tied up.
+    fn potion_statuses(&self, found: &mut Vec<(Status, Slots)>) {
+        for (potion, left) in self.potions_running() {
+            let status = match potion {
+                Potion::Vigour => Status::Vigour,
+                Potion::OxStrength => Status::OxStrength,
+                Potion::Quickness => Status::Quickness,
+                Potion::StoneSkin => Status::StoneSkin,
+                Potion::OwlSight => Status::OwlSight,
+                Potion::StillHeart => Status::StillHeart,
+                Potion::Courage => Status::Courage,
+                Potion::BatEars => Status::BatEars,
+                Potion::Thistledown => Status::Thistledown,
+                Potion::FireWard => Status::FireWard,
+                Potion::ClearBreath => Status::ClearBreath,
+                // The others are over as soon as they are down.
+                _ => continue,
+            };
+            let amount = potion.row().amount;
+            found.push((status, Slots::default().left(left).set("amount", amount)));
+        }
+        if self.greased_left() > 0 {
+            found.push((Status::Greased, Slots::default().left(self.greased_left())));
+        }
+        if self.is_splinted() {
+            found.push((Status::Splinted, Slots::default()));
+        }
+    }
+
     fn magic_statuses(&self, found: &mut Vec<(Status, Slots)>) {
         let now = self.turn();
         let new = Slots::default;
@@ -907,7 +952,8 @@ impl World {
     /// For the test scripts: puts many states on the looter at once.
     /// "body weak" and "body strong" are the ills of the body and the mind
     /// in their two degrees, "magic" every spell and rite that runs for a
-    /// while (it needs a free cell on either side), "mood N" sets the
+    /// while (it needs a free cell on either side), "potions" every draught
+    /// that does, "mood N" sets the
     /// score, and "clean" takes the ills of the body and the mind away.
     #[doc(hidden)]
     pub fn qa_statuses(&mut self, what: &str) -> bool {
@@ -1011,6 +1057,20 @@ impl World {
                     left: 80,
                     clock: 0,
                 });
+            }
+            "potions" => {
+                for p in Potion::ALL {
+                    if p.row().turns > 0 && !p.row().foul {
+                        self.qa_potions(&format!("drink {p:?}"));
+                    }
+                }
+                self.qa_potions("grease");
+                self.record_wound(Wound {
+                    location: Location::Legs,
+                    severity: Severity::Serious,
+                    treated: true,
+                });
+                self.qa_potions("splint");
             }
             "magic" => {
                 let at = self.player().pos;
@@ -1312,6 +1372,12 @@ mod tests {
         w.later.weak = true;
         w.later.strength = -2;
         read(&w, Stride::Walk);
+
+        // What a draught does for a while, and what is tied up.
+        let mut w = practice();
+        assert!(w.qa_statuses("potions"));
+        read(&w, Stride::Walk);
+        assert_eq!(card(&w, Status::Vigour).unwrap().left, Some(100));
 
         // The load, by what is carried against the limit.
         let mut w = practice();

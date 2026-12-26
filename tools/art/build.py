@@ -34,7 +34,7 @@ def item_modules():
                        ("items_wearables", "WEARABLES"), ("items_loot", "LOOT"),
                        ("items_extra", "EXTRA"), ("items_game", "GAME"), ("items_outdoors", "OUTDOORS"), ("items_wilds", "WILDS"),
                        ("items_grave", "GRAVE"), ("items_artifacts", "ARTIFACTS"),
-                       ("items_arms", "ARMS")):
+                       ("items_arms", "ARMS"), ("items_potions", "POTIONS")):
         try:
             table = dict(getattr(importlib.import_module(name), attr))
             table["__module__"] = name

@@ -113,6 +113,24 @@ impl Potion {
             .replace("{amount}", &row.amount.to_string())
     }
 
+    /// What it does drunk and what it does thrown, as the encyclopedia has
+    /// it.
+    pub fn told_plainly(self) -> (String, String) {
+        let (drunk, thrown) = &self.words().wiki;
+        let slots = [
+            ("{mends}", RULES.mends.to_string()),
+            ("{dead}", RULES.holy_hits.0.to_string()),
+            ("{ghost}", RULES.holy_hits.1.to_string()),
+            ("{acid}", RULES.acid_hits.to_string()),
+            ("{blind}", RULES.blind_turns.to_string()),
+            ("{palsy}", RULES.palsy_turns.to_string()),
+        ];
+        let thrown = slots
+            .iter()
+            .fold(self.told(thrown), |line, (slot, n)| line.replace(slot, n));
+        (self.told(drunk), thrown)
+    }
+
     /// The name as the scripted runs know it.
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL
@@ -186,6 +204,8 @@ pub struct PotionWords {
     thrown: String,
     #[serde(default)]
     ends: String,
+    /// Drunk and thrown, for the encyclopedia.
+    wiki: (String, String),
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -239,6 +259,11 @@ fn fill(from: &BTreeMap<String, String>, key: &str, slots: &[(&str, &str)]) -> S
         line = line.replace(&format!("{{{slot}}}"), with);
     }
     line
+}
+
+/// What the log says while a place to throw it to is chosen.
+pub fn aim_line() -> String {
+    word("aim", &[])
 }
 
 fn say(events: &mut Vec<Event>, text: impl Into<String>) {
@@ -437,11 +462,9 @@ fn takes_an_edge(kind: ItemKind) -> bool {
 
 // ---- what the looter knows and what is in them ---------------------------
 
-/// Goes with the looter. The next one keeps the seed and nothing else.
+/// Goes with the looter. The next one starts with nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Potions {
-    /// What deals the looks out.
-    seed: u64,
     pub known: Vec<Potion>,
     /// Told for good or bad by the nose, without a name.
     hunches: Vec<Potion>,
@@ -458,23 +481,14 @@ pub struct Potions {
     candle_clock: u32,
 }
 
-impl Potions {
-    pub(crate) fn new(seed: u64) -> Self {
-        Self {
-            seed,
-            ..Default::default()
-        }
-    }
-
-    /// The look of a potion in this game. Ranked by a hash, so that each
-    /// has its own.
-    fn look(&self, potion: Potion) -> u8 {
-        let mut order: Vec<(u64, u8)> = (0..looks() as u8)
-            .map(|l| (stir(self.seed ^ stir(u64::from(l) + 1)), l))
-            .collect();
-        order.sort_unstable();
-        order[potion as usize % order.len()].1
-    }
+/// The look of a potion in the game with this seed. Ranked by a hash, so
+/// that each has its own.
+fn look_of(seed: u64, potion: Potion) -> u8 {
+    let mut order: Vec<(u64, u8)> = (0..looks() as u8)
+        .map(|l| (stir(seed ^ stir(u64::from(l) + 1)), l))
+        .collect();
+    order.sort_unstable();
+    order[potion as usize % order.len()].1
 }
 
 fn stir(x: u64) -> u64 {
@@ -527,13 +541,6 @@ impl PotionAct {
     }
 }
 
-/// One line of the potions page of the encyclopedia.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PotionLine {
-    pub potion: Potion,
-    pub look: u8,
-}
-
 impl World {
     // ---- vessels -------------------------------------------------------
 
@@ -568,7 +575,7 @@ impl World {
         let contents = Contents {
             potion,
             draughts,
-            look: self.potions.look(potion),
+            look: self.look_here(potion),
             hunch: self
                 .potions
                 .hunches
@@ -612,7 +619,12 @@ impl World {
     /// Potions the looter knows, or has at least seen the look of, for the
     /// encyclopedia: the look of each in this game.
     pub fn potion_look(&self, potion: Potion) -> &'static str {
-        &TEXT.looks[self.potions.look(potion) as usize].0
+        &TEXT.looks[self.look_here(potion) as usize].0
+    }
+
+    /// Dealt by the seed of the country, which every field of it shares.
+    fn look_here(&self, potion: Potion) -> u8 {
+        look_of(self.region().map_or(0, |r| r.seed), potion)
     }
 
     /// The looter knows a potion from now on, wherever they meet it.
@@ -806,7 +818,7 @@ impl World {
 
     /// The next looter knows nothing of it, and nothing is at work in them.
     pub(crate) fn potions_pass_on(&mut self) {
-        self.potions = Potions::new(self.potions.seed);
+        self.potions = Potions::default();
         self.relabel_vessels();
     }
 
@@ -1078,6 +1090,17 @@ impl World {
         if !self.carried_items().contains(&id) {
             return lines;
         }
+        if item.kind == ItemKind::ClatterPot {
+            lines.push(MenuLine::new(
+                good("clatter", &[]),
+                good(
+                    "clatter_note",
+                    &[("reach", &RULES.goods.clatter_reach.to_string())],
+                ),
+                true,
+                act(PotionAct::Throw(id, here)),
+            ));
+        }
         let Some(c) = item.contents() else {
             return lines;
         };
@@ -1129,6 +1152,10 @@ impl World {
                     continue;
                 }
                 let bar = self.fill_bar(c, flask);
+                // Anybody can see that it is not the same thing.
+                if bar == Some("fill_other") {
+                    continue;
+                }
                 lines.push(MenuLine::new(
                     word("fill", &[("flask", &into.display_name())]),
                     bar.map_or_else(|| word("fill_note", &[]), |key| word(key, &[])),
@@ -1367,7 +1394,7 @@ impl World {
                 RULES.goods.clatter_loudness,
                 Sound::PotBreak,
                 ActorId::PLAYER,
-                false,
+                true,
                 events,
             );
             self.clatter_draws(at);
@@ -1954,10 +1981,25 @@ impl World {
     // ---- the scripted runs ---------------------------------------------
 
     /// Sets things up for a scripted run: "know NAME", "vial NAME", "flask
-    /// NAME", "drink NAME", "all" for a vial of every kind.
+    /// NAME", "drink NAME", "drop NAME", "all" for a vial of every kind,
+    /// "foe KIND X Y" for a creature so far off, "heard" for some that are
+    /// out of sight, "clean", "grease" and "splint".
     pub fn qa_potions(&mut self, what: &str) -> bool {
         let mut words = what.split_whitespace();
         let (verb, name) = (words.next().unwrap_or(""), words.next().unwrap_or(""));
+        if verb == "foe" {
+            let mut far = || words.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+            let at = self.player().pos.offset(far(), far());
+            let foe = ActorKind::from_id(name).and_then(|k| self.spawn_actor(k, at));
+            if let Some(id) = foe {
+                let foe = self.actor_mut(id);
+                foe.revealed = true;
+                foe.met = true;
+                foe.mind.state = State::Idle;
+            }
+            self.refresh_sight();
+            return foe.is_some();
+        }
         let potion = Potion::from_id(name);
         let mut events = Vec::new();
         match (verb, potion) {
@@ -1978,6 +2020,28 @@ impl World {
                     self.hand_potion(p, &mut events);
                 }
             }
+            ("drop", Some(p)) => {
+                for id in self.carried_items() {
+                    if self.item(id).contents().is_some_and(|c| c.potion == p) {
+                        self.destroy_item(id);
+                    }
+                }
+            }
+            ("heard", None) => {
+                let here = self.player().pos;
+                let near = (-8..=8).flat_map(|y| (-8..=8).map(move |x| here.offset(x, y)));
+                let hidden: Vec<GridPos> = near
+                    .filter(|p| self.creature_can_enter(*p) && !self.is_visible(*p))
+                    .collect();
+                let mut stood = 0;
+                for at in hidden.into_iter().step_by(9).take(4) {
+                    if let Some(id) = self.spawn_actor(ActorKind::Ghoul, at) {
+                        self.actor_mut(id).mind.state = State::Idle;
+                        stood += 1;
+                    }
+                }
+                return stood > 0;
+            }
             ("clean", None) => {
                 self.ox(0);
                 self.potions.running.clear();
@@ -1990,6 +2054,40 @@ impl World {
         }
         self.refresh_sight();
         true
+    }
+
+    /// What the last carried vessel of a potion goes by. For the scripted
+    /// runs.
+    pub fn qa_potion_name(&self, name: &str) -> Option<String> {
+        let potion = Potion::from_id(name)?;
+        self.carried_items()
+            .into_iter()
+            .map(|i| self.item(i))
+            .filter(|i| i.contents().is_some_and(|c| c.potion == potion))
+            .max_by_key(|i| i.kind == ItemKind::PotionFlask)
+            .map(Item::display_name)
+    }
+
+    /// The action that does this with the first carried vessel of a potion,
+    /// or with the first carried thing of a kind. For the scripted runs.
+    pub fn qa_potion_act(&self, name: &str, what: &str, dx: i32, dy: i32) -> Option<Action> {
+        let potion = Potion::from_id(name);
+        let id = self.carried_items().into_iter().find(|i| {
+            let item = self.item(*i);
+            match (potion, item.contents()) {
+                (Some(p), Some(c)) => c.potion == p,
+                _ => format!("{:?}", item.kind) == name,
+            }
+        })?;
+        let act = match what {
+            "drink" | "use" => return Some(Action::UseItem(id)),
+            "taste" => PotionAct::Taste(id),
+            "throw" => PotionAct::Throw(id, self.player().pos.offset(dx, dy)),
+            "decant" => PotionAct::Decant(id),
+            "coat" => PotionAct::Coat(id),
+            _ => return None,
+        };
+        Some(Action::Potion(act))
     }
 
     /// One line about the draughts, for the scripted runs.
@@ -2027,4 +2125,810 @@ pub(crate) fn capital(text: &str) -> String {
     chars
         .next()
         .map_or(String::new(), |c| c.to_uppercase().chain(chars).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::background::Background;
+    use crate::brew::RecipeId;
+    use crate::entity::EquipSlot;
+    use crate::wound::Wound;
+    use std::collections::BTreeSet;
+
+    const ROOM: &[&str] = &[
+        "############",
+        "#@.........#",
+        "#..........#",
+        "#..........#",
+        "#..........#",
+        "############",
+    ];
+
+    fn at(x: i32, y: i32) -> GridPos {
+        GridPos::new(1, x, y)
+    }
+
+    fn world() -> World {
+        lit(ROOM)
+    }
+
+    fn lit(rows: &[&str]) -> World {
+        let mut w = World::from_rows(rows, Background::Thief, 3);
+        w.no_wandering = true;
+        w.player_mut().dread = 0;
+        let bag = w.player_bag().expect("a bag");
+        let torch = w
+            .spawn_item(ItemKind::Torch, ItemLocation::Container(bag))
+            .expect("a torch");
+        for slot in [EquipSlot::OffHand, EquipSlot::MainHand] {
+            if w.player().equipment[slot.index()].is_none() {
+                assert!(w.equip(torch, slot));
+                break;
+            }
+        }
+        w.items[torch.0 as usize].lit = true;
+        w.refresh_sight();
+        w
+    }
+
+    fn said(events: &[Event]) -> String {
+        events
+            .iter()
+            .filter_map(|e| match e {
+                Event::Message(m) => Some(m.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// Seeds the dice of play so that the next two d6 are these.
+    fn dice(w: &mut World, want: (i32, i32)) {
+        let seed = (0..100_000)
+            .find(|s| {
+                let mut rng = crate::rng::Rng::new(*s);
+                (rng.range(1, 6), rng.range(1, 6)) == want
+            })
+            .expect("a seed for the dice");
+        w.play_rng = crate::rng::Rng::new(seed);
+    }
+
+    fn vial(w: &mut World, potion: Potion) -> ItemId {
+        let id = w.hand_potion(potion, &mut Vec::new()).expect("a vial");
+        assert!(w.carried_items().contains(&id), "{potion:?} on the ground");
+        id
+    }
+
+    fn drink(w: &mut World, potion: Potion) -> String {
+        let id = vial(w, potion);
+        said(&w.perform(Action::UseItem(id)))
+    }
+
+    fn throw(w: &mut World, id: ItemId, to: GridPos) -> String {
+        dice(w, (6, 6));
+        said(&w.perform(Action::Potion(PotionAct::Throw(id, to))))
+    }
+
+    fn give(w: &mut World, kind: ItemKind) -> ItemId {
+        assert!(w.give(kind), "{kind:?}");
+        w.best_tool(kind).expect("it is carried").0
+    }
+
+    fn foe(w: &mut World, kind: ActorKind, to: GridPos) -> ActorId {
+        let id = w.spawn_actor(kind, to).expect("room for it");
+        w.actor_mut(id).revealed = true;
+        id
+    }
+
+    fn break_leg(w: &mut World) {
+        w.record_wound(Wound {
+            location: Location::Legs,
+            severity: Severity::Serious,
+            treated: true,
+        });
+    }
+
+    #[test]
+    fn each_potion_has_a_look_of_its_own_in_every_game() {
+        assert!(looks() >= Potion::ALL.len() && looks() <= 64);
+        let words: BTreeSet<_> = TEXT.looks.iter().map(|l| &l.0).collect();
+        assert_eq!(words.len(), looks(), "two looks read the same");
+        let mut mending = BTreeSet::new();
+        for seed in 0..40 {
+            let all: BTreeSet<u8> = Potion::ALL.iter().map(|p| look_of(seed, *p)).collect();
+            assert_eq!(all.len(), Potion::ALL.len(), "seed {seed}");
+            mending.insert(look_of(seed, Potion::Mending));
+        }
+        assert!(mending.len() > 12, "the looks hardly change: {mending:?}");
+    }
+
+    #[test]
+    fn every_line_is_filled_in() {
+        for p in Potion::ALL {
+            let w = p.words();
+            for line in [&w.about, &w.tongue, &w.drink, &w.thrown] {
+                assert!(line.ends_with('.'), "{p:?}: {line}");
+            }
+            let (drunk, thrown) = p.told_plainly();
+            for line in [p.about(), drunk, thrown] {
+                assert!(!line.contains('{'), "{p:?}: {line}");
+            }
+            // What lasts says when it is over, and nothing else does.
+            let lasts = p.row().turns > 0 && !matches!(p, Potion::Slumber | Potion::Blindness);
+            assert_eq!(!w.ends.is_empty(), lasts, "{p:?}");
+            assert!(!w.tongue.is_empty());
+        }
+    }
+
+    #[test]
+    fn what_is_in_a_vessel_survives_the_packing() {
+        for p in Potion::ALL {
+            for draughts in 1..=3 {
+                for hunch in [None, Some(true), Some(false)] {
+                    let c = Contents {
+                        potion: p,
+                        draughts,
+                        look: 29,
+                        hunch,
+                    };
+                    assert_eq!(Contents::unpack(c.pack()), Some(c));
+                }
+            }
+        }
+        assert_eq!(Contents::unpack(0), None);
+    }
+
+    #[test]
+    fn what_is_found_is_filled_and_nobody_knows_with_what() {
+        let mut w = world();
+        let mut kinds = BTreeSet::new();
+        let mut draughts = BTreeSet::new();
+        for i in 0..400 {
+            let kind = if i % 2 == 0 {
+                ItemKind::Vial
+            } else {
+                ItemKind::PotionFlask
+            };
+            let id = w
+                .spawn_item(kind, ItemLocation::Ground(at(1 + i % 9, 1 + i % 4)))
+                .unwrap();
+            let item = w.item(id);
+            let c = item.contents().expect("it is full");
+            assert!(!item.identified);
+            let name = item.display_name();
+            assert!(
+                !name.contains(c.potion.name()),
+                "{name} gives {:?} away",
+                c.potion
+            );
+            assert!(c.potion.row().from <= 1, "{:?} on the first tier", c.potion);
+            // The price of an unknown one says nothing either.
+            let price = item.vessel_price().unwrap();
+            let each = ItemKind::Vial.def().price - 1;
+            assert_eq!(
+                price,
+                each * u32::from(c.draughts) + if kind == ItemKind::Vial { 1 } else { 4 }
+            );
+            kinds.insert(c.potion);
+            draughts.insert(c.draughts);
+        }
+        assert!(kinds.len() >= 14, "{kinds:?}");
+        assert_eq!(draughts.into_iter().collect::<Vec<_>>(), [1, 2, 3]);
+    }
+
+    #[test]
+    fn drinking_one_names_every_other_of_its_kind() {
+        let mut w = world();
+        let first = vial(&mut w, Potion::Vigour);
+        let second = vial(&mut w, Potion::Vigour);
+        let far = w
+            .spawn_item(ItemKind::PotionFlask, ItemLocation::Ground(at(9, 4)))
+            .unwrap();
+        w.set_contents(far, Potion::Vigour, 2);
+        let look = w.potion_look(Potion::Vigour);
+        for id in [first, second, far] {
+            assert!(w.item(id).display_name().contains(look));
+        }
+        w.player_mut().stamina = 1;
+        let heard = said(&w.perform(Action::UseItem(first)));
+        assert!(heard.contains("Now you know it"), "{heard}");
+        assert!(heard.contains("carrying 1 more"), "{heard}");
+        assert_eq!(w.player().stamina, w.player().stamina_max());
+        assert_eq!(w.item(first).kind, ItemKind::EmptyVial);
+        assert_eq!(w.item(second).display_name(), "vial of vigour");
+        assert_eq!(w.item(far).display_name(), "flask of vigour (2 draughts)");
+        assert!(w.knows_potion(Potion::Vigour));
+        // The second one teaches nothing.
+        let heard = said(&w.perform(Action::UseItem(second)));
+        assert!(!heard.contains("Now you know it"), "{heard}");
+    }
+
+    #[test]
+    fn every_potion_can_be_drunk_and_does_what_it_says() {
+        for p in Potion::ALL {
+            let mut w = world();
+            w.player_mut().dread = 6;
+            w.player_mut().stamina = 5;
+            w.record_wound(Wound {
+                location: Location::Arms,
+                severity: Severity::Light,
+                treated: false,
+            });
+            let strength = w.player().character.attribute(Attribute::Strength);
+            let turn = w.turn();
+            let heard = drink(&mut w, p);
+            assert!(w.knows_potion(p), "{p:?}");
+            assert!(heard.contains(&p.words().drink), "{p:?}: {heard}");
+            assert!(w.over.is_none(), "{p:?} killed outright");
+            let lasts = !p.words().ends.is_empty();
+            assert_eq!(w.under(p), lasts, "{p:?}");
+            let player = w.player();
+            match p {
+                Potion::Mending => assert!(player.health.wounds.is_empty()),
+                Potion::Vigour => assert_eq!(player.stamina, player.stamina_max()),
+                Potion::OxStrength => assert_eq!(
+                    player.character.attribute(Attribute::Strength),
+                    strength + 2
+                ),
+                Potion::Courage => assert_eq!(player.dread, 2),
+                Potion::HallowedWater => assert_eq!(player.dread, 3),
+                Potion::Purging => assert_eq!(player.stamina, 2),
+                Potion::Venom => assert!(player.health.poison.is_some()),
+                Potion::Slumber => assert!(w.turn() - turn >= 20, "{}", w.turn() - turn),
+                Potion::Blindness => assert!(w.lore.blind_until > w.turn()),
+                Potion::Terror => assert!(player.dread > 6),
+                Potion::Palsy => assert!(!player.health.numb.is_empty()),
+                Potion::BottledFire | Potion::Vitriol => {
+                    assert!(
+                        player.health.wounds.len() > 1 || heard.contains("wound"),
+                        "{heard}"
+                    )
+                }
+                Potion::CaptiveShade => assert!(w.actors().count() > 1),
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn what_lasts_wears_off_and_leaves_nothing_behind() {
+        for p in Potion::ALL
+            .into_iter()
+            .filter(|p| !p.words().ends.is_empty())
+        {
+            let mut w = world();
+            let before = w.player().character.clone();
+            drink(&mut w, p);
+            let mut heard = String::new();
+            for _ in 0..p.row().turns * 5 / 4 + 4 {
+                heard += &said(&w.perform(Action::Wait));
+            }
+            assert!(heard.contains(&p.words().ends), "{p:?}: {heard}");
+            assert!(!w.under(p));
+            assert_eq!(
+                w.player().character.attribute(Attribute::Strength),
+                before.attribute(Attribute::Strength)
+            );
+        }
+    }
+
+    #[test]
+    fn a_second_draught_of_the_ox_adds_time_and_not_strength() {
+        let mut w = world();
+        let strength = w.player().character.attribute(Attribute::Strength);
+        drink(&mut w, Potion::OxStrength);
+        for _ in 0..30 {
+            w.perform(Action::Wait);
+        }
+        drink(&mut w, Potion::OxStrength);
+        assert_eq!(
+            w.player().character.attribute(Attribute::Strength),
+            strength + 2
+        );
+        assert!(w.potion_left(Potion::OxStrength) > 110);
+        assert!(w.qa_potions("clean"));
+        assert_eq!(
+            w.player().character.attribute(Attribute::Strength),
+            strength
+        );
+    }
+
+    #[test]
+    fn a_quick_looter_does_five_things_while_others_do_four() {
+        let mut w = world();
+        let from = w.time();
+        for _ in 0..20 {
+            w.perform(Action::Wait);
+        }
+        let usual = w.time() - from;
+        assert!(w.qa_potions("drink Quickness"));
+        let from = w.time();
+        for _ in 0..20 {
+            w.perform(Action::Wait);
+        }
+        assert_eq!((w.time() - from) * 5, usual * 4);
+    }
+
+    #[test]
+    fn owl_sight_sees_without_a_light() {
+        let mut w = world();
+        for id in w.lit_carried() {
+            w.items[id.0 as usize].lit = false;
+        }
+        w.refresh_sight();
+        assert!(!w.is_visible(at(6, 1)));
+        assert!(w.qa_potions("drink OwlSight"));
+        assert!(w.is_visible(at(6, 1)));
+        assert!(!w.is_visible(at(10, 1)), "it sees no further than it says");
+    }
+
+    #[test]
+    fn stone_skin_is_armour_and_a_still_heart_fools_the_dead() {
+        let mut w = world();
+        // A blow that would cut deep is only a scratch.
+        let blow = w.player().character.wound_threshold() + w.armour_met(Location::Body) + 1;
+        let mut hard = w.clone();
+        assert!(hard.qa_potions("drink StoneSkin"));
+        for (who, hurt) in [(&mut w, Severity::Serious), (&mut hard, Severity::Light)] {
+            who.hurt_player_with(
+                blow,
+                Location::Body,
+                ActorKind::BoneWalker,
+                true,
+                &mut Vec::new(),
+            );
+            assert_eq!(who.player().health.wounds[0].severity, hurt);
+        }
+
+        let dead = foe(&mut w, ActorKind::BoneWalker, at(8, 3));
+        w.actor_mut(dead).mind.state = State::Idle;
+        assert!(!w.passes_for_dead(dead));
+        assert!(w.qa_potions("drink StillHeart"));
+        assert!(w.passes_for_dead(dead));
+        for _ in 0..30 {
+            w.perform(Action::Wait);
+        }
+        assert_ne!(w.actor(dead).mind.state, State::Hunting);
+        w.actor_mut(dead).hits_taken = 1;
+        assert!(!w.passes_for_dead(dead), "it was struck");
+        let living = foe(&mut w, ActorKind::RatPack, at(9, 4));
+        assert!(!w.passes_for_dead(living));
+    }
+
+    #[test]
+    fn courage_keeps_dread_off() {
+        let mut w = world();
+        assert!(w.qa_potions("drink Courage"));
+        w.add_dread(5, &mut Vec::new());
+        assert_eq!(w.player().dread, 0);
+        assert!(w.qa_potions("clean"));
+        w.add_dread(5, &mut Vec::new());
+        assert!(w.player().dread > 0);
+    }
+
+    #[test]
+    fn bat_ears_hear_through_walls_and_thistledown_carries_more() {
+        let mut w = world();
+        let rat = foe(&mut w, ActorKind::RatPack, at(9, 4));
+        w.actor_mut(rat).mind.state = State::Idle;
+        assert!(!w.heard_through(rat));
+        assert!(w.qa_potions("drink BatEars"));
+        assert!(w.heard_through(rat));
+        w.actor_mut(rat).mind.state = State::Dormant;
+        assert!(!w.heard_through(rat), "it does not move");
+
+        let limit = w.carry_limit();
+        assert!(w.qa_potions("drink Thistledown"));
+        assert_eq!(w.carry_limit(), limit * 3 / 2);
+    }
+
+    #[test]
+    fn thistledown_keeps_a_plate_up() {
+        let mut w = world();
+        w.add_trap(TrapKind::Pit, at(2, 1), 1);
+        assert!(w.qa_potions("drink Thistledown"));
+        let heard = said(&w.perform(Action::Move(crate::Dir8::E)));
+        assert!(heard.contains("do not weigh enough"), "{heard}");
+        assert_eq!(w.player().pos, at(2, 1));
+        assert!(w.traps[0].found && !w.traps[0].sprung);
+    }
+
+    #[test]
+    fn finding_shows_what_is_hidden() {
+        let mut w = world();
+        w.add_trap(TrapKind::Pit, at(6, 3), 1);
+        let heard = drink(&mut w, Potion::Finding);
+        assert!(w.traps[0].found);
+        assert!(heard.contains("One hidden thing"), "{heard}");
+        let heard = drink(&mut w, Potion::Finding);
+        assert!(heard.contains("nothing hidden"), "{heard}");
+    }
+
+    #[test]
+    fn a_nose_gets_one_try_a_day() {
+        let mut w = world();
+        let id = vial(&mut w, Potion::Mending);
+        let taste = Action::Potion(PotionAct::Taste(id));
+        assert!(w.potion_lines(id)[0].live);
+        dice(&mut w, (1, 2));
+        said(&w.perform(taste.clone()));
+        assert!(!w.knows_potion(Potion::Mending));
+        assert!(!w.potion_lines(id)[0].live, "a second try the same day");
+        let heard = said(&w.perform(taste.clone()));
+        assert!(heard.contains("needs a night"), "{heard}");
+        w.time += (crate::light::DAY_TURNS + crate::light::NIGHT_TURNS) * TURN;
+        w.player_mut().next_time = w.time;
+        dice(&mut w, (6, 6));
+        let heard = said(&w.perform(taste));
+        assert!(w.knows_potion(Potion::Mending), "{heard}");
+        // It is still full.
+        assert_eq!(w.item(id).display_name(), "vial of mending");
+        assert!(!w
+            .potion_lines(id)
+            .iter()
+            .any(|l| matches!(l.act, Action::Potion(PotionAct::Taste(_)))));
+    }
+
+    #[test]
+    fn a_near_miss_tells_good_from_bad_and_ones_swallow_some() {
+        // Which roll is a near miss hangs on the looter's own nose.
+        let mut hints = 0;
+        for (a, b) in [(1, 2), (1, 3), (2, 2), (2, 3), (3, 3), (3, 4), (4, 4)] {
+            let mut w = world();
+            let id = vial(&mut w, Potion::Venom);
+            dice(&mut w, (a, b));
+            let heard = said(&w.perform(Action::Potion(PotionAct::Taste(id))));
+            if heard.contains("The smell of it is foul") {
+                hints += 1;
+                let name = w.item(id).display_name();
+                assert!(name.contains("smells foul"), "{name}");
+                assert!(!w.knows_potion(Potion::Venom));
+                // The next one of the kind smells the same.
+                let other = vial(&mut w, Potion::Venom);
+                assert!(w.item(other).display_name().contains("smells foul"));
+            }
+        }
+        assert!(hints > 0);
+
+        let mut w = world();
+        let id = vial(&mut w, Potion::Venom);
+        dice(&mut w, (1, 1));
+        w.perform(Action::Potion(PotionAct::Taste(id)));
+        assert_eq!(w.item(id).kind, ItemKind::EmptyVial);
+        assert!(w.player().health.poison.is_some());
+        assert!(w.knows_potion(Potion::Venom));
+    }
+
+    #[test]
+    fn flasks_and_vials_pour_into_each_other() {
+        let mut w = world();
+        let flask = give(&mut w, ItemKind::PotionFlask);
+        w.set_contents(flask, Potion::Vigour, 2);
+        let decant = Action::Potion(PotionAct::Decant(flask));
+        let heard = said(&w.perform(decant.clone()));
+        assert!(heard.contains("no empty vial"), "{heard}");
+        give(&mut w, ItemKind::EmptyVial);
+        w.perform(decant);
+        assert_eq!(w.item(flask).contents().unwrap().draughts, 1);
+        assert_eq!(w.carried_count(ItemKind::EmptyVial), 0);
+        assert_eq!(w.carried_draughts(Potion::Vigour), 2);
+        let small = w.best_tool(ItemKind::Vial).unwrap().0;
+        assert!(!w.item(small).identified, "pouring teaches nothing");
+
+        w.perform(Action::Potion(PotionAct::Fill(small, flask)));
+        assert_eq!(w.item(flask).contents().unwrap().draughts, 2);
+        assert_eq!(w.carried_count(ItemKind::EmptyVial), 1);
+        // Two kinds do not mix, and three draughts are full.
+        let other = vial(&mut w, Potion::Venom);
+        w.perform(Action::Potion(PotionAct::Fill(other, flask)));
+        assert_eq!(w.item(flask).contents().unwrap().draughts, 2);
+        for want in [3, 3] {
+            let more = vial(&mut w, Potion::Vigour);
+            w.perform(Action::Potion(PotionAct::Fill(more, flask)));
+            assert_eq!(w.item(flask).contents().unwrap().draughts, want);
+        }
+
+        // Drunk to the bottom, it is a flask that can be filled again.
+        for _ in 0..3 {
+            w.perform(Action::UseItem(flask));
+        }
+        assert_eq!(w.item(flask).display_name(), "potion flask, empty");
+        let heard = said(&w.perform(Action::UseItem(flask)));
+        assert!(heard.contains("It is empty"), "{heard}");
+        w.perform(Action::Potion(PotionAct::Fill(other, flask)));
+        assert_eq!(w.item(flask).contents().unwrap().potion, Potion::Venom);
+    }
+
+    #[test]
+    fn a_thrown_one_does_its_work_where_it_breaks() {
+        for (potion, kind, sign) in [
+            (Potion::HallowedWater, ActorKind::BoneWalker, "smokes where"),
+            (Potion::Vitriol, ActorKind::BoneWalker, "eats into"),
+            (Potion::Blindness, ActorKind::RatPack, "claws at its eyes"),
+            (Potion::Terror, ActorKind::RatPack, "turns and runs"),
+            (Potion::Palsy, ActorKind::BoneWalker, "joints locked"),
+            (Potion::Slumber, ActorKind::RatPack, ""),
+            (Potion::BottledFire, ActorKind::RatPack, ""),
+            (Potion::CaptiveShade, ActorKind::RatPack, ""),
+        ] {
+            let mut w = world();
+            let id = vial(&mut w, potion);
+            let it = foe(&mut w, kind, at(5, 2));
+            w.actor_mut(it).mind.state = State::Hunting;
+            let heard = throw(&mut w, id, at(5, 2));
+            assert!(heard.contains(sign), "{potion:?}: {heard}");
+            assert!(heard.contains("breaks"), "{potion:?}: {heard}");
+            assert!(w.knows_potion(potion), "{potion:?} was plain to see");
+            assert!(!w.carried_items().contains(&id));
+            assert_eq!(w.carried_count(ItemKind::EmptyVial), 0, "the glass is gone");
+        }
+        // One that does nothing to a floor leaves the looter none the wiser.
+        let mut w = world();
+        let id = vial(&mut w, Potion::OwlSight);
+        throw(&mut w, id, at(5, 2));
+        assert!(!w.knows_potion(Potion::OwlSight));
+        // And there is a limit to an arm.
+        let id = vial(&mut w, Potion::Venom);
+        let turn = w.turn();
+        throw(&mut w, id, at(9, 1));
+        assert_eq!(w.turn(), turn);
+        assert!(w.carried_items().contains(&id));
+    }
+
+    #[test]
+    fn venom_goes_on_a_blade_and_vitriol_through_a_lock() {
+        let mut w = World::from_rows(&["######", "#@+..#", "######"], Background::Thief, 3);
+        w.no_wandering = true;
+        let (door, _) = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::Door)
+            .expect("a door");
+        w.structures[door.0 as usize].locked = true;
+        let acid = vial(&mut w, Potion::Vitriol);
+        let line = |w: &World, id| {
+            w.potion_lines(id)
+                .iter()
+                .any(|l| matches!(l.act, Action::Potion(PotionAct::Lock(..))))
+        };
+        assert!(!line(&w, acid), "nobody knows what it is yet");
+        w.learn_potion(Potion::Vitriol, &mut Vec::new());
+        assert!(line(&w, acid));
+        w.perform(Action::Potion(PotionAct::Lock(acid, door)));
+        assert!(!w.structure(door).locked);
+
+        w.learn_potion(Potion::Venom, &mut Vec::new());
+        let venom = vial(&mut w, Potion::Venom);
+        assert!(w.wielded().0.is_some());
+        w.perform(Action::Potion(PotionAct::Coat(venom)));
+        assert!(w.brew.venom.as_ref().is_some_and(|v| v.strong));
+        assert_eq!(w.item(venom).kind, ItemKind::EmptyVial);
+    }
+
+    #[test]
+    fn a_recipe_is_only_there_for_whoever_knows_the_draught() {
+        let mut w = world();
+        let hidden = |w: &World| {
+            !w.making_rows()
+                .iter()
+                .any(|r| r.act == Action::Make(RecipeId::Vigour))
+        };
+        assert!(hidden(&w));
+        w.learn_potion(Potion::Vigour, &mut Vec::new());
+        assert!(!hidden(&w));
+        for row in &crate::brew::recipes().recipes {
+            if let Some(p) = row.potion {
+                assert_eq!(row.makes, (ItemKind::Vial, 1), "{p:?}");
+                assert!(
+                    row.needs.contains(&(ItemKind::EmptyVial, 1)),
+                    "{p:?} needs glass"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_next_looter_starts_from_nothing_with_the_same_looks() {
+        let mut w = world();
+        drink(&mut w, Potion::OxStrength);
+        let lying = w
+            .spawn_item(ItemKind::Vial, ItemLocation::Ground(at(4, 4)))
+            .unwrap();
+        w.set_contents(lying, Potion::OxStrength, 1);
+        assert_eq!(w.item(lying).display_name(), "vial of the ox");
+        let look = w.potion_look(Potion::OxStrength);
+        w.potions_pass_on();
+        assert!(!w.knows_potion(Potion::OxStrength));
+        assert_eq!(w.potion_look(Potion::OxStrength), look);
+        assert_eq!(w.item(lying).display_name(), format!("vial of {look}"));
+        assert!(w.potions_running().is_empty());
+    }
+
+    #[test]
+    fn what_is_known_and_running_is_kept_in_a_save() {
+        let mut w = world();
+        drink(&mut w, Potion::StoneSkin);
+        vial(&mut w, Potion::Terror);
+        let dir = std::env::temp_dir().join(format!("dungeon-potions-{}", std::process::id()));
+        crate::save::save(&dir, &w).expect("it saves");
+        let back = crate::save::load(&dir).expect("it reads back");
+        std::fs::remove_dir_all(&dir).expect("the test's own folder");
+        assert!(back == w);
+        assert!(back.under(Potion::StoneSkin) && back.knows_potion(Potion::StoneSkin));
+        assert_eq!(back.carried_draughts(Potion::Terror), 1);
+    }
+
+    // ---- the other things of use ---------------------------------------
+
+    #[test]
+    fn salts_clear_the_head_and_catch_the_nerve() {
+        let mut w = world();
+        let salts = give(&mut w, ItemKind::SmellingSalts);
+        assert!(!w.goods_label(salts).unwrap().2, "a clear head");
+        w.numb(&mut Vec::new());
+        assert!(w.goods_label(salts).unwrap().2);
+        w.perform(Action::UseItem(salts));
+        assert!(w.player().health.numb.is_empty());
+        assert_eq!(w.carried_count(ItemKind::SmellingSalts), 0);
+
+        give(&mut w, ItemKind::SmellingSalts);
+        let nerve = w.nerve();
+        w.player_mut().dread = nerve + 3;
+        let heard = said(&w.perform(Action::Wait));
+        assert!(heard.contains("already broken the salts"), "{heard}");
+        assert_eq!(w.carried_count(ItemKind::SmellingSalts), 0);
+        assert_eq!(w.panic_left, 0);
+        assert!(w.player().dread < nerve);
+    }
+
+    #[test]
+    fn a_splint_takes_the_weight_until_the_leg_has_healed() {
+        let mut w = world();
+        let splint = give(&mut w, ItemKind::Splint);
+        assert!(!w.goods_label(splint).unwrap().2);
+        break_leg(&mut w);
+        assert!(w.walk_percent() > 100);
+        assert!(w.goods_label(splint).unwrap().2);
+        w.perform(Action::UseItem(splint));
+        assert_eq!(w.walk_percent(), 100);
+        w.remove_wound(0);
+        w.perform(Action::Wait);
+        break_leg(&mut w);
+        assert!(w.walk_percent() > 100, "a new wound needs a new splint");
+    }
+
+    #[test]
+    fn a_whetted_edge_bites_for_six_blows() {
+        let mut w = world();
+        let stone = give(&mut w, ItemKind::Whetstone);
+        let blade = w.wielded().0.expect("a weapon in hand");
+        assert_eq!(w.whetted(Some(blade)), 0);
+        w.perform(Action::UseItem(stone));
+        assert_eq!(w.whetted(Some(blade)), 1);
+        assert_eq!(w.item(stone).fuel, 4);
+        assert!(!w.goods_label(stone).unwrap().2, "it is sharp already");
+        let mut events = Vec::new();
+        for _ in 0..6 {
+            assert_eq!(w.whetted(Some(blade)), 1);
+            w.dulls(Some(blade), &mut events);
+        }
+        assert_eq!(w.whetted(Some(blade)), 0);
+        assert!(said(&events).contains("fine edge is gone"));
+        for _ in 0..4 {
+            w.items[blade.0 as usize].fuel = 0;
+            w.perform(Action::UseItem(stone));
+        }
+        assert_eq!(w.carried_count(ItemKind::Whetstone), 0, "worn through");
+    }
+
+    #[test]
+    fn caltrops_lame_what_walks_on_them() {
+        let mut w = world();
+        let bag = give(&mut w, ItemKind::Caltrops);
+        w.perform(Action::UseItem(bag));
+        assert_eq!(w.carried_count(ItemKind::Caltrops), 0);
+        let lying = w.caltrops_at(at(1, 1)).expect("they lie there");
+        assert_eq!(w.item(lying).display_name(), "scattered caltrops");
+        let mut events = Vec::new();
+        let dead = foe(&mut w, ActorKind::Ghoul, at(1, 2));
+        let before = w.actor(dead).hits_taken;
+        w.treads_on_caltrops(dead, at(1, 1), &mut events);
+        assert!(w.actor(dead).hits_taken > before);
+        assert!(said(&events).contains("treads on your caltrops"));
+        assert_eq!(w.item(lying).fuel, 3);
+        // A spirit has no feet.
+        let ghost = foe(&mut w, ActorKind::Wraith, at(2, 2));
+        w.treads_on_caltrops(ghost, at(1, 1), &mut events);
+        assert_eq!(w.item(lying).fuel, 3);
+        for _ in 0..3 {
+            w.caltrops_wear(lying, &mut events);
+        }
+        assert!(w.caltrops_at(at(1, 1)).is_none());
+    }
+
+    #[test]
+    fn a_watch_candle_takes_the_dread_down_and_burns_out() {
+        let mut w = world();
+        w.player_mut().dread = 5;
+        let candle = give(&mut w, ItemKind::WatchCandle);
+        assert!(!w.by_a_watch_candle(), "it is in the pack");
+        w.perform(Action::UseItem(candle));
+        assert!(w.by_a_watch_candle());
+        for _ in 0..41 {
+            w.perform(Action::Wait);
+        }
+        assert!(w.player().dread <= 3, "{}", w.player().dread);
+        for _ in 0..120 {
+            w.perform(Action::Wait);
+        }
+        assert!(!w.by_a_watch_candle());
+        assert!(!w
+            .items
+            .iter()
+            .any(|i| i.kind == ItemKind::WatchCandle
+                && matches!(i.location, ItemLocation::Ground(_))));
+    }
+
+    #[test]
+    fn a_clatter_pot_sends_them_the_wrong_way() {
+        // It lies out of sight behind a wall, and gets up for the noise.
+        let mut w = lit(&[
+            "############",
+            "#@.........#",
+            "##########.#",
+            "#..........#",
+            "############",
+        ]);
+        let pot = give(&mut w, ItemKind::ClatterPot);
+        assert_eq!(w.potion_lines(pot).len(), 1);
+        let dead = foe(&mut w, ActorKind::BoneWalker, at(3, 3));
+        w.actor_mut(dead).mind.state = State::Idle;
+        let spot = at(7, 1);
+        let heard = said(&w.perform(Action::Potion(PotionAct::Throw(pot, spot))));
+        assert!(heard.contains("pot bursts"), "{heard}");
+        assert_eq!(w.actor(dead).mind.last_known, Some(spot));
+    }
+
+    #[test]
+    fn grease_opens_a_stuck_door_and_quiets_a_buckle() {
+        let mut w = World::from_rows(&["######", "#@+..#", "######"], Background::Thief, 3);
+        w.no_wandering = true;
+        let (door, _) = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::Door)
+            .expect("a door");
+        w.structures[door.0 as usize].stuck = Stuck::Known;
+        let grease = give(&mut w, ItemKind::Grease);
+        w.perform(Action::UseItem(grease));
+        assert_eq!(w.structure(door).state, OpenState::Open);
+        assert_eq!(w.carried_count(ItemKind::Grease), 0);
+
+        let mut w = world();
+        let grease = give(&mut w, ItemKind::Grease);
+        assert!(!w.goods_label(grease).unwrap().2, "nothing rattles");
+        let slot = ItemKind::ChainmailCoat.equip_slots()[0];
+        if let Some(old) = w.player().equipment[slot.index()] {
+            w.destroy_item(old);
+        }
+        w.spawn_item(ItemKind::ChainmailCoat, ItemLocation::Equipped(slot))
+            .unwrap();
+        assert!(w.worn_loud() > 0);
+        w.perform(Action::UseItem(grease));
+        assert_eq!(w.worn_loud(), 0);
+        for _ in 0..301 {
+            w.perform(Action::Wait);
+        }
+        assert!(w.worn_loud() > 0, "it dries out");
+    }
+
+    #[test]
+    fn chalk_dust_shows_the_seams() {
+        let mut w = world();
+        w.add_trap(TrapKind::Pit, at(4, 2), 1);
+        w.add_trap(TrapKind::Pit, at(9, 4), 1);
+        let dust = give(&mut w, ItemKind::ChalkDust);
+        let heard = said(&w.perform(Action::UseItem(dust)));
+        assert!(heard.contains("one seam"), "{heard}");
+        assert!(w.traps[0].found && !w.traps[1].found);
+    }
 }

@@ -46,6 +46,7 @@ FIRST=(
   "pack pack pack 7"
   "context context context 7"
   "status status status 7"
+  "potions potions potions 7"
   "craft craft craft 7"
   "oddments oddments oddments 7"
   "artifacts artifacts artifacts 7"

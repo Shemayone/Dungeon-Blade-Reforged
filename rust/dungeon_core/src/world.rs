@@ -851,7 +851,7 @@ impl World {
             pales: Default::default(),
             wanderers: Default::default(),
             looks: Default::default(),
-            potions: crate::potions::Potions::new(seed),
+            potions: crate::potions::Potions::default(),
         }
     }
 

@@ -132,6 +132,19 @@
         (id: "pallbearers", see: "pallbearers"),
         (id: "ghost_salt", see: "ghost_salt", text: "A thrown handful hangs in the air and keeps whisperers off."),
         (id: "breath_stilled", see: "the_deep", text: "Late in the story. One enemy cannot breathe on the looter for a while."),
+        (id: "vigour", see: "potions", text: "Stamina comes back three times as fast."),
+        (id: "ox_strength", see: "potions", text: "+2 Strength until the draught wears off."),
+        (id: "quickness", see: "potions", text: "Everything the looter does takes four fifths of the time."),
+        (id: "stone_skin", see: "potions", text: "+3 armour everywhere, and -1 to Dodge."),
+        (id: "owl_sight", see: "potions", text: "The looter sees 7 tiles without a light."),
+        (id: "still_heart", see: "potions", text: "The dead that are not hunting yet take the looter for one of their own."),
+        (id: "courage", see: "potions", text: "Nothing adds dread."),
+        (id: "bat_ears", see: "potions", text: "The looter hears where everything that moves is, through walls. Rings go out from it on the map."),
+        (id: "thistledown", see: "potions", text: "Half as much again can be carried. Floor plates stay up, and falls do no harm."),
+        (id: "fire_ward", see: "potions", text: "No fire harms the looter."),
+        (id: "clear_breath", see: "potions", text: "No gas, smoke, spores or water harms the looter's lungs."),
+        (id: "greased", see: "grease", text: "Mail and plate make no noise."),
+        (id: "splinted", see: "splint", text: "A serious wound to the legs does not slow the looter."),
     ],
     articles: [
         // ================================================================
@@ -3919,6 +3932,7 @@
             kind: Page,
             title: "Brewing",
             group: "About items",
+            see_also: ["potions"],
             lead: [
                 "Brews, pots and poisons are made from what the barrows hold. B opens the making list. At [camp] a batch takes an evening; away from it, it takes the turns given in the recipe, and most need a flame burning beside the work. [[witchcraft|Witchcraft]] brews, [[poisons|Poisons]] distils and [[crafting|Crafting]] builds.",
                 "A failed check wastes what went in. Double six makes one more than the recipe gives. Double one wastes the batch and brings a mishap that fits it: a scald, a burn, a lungful of spores, or whatever was kept in the jar getting out.",
@@ -3932,6 +3946,48 @@
                 (heading: "Brews and pots", table: "brews"),
                 (heading: "Ingredients", table: "ingredients"),
             ],
+        ),
+        (
+            id: "potions",
+            kind: Page,
+            title: "Potions",
+            group: "About items",
+            lead: [
+                "[[vial|Vials]] and [[potion_flask|potion flasks]] lie among the grave goods and supplies of the mounds and the maze, and in the bags of people who dig there. A vial holds one draught and a flask up to three of one kind. Nothing on the glass says what is in it.",
+                "Each potion has a look of its own, such as cloudy amber or black and slow to move, and keeps it for a whole game. A new game deals the looks out again. Once a looter knows a potion, every vessel of it they carry or find shows its name. The looter who comes after them starts from nothing, with the same looks to learn.",
+            ],
+            sections: [
+                (
+                    heading: "Finding out",
+                    list: [
+                        "Drinking it. This always works.",
+                        "Smelling and tasting it, from its right-click menu: 3 turns and a Standard check of [[witchcraft|Witchcraft]] or [[poisons|Poisons]], whichever is better. Success names it and leaves the draught in the glass. A miss by 1 or 2 tells wholesome from foul. Double one swallows a mouthful at half its strength. Each kind can be tried once a day.",
+                        "Paying the witch 6 silver to name it.",
+                        "Throwing it, if what it does where it breaks can be seen.",
+                    ],
+                ),
+                (
+                    heading: "Uses",
+                    list: [
+                        "A vial or a flask is thrown up to 5 tiles with [[marksmanship|Marksmanship]] at Standard. It splashes the tile it breaks on and the eight around it, and whoever stands there. The glass is lost.",
+                        "A draught from a flask can be poured into an [[empty_vial]], and a vial into a flask that is empty or holds the same kind.",
+                        "Known venom can be put on a weapon, where it works as [[strong_venom]] does.",
+                        "Known vitriol opens a locked door or chest without a check or a sound.",
+                        "The witch buys full vessels at full value once they are known. For unknown ones she pays the same price a draught, whatever is inside.",
+                    ],
+                ),
+                (
+                    heading: "Every potion",
+                    table: "potions",
+                    after: ["Quickness, stone skin, the still heart and vitriol are not found before tier 2, and the captive not before tier 3."],
+                ),
+                (
+                    heading: "Brewing them",
+                    text: ["A looter who knows one of these can brew it into an empty vial at a fire. It takes 150 turns, or an evening in [camp]. The others can only be found."],
+                    table: "draughts",
+                ),
+            ],
+            see_also: ["brewing", "vial", "potion_flask"],
         ),
         (
             id: "grave_goods",
@@ -5265,6 +5321,105 @@
             ],
             notes: ["Made with [[poisons|Poisons]] from a [[spider_gland]] and a bunch of [[bog_herbs]]."],
             see_also: ["crypt_spider"],
+        ),
+        (
+            id: "vial",
+            kind: Item,
+            lead: [
+                "A vial holds one draught of a [[potions|potion]]. Until the looter has learned that potion, the vial goes by the colour of what is in it.",
+                "Drinking it leaves an [[empty_vial]]. Throwing it breaks the glass.",
+            ],
+            notes: ["The price given is for one that nobody has named. A named one is worth what its potion is worth."],
+            see_also: ["potion_flask"],
+        ),
+        (
+            id: "potion_flask",
+            kind: Item,
+            lead: [
+                "A potion flask holds up to three draughts of one [[potions|potion]] and is found with one to three in it. It is worth more than three vials to a looter with a full pack, because it takes two cells.",
+                "An empty flask is kept. A [[vial]] of any kind can be poured into it, and then more of the same.",
+            ],
+            notes: ["A thrown flask breaks with everything in it and splashes no further than a vial does. Pouring a draught into an [[empty_vial]] first saves the rest."],
+        ),
+        (
+            id: "empty_vial",
+            kind: Item,
+            lead: [
+                "What is left of a [[vial]] after the drink. It holds a draught poured from a [[potion_flask]], and every potion that can be brewed is brewed into one.",
+            ],
+            see_also: ["potions"],
+        ),
+        (
+            id: "smelling_salts",
+            kind: Item,
+            lead: [
+                "Salts broken under the nose end drink, a sore head and numbness, and give back 4 stamina.",
+                "Carried, they do more. When dread reaches Nerve and the looter would run, one twist breaks by itself: there is no panic, and dread falls to three quarters of Nerve.",
+            ],
+            see_also: ["dread", "watch_candle"],
+        ),
+        (
+            id: "splint",
+            kind: Item,
+            lead: [
+                "A looter with a serious wound to the legs walks at half speed, or at two thirds of it once the wound is dressed. A splint gives them their usual pace until the wound heals. It does not heal it any faster, and every other penalty stays.",
+            ],
+            see_also: ["wounds", "bandage"],
+        ),
+        (
+            id: "whetstone",
+            kind: Item,
+            lead: [
+                "Ten turns with a whetstone put an edge on the blade or point in hand. The next six blows of it that wound do 1 more damage. A stone is good for five edges.",
+            ],
+            notes: [
+                "It does nothing for a blunt weapon, or for one that shoots.",
+                "The sound of it carries a short way.",
+            ],
+        ),
+        (
+            id: "caltrops",
+            kind: Item,
+            lead: [
+                "Shaken out over the tile the looter stands on. Whatever walks across it is hurt for 1 Hit and lamed, which slows it. They do this four times and are used up.",
+                "The looter knows where they lie and walks over them unhurt. Running across them is another matter.",
+            ],
+            notes: ["Spirits and swarms have no feet to tread on them with.", "A doorway or a passage one tile wide is the place for them."],
+        ),
+        (
+            id: "watch_candle",
+            kind: Item,
+            lead: [
+                "Set down and lit, it burns where it stands for 150 turns and gives light 2 tiles around. Within 3 tiles of it a looter loses 1 dread every 20 turns, also underground.",
+            ],
+            notes: ["It cannot be picked up again once it burns."],
+            see_also: ["dread", "smelling_salts"],
+        ),
+        (
+            id: "clatter_pot",
+            kind: Item,
+            lead: [
+                "Thrown up to 8 tiles, with no check. It breaks with a noise that can be heard 12 tiles away, and what hears it goes to look there and not where the looter is.",
+            ],
+            notes: ["Something that is already hunting the looter is not fooled.", "The dormant dead near the spot wake as they do to any loud noise."],
+            see_also: ["noise_and_light", "stealth"],
+        ),
+        (
+            id: "grease",
+            kind: Item,
+            lead: [
+                "A pot of grease has two uses. Beside a stuck door it opens the door at once and without a sound. Anywhere else it goes on straps and buckles, and mail and plate make no noise for 300 turns.",
+            ],
+            see_also: ["noise_and_light", "armour"],
+        ),
+        (
+            id: "chalk_dust",
+            kind: Item,
+            lead: [
+                "Blown over the floor, it settles into every seam within 4 tiles in sight and shows each trap there. It needs no check.",
+            ],
+            notes: ["It shows traps only. For hidden doors there is a draught of finding: see [[potions|Potions]]."],
+            see_also: ["traps", "chalk"],
         ),
         (
             id: "fire_pot",

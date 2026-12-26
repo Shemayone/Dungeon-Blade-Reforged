@@ -576,6 +576,8 @@ impl World {
         let here = region.here;
         region.slots[here].made_hand = Some(!w.hands.is_empty());
         w.region = Some(region);
+        // The looks of the potions are those of the country.
+        w.relabel_vessels();
         w.lay_camp_ground();
         w.lay_tips();
         w
@@ -1057,7 +1059,6 @@ impl World {
         self.pales = t.pales;
         self.looks = t.looks;
         self.potions = t.potions;
-        self.relabel_vessels();
         self.palisade_turn();
         self.seat_old_hands();
         let stones = std::mem::take(&mut self.lore.stones);
@@ -1160,6 +1161,7 @@ impl World {
         region.slots[to].visited = true;
         region.slots[to].known = true;
         self.region = Some(region);
+        self.relabel_vessels();
         self.lay_camp_ground();
         // The open country has nobody in it to go on without them.
         if self.in_the_wild().is_some() {

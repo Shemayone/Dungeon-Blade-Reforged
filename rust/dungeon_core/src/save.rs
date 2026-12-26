@@ -1829,6 +1829,18 @@ mod tests {
     }
 
     #[test]
+    fn version_92_knows_no_potions() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 92, None)).unwrap();
+        assert_eq!(w, old);
+        assert!(w.potions.known.is_empty() && w.potions_running().is_empty());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 92, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
     fn version_91_has_the_look_of_its_background() {
         let (mut old, _) = played(7, 0);
         old.start_at_camp(30);
