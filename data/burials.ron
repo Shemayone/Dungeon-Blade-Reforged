@@ -24,7 +24,7 @@
     gifts: [(60, 0), (100, 0), (100, 60)],
     // The same under a cairn. One stone box was never worth a gang's while,
     // so more of what was laid in it is still there.
-    cairn_gifts: [(75, 20), (100, 35), (100, 95)],
+    cairn_gifts: [(75, 20), (100, 30), (100, 90)],
     // The marks on the stone tell the truth about what the tomb was given
     // (`fortunes` in craft.ron): the draw is made this many times, and the
     // least of them stands in a meagre tomb, the best in a rich one.
