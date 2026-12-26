@@ -167,6 +167,7 @@ pub mod vergevil;
 pub mod village;
 pub mod voices;
 mod wander;
+pub mod wanderers;
 pub mod ways;
 pub mod wayside;
 pub mod weapon_moves;

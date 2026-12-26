@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 90;
+pub const VERSION: u32 = 91;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -130,7 +130,13 @@ const MIGRATIONS: &[Migration] = &[
     before_the_horses,
     before_the_engines,
     before_the_palisade_in_parts,
+    before_the_diggers_on_the_moor,
 ];
+
+// What the burglars out on a field have done on this visit is appended.
+fn before_the_diggers_on_the_moor(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // How far the palisade has got is appended. A camp pitched on the old map is
 // pitched again on the new one once the world is read.
@@ -1214,6 +1220,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1275,6 +1282,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(88, crate::beasts::Stable);
     field!(89, crate::engines::Engines);
     field!(90, crate::palisade::Palisade);
+    field!(91, crate::wanderers::Wanderers);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1544,6 +1552,9 @@ mod tests {
         if version < 90 {
             tail.extend(postcard::to_allocvec(&w.pales).unwrap());
         }
+        if version < 91 {
+            tail.extend(postcard::to_allocvec(&w.wanderers).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1562,6 +1573,7 @@ mod tests {
         let (mut w, actions) = played(7, steps);
         w.magic.liquids = Default::default();
         w.pales = Default::default();
+        w.wanderers = Default::default();
         (w, actions)
     }
 
