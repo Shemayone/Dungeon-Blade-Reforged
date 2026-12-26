@@ -263,7 +263,7 @@
         (x: 132, y: 65, site: Fly, dye: 3),
         (x: 136, y: 66, site: Bunk, dye: 1),
         (x: 142, y: 73, site: Fly, dye: 0),
-        (x: 115, y: 67, site: Fly, dye: 3),
+        (x: 123, y: 63, site: Fly, dye: 3),
         (x: 87, y: 79, site: Fly, dye: 5),
         (x: 42, y: 72, site: Fly, dye: 2),
         (x: 33, y: 70, site: Pair, dye: 0),

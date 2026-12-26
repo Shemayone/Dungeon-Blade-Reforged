@@ -183,12 +183,7 @@ impl World {
         let level = &self.levels[at.level];
         let place = crate::camp_land::place_of(at.x, at.y);
         let seed = self.country_seed();
-        let what = under(
-            seed,
-            place,
-            level.cell(at.x, at.y)?.tile,
-            &round(level, at),
-        )?;
+        let what = under(seed, place, level.cell(at.x, at.y)?.tile, &round(level, at))?;
         Some((what, (roll(seed, 60, place.0, place.1) % 4) as u8))
     }
 }

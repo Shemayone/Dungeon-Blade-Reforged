@@ -142,13 +142,7 @@ impl Art {
 
     /// The sand of the ring runs up to its rope, which goes through the
     /// middle of its tiles.
-    fn sand_to_the_rope(
-        &self,
-        c: &mut Gd<CanvasItem>,
-        world: &World,
-        p: GridPos,
-        origin: Vector2,
-    ) {
+    fn sand_to_the_rope(&self, c: &mut Gd<CanvasItem>, world: &World, p: GridPos, origin: Vector2) {
         /// A quarter of a frame of the sheet.
         const QUARTER: f32 = 32.;
         if world.camp_tile(p) != Some('X') {
@@ -196,13 +190,16 @@ impl Art {
             for x in x0..x1 {
                 let at = corner(x, y);
                 if let Some(what) = litter(world, x, y) {
-                    self.blit_sheet(c, "camp/ground", what as u32, at, lot(x, y, 2) % 2 == 0);
+                    self.blit_sheet(
+                        c,
+                        "camp/ground",
+                        what as u32,
+                        at,
+                        lot(x, y, 2).is_multiple_of(2),
+                    );
                 }
                 if let Some((what, look)) = world.camp_undergrowth(GridPos::new(on, x, y)) {
-                    let source = Rect2::new(
-                        corner(look as i32, what as i32),
-                        Vector2::splat(TILE),
-                    );
+                    let source = Rect2::new(corner(look as i32, what as i32), Vector2::splat(TILE));
                     self.part_of(c, "surface/undergrowth", source, at, within, Color::WHITE);
                 }
             }
@@ -269,10 +266,7 @@ impl Art {
         for v in y0.div_euclid(LOT.1)..=area.end().y.div_euclid(LOT.1) {
             for u in x0.div_euclid(LOT.0)..=area.end().x.div_euclid(LOT.0) {
                 let n = lot(u, v, 3);
-                let (x, y) = (
-                    u * LOT.0 + (n % 6) as i32,
-                    v * LOT.1 + (n / 7 % 6) as i32,
-                );
+                let (x, y) = (u * LOT.0 + (n % 6) as i32, v * LOT.1 + (n / 7 % 6) as i32);
                 let spots = (0..2).flat_map(|b| (0..4).map(move |a| (x + a, y + b)));
                 if spots.filter(|(a, b)| free(*a, *b)).count() < 7 {
                     continue;
@@ -290,7 +284,14 @@ impl Art {
 
     /// Part of a sheet drawn at two pixels to one of a tile, as much of it
     /// as falls within an area.
-    fn shrunk(&self, c: &mut Gd<CanvasItem>, path: &str, source: Rect2, at: Vector2, within: Rect2) {
+    fn shrunk(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        path: &str,
+        source: Rect2,
+        at: Vector2,
+        within: Rect2,
+    ) {
         let (Some(sheet), Some(seen)) = (
             self.sheet(path),
             Rect2::new(at, source.size / 2.).intersect(within),
@@ -344,7 +345,13 @@ impl Art {
         let (x, y) = ((at.x / TILE).round() as i32, (at.y / TILE).round() as i32);
         let here = GridPos::new(world.camp().level.unwrap_or(0), x, y);
         if let Some(n) = CLUTTER.iter().position(|p| *p == prop) {
-            return self.blit_sheet(c, "camp/clutter", n as u32, at, lot(x, y, 4) % 2 == 0);
+            return self.blit_sheet(
+                c,
+                "camp/clutter",
+                n as u32,
+                at,
+                lot(x, y, 4).is_multiple_of(2),
+            );
         }
         let life = match prop {
             Prop::Dummy => 3 + u32::from(crate::camp_life::struck(world, here, frame)),

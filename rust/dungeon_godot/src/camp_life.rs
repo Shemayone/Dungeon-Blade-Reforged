@@ -23,7 +23,7 @@ fn at(p: GridPos) -> Vector2 {
 fn strikes(s: &Soul, beat: u32) -> bool {
     match s.does {
         // The two in the ring take it by turns.
-        Deed::Spar => (beat / 2 + 3 * u32::from(s.facing_right)) % 6 == 0,
+        Deed::Spar => (beat / 2 + 3 * u32::from(s.facing_right)).is_multiple_of(6),
         Deed::Strike | Deed::Pitch => (beat / 2 + s.n as u32).is_multiple_of(3),
         Deed::Shoot => (beat + s.n as u32) % 12 < 3,
         _ => false,
@@ -32,9 +32,10 @@ fn strikes(s: &Soul, beat: u32) -> bool {
 
 /// Whether the straw man on a tile has just been hit.
 pub(crate) fn struck(world: &World, dummy: GridPos, beat: u32) -> bool {
-    world.camp_souls().iter().any(|s| {
-        s.does == Deed::Strike && s.pos.offset(1, 0) == dummy && strikes(s, beat)
-    })
+    world
+        .camp_souls()
+        .iter()
+        .any(|s| s.does == Deed::Strike && s.pos.offset(1, 0) == dummy && strikes(s, beat))
 }
 
 /// The class a picture is of, if it is one of the looters' own.
@@ -138,9 +139,13 @@ impl Art {
                 c.draw_line_ex(from, to, Color::from_rgba8(214, 190, 140, 255))
                     .width(1.5)
                     .done();
-                c.draw_line_ex(from, from + Vector2::new(4., 0.), Color::from_rgba8(238, 232, 214, 255))
-                    .width(3.)
-                    .done();
+                c.draw_line_ex(
+                    from,
+                    from + Vector2::new(4., 0.),
+                    Color::from_rgba8(238, 232, 214, 255),
+                )
+                .width(3.)
+                .done();
             }
             _ => {}
         }

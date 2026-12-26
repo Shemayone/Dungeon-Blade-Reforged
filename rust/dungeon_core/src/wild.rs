@@ -1060,6 +1060,50 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn past_the_last_tents_one_walks_out_and_in_again_on_the_same_side() {
+        let (w, h) = camp_land::size();
+        let mut back = 0;
+        for (x, y) in [(20, h / 2), (w - 20, h / 2 + 8), (w / 2, h - 16)] {
+            let mut world = World::new_region_game(
+                7,
+                "Ansa",
+                Background::Thief.character(),
+                Some(Background::Thief),
+                &mut |_| {},
+            );
+            world.no_wandering = true;
+            let mut shelf = MemoryShelf::default();
+            let camp = map().camp();
+            let (to, place) = camp_land::way_out(x, y).unwrap();
+            assert!(map().beside(camp).contains(&to));
+            let set_out = world.turn();
+            cross(&mut world, to, place, &mut shelf, &mut |_| {}).unwrap();
+            assert!(!world.at_camp() && world.turn() > set_out);
+
+            // The first place on the way back that is the camp's again.
+            let (u, v) = camp_land::tile_of(place);
+            let home = (0..=100)
+                .map(|n| camp_land::place_of(u + (w / 2 - u) * n / 100, v + (h / 2 - v) * n / 100))
+                .find(|&p| ground::hex_at(p) == Some(camp))
+                .unwrap();
+            let turned = world.turn();
+            if world.hexagon().is_none() {
+                continue; // A burial field was there, and the map took over.
+            }
+            cross(&mut world, camp, home, &mut shelf, &mut |_| {}).unwrap();
+            assert!(world.at_camp() && world.turn() > turned);
+            let at = world.player().pos;
+            assert!(camp_land::inside(at.x, at.y));
+            assert!(
+                (at.x - x).abs().max((at.y - y).abs()) < 24,
+                "{at:?} {x},{y}"
+            );
+            back += 1;
+        }
+        assert!(back > 0);
+    }
+
+    #[test]
     fn over_the_edge_lies_the_next_hexagon() {
         let h = moor();
         let mut w = abroad(7, h);

@@ -189,7 +189,9 @@ fn parse(source: &str) -> Result<Book, String> {
     for p in &b.people {
         let sorted = p.day.windows(2).all(|w| w[0].at < w[1].at);
         let home = p.day.last().is_some_and(|s| {
-            s.at < DAY && matches!(s.does, Deed::Sleep | Deed::Away) && (s.to == p.from || p.from == ROAD || p.from == b.lane[0])
+            s.at < DAY
+                && matches!(s.does, Deed::Sleep | Deed::Away)
+                && (s.to == p.from || p.from == ROAD || p.from == b.lane[0])
         });
         if !sorted || !home || p.looks.is_empty() {
             return Err(format!("data/camp_life.ron: the day of {} is wrong", p.id));
@@ -629,9 +631,9 @@ impl World {
                 })
             };
             let free = |cells: &[GridPos; RIG as usize]| {
-                !cells.iter().any(|p| {
-                    self.actor_at(*p).is_some() || out.iter().any(|r| r.cells.contains(p))
-                })
+                !cells
+                    .iter()
+                    .any(|p| self.actor_at(*p).is_some() || out.iter().any(|r| r.cells.contains(p)))
             };
             let open = |cells: &[GridPos; RIG as usize]| {
                 cells
@@ -652,7 +654,11 @@ impl World {
                 beast: c.beast,
                 load,
                 rolling,
-                gone: if rolling { (x - east).unsigned_abs() } else { 0 },
+                gone: if rolling {
+                    (x - east).unsigned_abs()
+                } else {
+                    0
+                },
             });
         }
         out
@@ -766,7 +772,11 @@ impl World {
     pub fn qa_camp_life(&mut self, what: &str) -> String {
         if let Some(t) = what.strip_prefix("at ").and_then(|t| t.parse::<u64>().ok()) {
             let today = self.turn() - turn_of_day(self.turn()) + t;
-            let to = if today < self.turn() { today + DAY } else { today };
+            let to = if today < self.turn() {
+                today + DAY
+            } else {
+                today
+            };
             self.qa_clock_to(to);
             self.palisade_turn();
         }
@@ -836,9 +846,15 @@ mod tests {
                     };
                     if let Some(p) = last {
                         let far = (p.0 - here.0).abs().max((p.1 - here.1).abs());
-                        assert!(far <= 1, "{} jumps from {p:?} to {here:?} at {t}", person.id);
+                        assert!(
+                            far <= 1,
+                            "{} jumps from {p:?} to {here:?} at {t}",
+                            person.id
+                        );
                     }
-                    let seat = "e1".contains(data().camp.map[here.1 as usize].as_bytes()[here.0 as usize] as char);
+                    let seat = "e1".contains(
+                        data().camp.map[here.1 as usize].as_bytes()[here.0 as usize] as char,
+                    );
                     let place = GridPos::new(level, here.0, here.1);
                     let plot = data().camp.plot(here.0, here.1).is_some();
                     assert!(
@@ -855,7 +871,10 @@ mod tests {
     #[test]
     fn everybody_and_every_board_has_words() {
         for p in &BOOK.people {
-            let t = WORDS.people.get(&p.id).unwrap_or_else(|| panic!("{}", p.id));
+            let t = WORDS
+                .people
+                .get(&p.id)
+                .unwrap_or_else(|| panic!("{}", p.id));
             assert!(!t.lines.is_empty() && !t.name.is_empty());
             for s in &p.day {
                 assert!(WORDS.doing.contains_key(&s.does), "{:?}", s.does);
@@ -903,7 +922,10 @@ mod tests {
             at(&mut w, c.at + s);
             w.player_mut().pos = GridPos::new(level, 1, 1);
             let cells = w.camp_rigs()[0].cells;
-            for p in cells.into_iter().filter(|p| crate::camp_land::inside(p.x, p.y)) {
+            for p in cells
+                .into_iter()
+                .filter(|p| crate::camp_land::inside(p.x, p.y))
+            {
                 w.player_mut().pos = p;
                 assert!(w.camp_rigs().iter().all(|r| !r.cells.contains(&p)), "{p:?}");
                 assert!(w.is_passable(p));
@@ -931,7 +953,10 @@ mod tests {
         w.refresh_sight();
         let talk = (InteractionTarget::Walker(cook.pos), Interaction::Talk);
         assert!(w.interactions_at(cook.pos).contains(&talk));
-        assert!(w.camp_caption(cook.pos).unwrap().contains("stirring the pot"));
+        assert!(w
+            .camp_caption(cook.pos)
+            .unwrap()
+            .contains("stirring the pot"));
         let before = w.turn();
         let events = w.perform(Action::Interact(talk.0, talk.1));
         assert!(events

@@ -248,13 +248,7 @@ impl Art {
 
     /// Somebody on a bench.
     fn sitter(&self, c: &mut Gd<CanvasItem>, name: &str, at: Vector2, beat: u32, left: bool) {
-        self.blit_sheet(
-            c,
-            &format!("camp/seated_{name}"),
-            (beat / 3) % 2,
-            at,
-            left,
-        );
+        self.blit_sheet(c, &format!("camp/seated_{name}"), (beat / 3) % 2, at, left);
     }
 
     /// The tables before the alehouse, and who has a mug in front of them at

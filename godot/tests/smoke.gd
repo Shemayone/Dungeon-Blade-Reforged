@@ -6825,7 +6825,7 @@ func _run_night() -> void:
 	if not game.do_make("Drink beer from the wooden mug") or not game.alehouse_line().contains("WoodenMug 0"):
 		return _fail("drain the mug " + game.alehouse_line())
 	if not game.deal_with("keeper", "Refill a wooden mug") or not game.alehouse_line().contains("WoodenMug 1"):
-		return _fail("reuse the mug " + game.alehouse_line() + game.log_markup().right(700) + game.screen_line())
+		return _fail("reuse the mug " + game.alehouse_line())
 	before = game.state_line()
 	purse = _silver("purse")
 	if not game.qa_pick("Fill a waterskin with beer") or game.state_line() != before or _silver("purse") != purse:

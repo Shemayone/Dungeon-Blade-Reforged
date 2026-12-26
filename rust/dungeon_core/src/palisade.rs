@@ -156,11 +156,11 @@ pub fn order() -> &'static [(i32, i32)] {
             })
             .collect();
         // The camp is half a circle with its straight side to the marsh.
-        let middle = (crate::camp_land::HEART.0 as f32, crate::camp_land::HEART.1 as f32 - 26.);
-        let gate = data()
-            .camp
-            .signpost()
-            .map_or(middle.0, |(x, _)| x as f32);
+        let middle = (
+            crate::camp_land::HEART.0 as f32,
+            crate::camp_land::HEART.1 as f32 - 26.,
+        );
+        let gate = data().camp.signpost().map_or(middle.0, |(x, _)| x as f32);
         let angle = |&(x, y): &(i32, i32)| {
             let (dx, dy) = (x as f32 - middle.0, y as f32 - middle.1);
             (dy.atan2(dx) * 1000.) as i32
@@ -298,7 +298,11 @@ impl World {
         let (n, all) = self.palisade();
         let part = RULES.part as u32;
         let told = self.pales.told;
-        let whole = if n == all { all as u32 } else { n as u32 / part * part };
+        let whole = if n == all {
+            all as u32
+        } else {
+            n as u32 / part * part
+        };
         if whole <= told {
             return;
         }
@@ -337,9 +341,11 @@ impl World {
     }
 
     fn day_in_words(n: u32) -> &'static str {
-        ["first", "second", "third", "fourth", "fifth", "sixth", "seventh"]
-            .get(n as usize - 1)
-            .unwrap_or(&"next")
+        [
+            "first", "second", "third", "fourth", "fifth", "sixth", "seventh",
+        ]
+        .get(n as usize - 1)
+        .unwrap_or(&"next")
     }
 
     /// What the forewoman says when spoken to.

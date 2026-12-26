@@ -403,7 +403,11 @@ impl IControl for HudUi {
                 let mut page = front::Page::overlay(self.to_gd().upcast());
                 let name = front::capitalised(&name);
                 let lines = page.lines(&name, MINI.size.x - 10., 11);
-                let tall = if lines > 1 { 8. + 16. * lines as f32 } else { 28. };
+                let tall = if lines > 1 {
+                    8. + 16. * lines as f32
+                } else {
+                    28.
+                };
                 let area = front::rect(MINI.position.x, MINI.end().y + 3., MINI.size.x, tall);
                 c.draw_rect(area, BACKING);
                 page.outline(area, front::LINE);

@@ -173,7 +173,12 @@ impl Page {
     pub fn lines(&self, s: &str, width: f32, size: i32) -> i32 {
         let size = size + 4;
         let line = self.body.get_height_ex().font_size(size).done();
-        let all = self.body.get_multiline_string_size_ex(s).width(width).font_size(size).done();
+        let all = self
+            .body
+            .get_multiline_string_size_ex(s)
+            .width(width)
+            .font_size(size)
+            .done();
         (all.y / line).round() as i32
     }
 

@@ -205,7 +205,8 @@ impl World {
         let street = (0..h * w)
             .map(|n| (n % w, n / w))
             .filter(|(x, y)| {
-                (HEART.0..HEART.0 + 24).contains(x) && rows[*y as usize].as_bytes()[*x as usize] == b','
+                (HEART.0..HEART.0 + 24).contains(x)
+                    && rows[*y as usize].as_bytes()[*x as usize] == b','
             })
             .max_by_key(|(_, y)| *y);
         let Some((x, y)) = street else {

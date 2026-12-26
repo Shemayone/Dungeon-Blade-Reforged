@@ -938,7 +938,9 @@ impl World {
             Work::SetSnare => {
                 (self.carried_count(ItemKind::Snare) == 0).then(|| t.no_snare.clone())
             }
-            Work::Chop | Work::Hew if self.player().stamina < r.wood.chop_stamina => Some(t.spent.clone()),
+            Work::Chop | Work::Hew if self.player().stamina < r.wood.chop_stamina => {
+                Some(t.spent.clone())
+            }
             Work::Climb if self.cannot_climb().is_some() => self.cannot_climb(),
             Work::Swim if self.cannot_swim(at).is_some() => self.cannot_swim(at),
             Work::Fish if self.fish_left() == 0 => Some(t.fished_out.clone()),
@@ -2024,8 +2026,8 @@ impl World {
             } else {
                 &t.chop.1
             })
-                .replace("{tool}", self.axe().map_or("axe", |k| k.name()))
-                .replace("{stamina}", &r.wood.chop_stamina.to_string()),
+            .replace("{tool}", self.axe().map_or("axe", |k| k.name()))
+            .replace("{stamina}", &r.wood.chop_stamina.to_string()),
             (Work::Fish, InteractionTarget::Ground(at)) => {
                 if self.fish_left() == 0 {
                     return t.fished_out.clone();

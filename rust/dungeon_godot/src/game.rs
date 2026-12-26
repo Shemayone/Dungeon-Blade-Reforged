@@ -1,6 +1,6 @@
 //! The main scene node: owns the world, draws the map and handles input.
 
-use dungeon_core::{bushcraft, ritual::RitualAction, spells};
+use dungeon_core::{bushcraft, camp_life::Deed, ritual::RitualAction, spells};
 use dungeon_core::{
     Action, ActorId, ActorKind, Background, Blow, Character, ContainerId, Dir8, Event, GridPos,
     Interaction, InteractionTarget, Job, MoundState, OpenState, Sound, State, StructureKind,
@@ -4052,7 +4052,13 @@ impl Game {
         let free = [(0, 1), (-1, 0), (1, 0), (0, -1)]
             .into_iter()
             .map(|(dx, dy)| at.offset(dx, dy))
-            .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
+            .find(|&p| {
+                self.world.is_passable(p)
+                    && self
+                        .world
+                        .actor_at(p)
+                        .is_none_or(|id| id == ActorId::PLAYER)
+            });
         let Some(free) = free else {
             return false;
         };
@@ -5156,7 +5162,13 @@ impl Game {
         let free = [(0, 1), (-1, 0), (1, 0), (0, -1)]
             .into_iter()
             .map(|(dx, dy)| post.offset(dx, dy))
-            .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
+            .find(|&p| {
+                self.world.is_passable(p)
+                    && self
+                        .world
+                        .actor_at(p)
+                        .is_none_or(|id| id == ActorId::PLAYER)
+            });
         let Some(free) = free else {
             return false;
         };
@@ -10876,6 +10888,18 @@ impl Game {
                     }
                 }
             }
+        }
+        // Somebody of the camp on their way past is no reason to ask.
+        let passing = |(target, _): &(InteractionTarget, Interaction)| {
+            matches!(target, InteractionTarget::Walker(p)
+                if self.world.soul_at(*p).is_some_and(|s| s.does == Deed::Walk))
+        };
+        if !choices.iter().all(passing) {
+            (choices, sides) = choices
+                .into_iter()
+                .zip(sides)
+                .filter(|(choice, _)| !passing(choice))
+                .unzip();
         }
         if choices.is_empty() {
             (choices, sides) = self.loose_beside();

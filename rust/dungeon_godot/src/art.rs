@@ -543,6 +543,7 @@ pub(crate) fn res_path(name: &str) -> String {
 impl Art {
     /// Turf is continuous across the field. The entrance never stretches
     /// with the mound, so the open passage is exactly one tile wide.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn field_tile(
         &self,
         c: &mut Gd<CanvasItem>,
@@ -563,8 +564,7 @@ impl Art {
             at.y % moor.get_height() as f32,
         );
         c.draw_texture_rect_region(&moor, dest, Self::cell_rect(source));
-        if let Some(area) =
-            crown_area(world).filter(|area| level == 0 && area.contains_point(pos))
+        if let Some(area) = crown_area(world).filter(|area| level == 0 && area.contains_point(pos))
         {
             if let Some(bank) = self.sheet("surface/crown") {
                 let step = bank.get_size() / area.size.to_vector2();

@@ -588,7 +588,7 @@ mod tests {
                 count += 1;
             }
         }
-        assert_eq!(count, 109);
+        assert_eq!(count, 110);
         assert_eq!(w.camp.visit, 1);
     }
     #[test]
