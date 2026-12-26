@@ -58,7 +58,7 @@ The camp is a tent town in half a circle below a bog: the smith, the outfitter, 
 
 Carts bring goods up the east road, fighters practise in the ring, and from the third day a palisade goes up. Aldith Crane at the timber pays a silver for a shift of four hours and a little for every stake you bring.
 
-![The looters' tent town at dusk, lamps lit along the road](docs/play/camp.webp)
+![A cart unloading in the yard of the camp, the fighting ring beside it](docs/play/camp.webp)
 
 Look for [Varashi](docs/play/varashi.png), the half-orc with the sword, beside the hiring board. She’ll teach **Melee** and **Dodge** for silver, up to 3, or join your party for a daily wage and a share of sales. Everybody with a trade teaches something: ask them. You can learn one skill and raise one attribute per camp visit. Past 3 you need a master, and some of those have to be found first. If you want a lesson and a travelling companion, train before you hire her.
 
