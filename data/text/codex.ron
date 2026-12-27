@@ -1551,12 +1551,12 @@
                 (
                     heading: "Others at work",
                     text: [
-                        "Up to ten regulars work the first cairn field. Learn their names and you can recognise them on your next trip. After dark the workers sit by small fires.",
+                        "Up to ten regulars work the first cairn field. The same faces turn up from one visit to the next. After dark the workers sit by small fires.",
                     ],
                     list: [
                         "On the first field a digger feels for soft ground with a rod before cutting a trial pit. A pit stays open for the day, and there is nothing more to be found in it.",
-                        "A pair may call you over to clear spoil. Ten turns of work earn a string of blue glass beads. Both partners share the one payment.",
-                        "With 50 silver worth of ordinary grave goods in your pack, a passer-by may pull a knife and ask for one piece. Give it up or stand firm and risk dread. Esc means standing firm. Coins, things you wear and finds promised to the buyer do not count.",
+                        "A pair may call a looter over to clear spoil. Ten turns of work earn a string of blue glass beads. Both partners share the one payment.",
+                        "A passer-by may draw a knife on a looter carrying at least 50 silver worth of ordinary grave goods. The looter can surrender one piece or stand firm and risk dread. Esc means standing firm. Coins, worn gear and finds promised to the buyer do not count.",
                         "Some work in pairs at a shut door until it is open. Work on the same door counts together, whoever does it. For a few silver they leave the cairn to a looter, and there are looters they leave it to for nothing.",
                         "Some go into the open ones, and can be met below. Whoever has just been in can say how many chambers there are and whether anything in them is still up and about.",
                     ],
