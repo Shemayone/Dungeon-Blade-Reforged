@@ -37,6 +37,7 @@ pub mod camp_life;
 pub mod camp_walkers;
 pub mod campaign;
 pub mod carry;
+pub mod cart;
 pub mod check;
 pub mod clothes;
 pub mod codex;

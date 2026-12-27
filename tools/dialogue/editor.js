@@ -25,6 +25,11 @@ function status(message, error = false) {
 }
 
 function speaker(g) {
+    if (book.type === "cart") {
+        if (g.key === "pages/Crossing") return "cairn_wren";
+        if (g.key === "pages/Pack" || g.key === "pages/Below") return "cairn_noll";
+        return "radnar";
+    }
     if (book.type === "tutorial") return "radnar";
     if (book.type === "varashi") return "varashi";
     if (book.type === "story" && g.key.startsWith("patron/")) return "patron";
@@ -33,6 +38,8 @@ function speaker(g) {
 
 function face(g) {
     const key = speaker(g);
+    if (key === "cairn_wren") return art + "player/ranger_portrait.png";
+    if (key === "cairn_noll") return art + "player/gravedigger_portrait.png";
     if (g.key === "outer_guard" || g.key === "inner_guard") return art + "player/knight_portrait.png";
     if (portraits.includes(key)) return art + "portraits/" + key + ".png";
     if (key === "patron" || key === "ysveth") return art + "portraits/ysveth_veiled.png";
@@ -50,6 +57,7 @@ function resolve(text) {
 
 function speakerName(g) {
     const key = speaker(g);
+    if (key === "cairn_wren" || key === "cairn_noll") return resolve("[" + key + "]");
     if (g.key === "outer_guard" || g.key === "inner_guard") {
         const guard = library.get("conversations")?.groups.find(row => row.key === g.key);
         const name = guard?.fields.find(f => f.path.at(-1) === "name")?.value;
@@ -71,21 +79,21 @@ function preview() {
     const box = $("#preview");
     box.replaceChildren();
     const meeting = book.type === "meetings";
-    for (const f of meeting ? group.fields : [activeField]) {
-        const reply = meeting && f.path[1] === "reply";
+    const cart = book.type === "cart" && group.key.startsWith("pages/");
+    for (const f of meeting || cart ? group.fields : [activeField]) {
         let value = resolve(f.value);
-        if (meeting) {
-            value = value.replaceAll("{looter}", () => $("#looter").value)
-                .replaceAll("{name}", () => display).replaceAll("{fee}", "10");
-        }
+        if (meeting || cart) value = value.replaceAll("{looter}", () => $("#looter").value);
+        if (meeting) value = value.replaceAll("{name}", () => display).replaceAll("{fee}", "10");
+        if (cart && f.path[2] === "tip") value = value.replace(/\{(\w+)\}/g, "$1");
         box.append(node("small", meeting ? meetingLabels[f.path[1]] : f.label),
-            node("p", value, reply ? "reply" : ""));
+            node("p", value, f.reply ? "reply" : ""));
     }
 }
 
 function tokens() {
     const meeting = book.type === "meetings";
-    $("#looter").hidden = $("label[for=looter]").hidden = !meeting;
+    const looter = meeting || book.type === "cart" && group.fields.some(f => f.original.includes("{looter}"));
+    $("#looter").hidden = $("label[for=looter]").hidden = !looter;
     const slots = meeting ? ["{name}", "{looter}"] : [...new Set(activeField.original.match(/\{\w+\}/g))];
     if (meeting && group.key === "radnar") slots.push("{fee}");
     $("#slots").replaceChildren();
@@ -111,7 +119,8 @@ function refresh() {
     for (const f of group.fields) {
         const problem = inspect(book, f, names);
         const length = Array.from(f.value).length;
-        const max = meeting ? (f.path[1] === "reply" ? 70 : 400) : 0;
+        const max = meeting ? (f.reply ? 70 : 400) :
+            book.type === "cart" ? {speech:250, tip:94, replies:64}[f.path[2]] : 0;
         f.note.textContent = problem || (max && length > max ? "Long for the dialogue window. Try a shorter line." : "");
         f.note.classList.toggle("error", !!problem);
         f.input.setAttribute("aria-invalid", String(!!problem));
@@ -158,7 +167,13 @@ function selectGroup(g) {
         f.note = node("div", "", "note");
         f.note.id = "note-" + i;
         input.setAttribute("aria-describedby", f.note.id);
-        bar.append(label, f.count, f.undo);
+        bar.append(label);
+        if (f.to) {
+            const link = node("button", "→ " + f.to);
+            link.onclick = () => selectGroup(book.groups.find(row => row.key === "pages/" + f.to));
+            bar.append(link);
+        }
+        bar.append(f.count, f.undo);
         input.onfocus = () => {activeField = f; tokens(); preview();};
         input.oninput = () => {f.value = input.value; refresh();};
         f.undo.onclick = () => {input.value = f.value = f.original; input.focus(); refresh();};

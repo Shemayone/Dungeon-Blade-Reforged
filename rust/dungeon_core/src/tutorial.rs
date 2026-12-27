@@ -11,6 +11,7 @@ use std::sync::OnceLock;
 pub enum Choice {
     Accept,
     Refuse,
+    StudyMap,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +48,7 @@ struct AdviceText {
     ask_companions: String,
     ask_more_magic: String,
     review: String,
+    ride: String,
     back: String,
     goodbye: String,
     settled: String,
@@ -63,6 +65,7 @@ pub enum Lesson {
     Fight,
     Return,
     Home,
+    Country,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,6 +151,16 @@ impl World {
         self.guests.tutorial == Tutorial::Offer && self.at_camp() && self.over.is_none()
     }
 
+    /// Opening the map anywhere in camp is enough to study the route.
+    /// An older expedition may have reached the moor without this lesson.
+    pub fn guide_map_lesson_due(&self) -> bool {
+        self.at_camp()
+            && self.over.is_none()
+            && self.region().is_some()
+            && matches!(&self.guests.tutorial, Tutorial::Paid { pages, .. }
+                if !pages.contains(&Lesson::Country) && !pages.contains(&Lesson::Moor))
+    }
+
     pub(crate) fn guide_offer(&self) -> Option<Dialogue> {
         if !self.guide_waiting() {
             return None;
@@ -177,10 +190,17 @@ impl World {
     }
 
     pub(crate) fn answer_guide(&mut self, choice: Choice, events: &mut Vec<Event>) {
-        if !self.guide_waiting() {
-            return;
-        }
         match choice {
+            Choice::StudyMap => {
+                if !self.guide_map_lesson_due() {
+                    return;
+                }
+                if let Tutorial::Paid { pages, .. } = &mut self.guests.tutorial {
+                    pages.push(Lesson::Country);
+                    events.push(Event::Dialogue(Topic::Lesson(Lesson::Country)));
+                }
+            }
+            _ if !self.guide_waiting() => {}
             Choice::Refuse => {
                 self.guests.tutorial = Tutorial::Off;
                 events.push(Event::Message(book().advice.settled.clone()));
@@ -248,6 +268,13 @@ impl World {
                 replies.push(ask(&a.ask_healing, Healing));
                 replies.push(ask(&a.ask_buyers, Buyers));
                 replies.push(ask(&a.ask_companions, Companions));
+                // Leave room on Welcome for his errands and the paid lessons.
+                if self.region().is_some() {
+                    replies.push(reply(
+                        &a.ride,
+                        Next::Page(Topic::Cart(crate::cart::Beat::Index)),
+                    ));
+                }
                 &a.people
             }
             Spells => &a.spells,
@@ -307,11 +334,16 @@ impl World {
         if let Some(&next) = pages.get(index + 1) {
             link(&t.next, next);
         }
-        Some(Dialogue {
-            name: t.name.clone(),
-            place: t.title.clone(),
-            portrait: Portrait::Guide(Some(lesson)),
-            line: lesson.page().speech.replace(
+        let speech = &lesson.page().speech;
+        let line = match lesson {
+            Lesson::Country => {
+                let map = crate::country::map();
+                let turns = self.way_turns(map.camp(), map.field(0))?;
+                speech
+                    .replace("{field}", &self.region()?.slots.first()?.name)
+                    .replace("{duration}", &crate::road::duration(turns))
+            }
+            _ => speech.replace(
                 "{way}",
                 if self.camp_bed == Some(self.player().pos) {
                     &t.in_tent
@@ -319,6 +351,12 @@ impl World {
                     &t.elsewhere
                 },
             ),
+        };
+        Some(Dialogue {
+            name: t.name.clone(),
+            place: t.title.clone(),
+            portrait: Portrait::Guide(Some(lesson)),
+            line,
             replies,
             detail: String::new(),
         })
@@ -577,16 +615,23 @@ mod tests {
                 };
                 let chat = Topic::Talk(crate::talk::Key::of("rad_ask"));
                 assert_eq!(at(Topic::Advice(Magic)), Some(0));
+                assert_eq!(at(Topic::Advice(People)), Some(1));
                 let lessons = crate::trainer::Teacher::People(crate::talk::Who::Guide);
                 let last = d.replies.len() - 1;
                 assert_eq!(at(chat), Some(last - 2), "talk after advice");
                 assert_eq!(at(Topic::Lessons(lessons, None)), Some(last - 1));
             }
-            // Advice, and what he says when it is not about digging.
+            if page == People {
+                assert_eq!(
+                    d.replies[4].next,
+                    Next::Page(Topic::Cart(crate::cart::Beat::Index))
+                );
+            }
             assert!(d.replies.iter().all(|r| matches!(
                 r.next,
                 Next::Leave | Next::Page(Topic::Advice(_) | Topic::Talk(_) | Topic::Lessons(..))
-            )));
+            ) || page == People
+                && r.next == Next::Page(Topic::Cart(crate::cart::Beat::Index))));
         }
         assert_eq!((w.turn(), w.funds(), w.guide_waiting()), (before, 0, false));
     }
@@ -622,6 +667,71 @@ mod tests {
         poor.perform(answer);
         assert!(poor.guide_waiting());
         assert_eq!(poor.funds(), 90);
+    }
+
+    #[test]
+    fn only_a_hired_guide_can_teach_the_map_before_the_first_field() {
+        let study = Action::AnswerGuide(Choice::StudyMap);
+        let mut w = start(30);
+        assert!(!w.guide_map_lesson_due() && w.perform(study).is_empty());
+        assert!(w.guide_waiting());
+        let mut alone = w.clone();
+        alone.perform(Action::AnswerGuide(Choice::Refuse));
+        assert!(!alone.guide_map_lesson_due() && alone.perform(study).is_empty());
+
+        w.perform(Action::AnswerGuide(Choice::Accept));
+        assert!(w.guide_map_lesson_due(), "M works even inside the tent");
+        assert!(w.guide_lesson(Country).is_none());
+        let advice = w.advice_page(Advice::Welcome).unwrap();
+        assert_eq!(advice.replies[2].next, Next::Page(Topic::Lesson(Basics)));
+        assert!(advice.replies.len() <= 9);
+        let people = w.advice_page(Advice::People).unwrap();
+        assert_eq!(
+            people.replies[4].next,
+            Next::Page(Topic::Cart(crate::cart::Beat::Index))
+        );
+
+        // A trip that never opened the map (including an old save) must
+        // stay finished. Adding a page after Home would recall the guide.
+        w.player_mut().pos = w.camp.gate.unwrap();
+        w.perform(Action::TakeWay(0));
+        assert!(!w.at_camp() && !w.guide_map_lesson_due());
+        assert!(w.perform(study).is_empty());
+        w.perform(Action::TakeWay(0));
+        assert!(w.at_camp() && !w.guide_map_lesson_due());
+        assert!(w.perform(study).is_empty());
+        assert_eq!(w.latest_lesson(), Some(Topic::Lesson(Home)));
+        assert!(w.guide_position().is_none());
+    }
+
+    #[test]
+    fn studying_the_country_map_is_free_once_only_and_reviewable_in_order() {
+        let mut w = start(30);
+        w.perform(Action::AnswerGuide(Choice::Accept));
+        for _ in 0..2 {
+            w.perform(Action::Move(Dir8::S));
+        }
+        let before = (w.funds(), w.turn(), w.guide_position());
+        let mut replay = crate::save::Replay::new(&w);
+        let study = Action::AnswerGuide(Choice::StudyMap);
+        replay.actions.extend([study, study]);
+        assert!(w.guide_map_lesson_due());
+        assert_eq!(w.perform(study), [Event::Dialogue(Topic::Lesson(Country))]);
+        assert!(!w.guide_map_lesson_due() && w.perform(study).is_empty());
+        assert_eq!((w.funds(), w.turn(), w.guide_position()), before);
+        assert_eq!(w, replay.run());
+
+        let mut w: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
+        assert_eq!(w.review_lessons(), Some(Topic::Lesson(Country)));
+        assert!(!w.guide_map_lesson_due());
+        let page = w.guide_lesson(Country).unwrap();
+        assert!(!page.line.contains(['[', '{']));
+        assert!(page.line.contains(&w.region().unwrap().slots[0].name));
+        assert_eq!(page.replies[1].next, Next::Page(Topic::Lesson(Camp)));
+        w.player_mut().pos = w.camp.gate.unwrap();
+        w.perform(Action::TakeWay(0));
+        let page = w.guide_lesson(Country).unwrap();
+        assert_eq!(page.replies[2].next, Next::Page(Topic::Lesson(Moor)));
     }
 
     #[test]
@@ -689,7 +799,7 @@ mod tests {
         w.perform(Action::TakeWay(0));
         assert!(w.guide_position().is_none());
         for lesson in [
-            Basics, Camp, Moor, Entrance, Crypt, Loot, Fight, Return, Home,
+            Basics, Camp, Country, Moor, Entrance, Crypt, Loot, Fight, Return, Home,
         ] {
             let page = lesson.page();
             assert!(!page.speech.contains('['));

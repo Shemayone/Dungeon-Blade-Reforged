@@ -3,7 +3,7 @@
 "use strict";
 const DialogueBook = (() => {
     const Tree = typeof module !== "undefined" ? require("./tree.js") : DialogueTree;
-    const books = ["meetings", "conversations", "camp", "tutorial", "varashi", "story",
+    const books = ["meetings", "conversations", "camp", "cart", "tutorial", "varashi", "story",
         "burglars", "hired", "temperaments", "parley", "keepers", "voices", "whispers", "raids", "restock", "leads",
         "elven", "blade", "below", "gate", "deep_talk", "trainers"];
     const meetings = ["line", "reply", "follow"];
@@ -20,8 +20,8 @@ const DialogueBook = (() => {
             throw Error("Choose a supported dialogue file from data/text.");
         }
         let offset = 0;
-        function error(reason) {
-            const line = source.slice(0, offset).split("\n").length;
+        function error(reason, at = offset) {
+            const line = source.slice(0, at).split("\n").length;
             throw Error(name + " · line " + line + " · " + reason);
         }
 
@@ -126,7 +126,7 @@ const DialogueBook = (() => {
             return is ? {is, of: result} : result;
         }
         if (current.text !== (type === "meetings" ? "{" : "(")) error("Unexpected document structure.");
-        read([]);
+        const root = read([]);
         if (current.text || !fields.length) error("Expected one nonempty dialogue book.");
 
         // Talk with branches is edited as a whole (tree.js), not line by line.
@@ -145,12 +145,25 @@ const DialogueBook = (() => {
                 depth = 2;
             }
             if (type === "restock" && path.length > 2) depth = 2;
+            if (type === "cart" && path[0] === "pages") depth = 2;
             if (type === "temperaments" && path[0] === "classes") depth = 3;
             const key = path.slice(0, depth).join("/");
             const label = ids.get(key) ?? key.split("/").at(-1);
             const group = key ? title(label) : "General";
             if (!groups.has(key)) groups.set(key, {key, label: group, who: speakers.get(key), fields: []});
             field.label = path.slice(depth).map(x => typeof x === "number" ? x + 1 : title(x)).join(" / ");
+            // Cart replies are (words, Some(Page)) or (words, None).
+            // The destination is for navigation only. Keep the enum off the form.
+            if (type === "cart" && path[2] === "replies") {
+                const next = root.pages[path[1]].replies[path[3]][1];
+                const page = next?.is === "Some" ? next.of?.[0]?.is : null;
+                if (path[4] !== 0 || (next?.is !== "None" && typeof root.pages[page]?.speech !== "string")) {
+                    error("Unknown reply destination on " + path[1] + ".", field.start);
+                }
+                field.to = page;
+                field.label = "Reply " + (path[3] + 1) + (page ? "" : " · End");
+            }
+            field.reply = type === "meetings" && path[1] === "reply" || field.to !== undefined;
             groups.get(key).fields.push(field);
         }
         if (type === "meetings") {
@@ -181,6 +194,7 @@ const DialogueBook = (() => {
         }
         const tokens = value.match(slot) ?? [];
         const kept = original.match(slot) ?? [];
+        if (field.reply && /[\r\n]/.test(value)) return "Keep the reply on one line.";
         if (book.type === "meetings") {
             if (!value.trim()) return "Write a line before saving.";
             const manner = ["walker", "crew"].includes(path[0]) ? ["{greet}", "{named}"] : [];
@@ -188,7 +202,6 @@ const DialogueBook = (() => {
                 return "This speaker does not support that slot.";
             }
             if (kept.includes("{fee}") && !tokens.includes("{fee}")) return "Keep {fee} for the quoted price.";
-            if (path[1] === "reply" && /[\r\n]/.test(value)) return "Keep the reply on one line.";
         } else if (kept.sort().join("") !== tokens.sort().join("")) {
             return "Keep the original slots" + (kept.length ? "  " + kept.join(" ") : " unchanged.");
         }

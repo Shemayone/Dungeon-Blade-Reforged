@@ -36,7 +36,13 @@ Type a name or choose **Reroll**. Press Enter or click **Begin** to [set out for
 
 ## A trip to the barrows
 
-**Radnar the Redhair** [walks up to you in camp](docs/play/radnar-approach.png). Pay 10 silver for a guided trip to the barrows or decline for free. His [first lesson](docs/play/radnar.png) explains what you’re after, how to move and how to use **X** and the mouse. He points out dangers as you reach them. Click him in the field to go over a lesson or press **F4** to review the ones you’ve heard, even after you part.
+You share [the dawn cart to the Grubstake](docs/play/cart-ride.png) with **Radnar the Redhair**, Wren Softstep and Noll Pick. Press **Enter** to hear all three lessons, pick a reply by number or click it. **Esc** takes you straight to camp. The ride costs no time or silver.
+
+1. **Camp orientation** covers your tent, the market, who buys your finds and what to pack.
+2. **Country map travel** shows where the nearest graves lie, how to follow a route and when to turn back.
+3. **Cairns** covers choosing an entrance, light, traps, grave goods and getting home.
+
+Radnar [walks up to your tent](docs/play/radnar-approach.png) and offers to guide your first trip for 10 silver. Hire him and he’ll point things out as you go, including [the route on your country map](docs/play/cart-country.png). Press **F4** to review the lessons you’ve reached, even after you part. If you go alone, **F4** lets you pick any of the three lessons from the cart.
 
 For free advice, find Radnar beside the alehouse after you decline or finish the trip. Ask about learning rites, the price of magic or who can help you in camp. During a lesson, click him in camp to ask the same questions.
 
@@ -262,7 +268,7 @@ Every key can be changed under **Options**. These are the defaults.
 | + / - | Zoom |
 | F1 or ? | The list of keys |
 | F2 | The encyclopedia |
-| F4 | Review Radnar’s lessons |
+| F4 | Review the cart lessons or the lessons from your guided trip |
 | Esc or F10 | The menu (the game saves) |
 
 ### Using the pack

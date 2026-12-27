@@ -20,6 +20,7 @@ pub(crate) struct DialogueUi {
     page: Option<Dialogue>,
     roll: Option<CheckResult>,
     selected: usize,
+    cart: bool,
 }
 
 // At the normal zoom this puts the speakers on either side of centre.
@@ -187,6 +188,16 @@ impl IControl for DialogueUi {
             page: None,
             roll: None,
             selected: 0,
+            cart: false,
+        }
+    }
+
+    fn process(&mut self, delta: f64) {
+        if self.cart && self.base().is_visible() {
+            let now = self.game.as_ref().unwrap().bind().anim_time;
+            if crate::cart_ui::frame(now) != crate::cart_ui::frame(now - delta) {
+                self.base_mut().queue_redraw();
+            }
         }
     }
 
@@ -195,6 +206,11 @@ impl IControl for DialogueUi {
             return;
         };
         let game = game.bind();
+        if self.cart {
+            let mut p = Page::new(self.to_gd().upcast());
+            crate::cart_ui::draw(&mut p, &game, d, self.selected);
+            return;
+        }
         let mut p = Page::overlay(self.to_gd().upcast());
         let size = game.settings.font_size();
         let ink = if game.settings.contrast {
@@ -342,6 +358,15 @@ impl IControl for DialogueUi {
             }
             match button.get_button_index() {
                 MouseButton::LEFT => {
+                    if self.cart && crate::cart_ui::CLOSE.contains_point(button.get_position()) {
+                        if let Some(mut game) = self.game.clone() {
+                            game.call_deferred(
+                                "choose_reply",
+                                &[crate::cart_ui::DISMISS.to_variant()],
+                            );
+                        }
+                        return;
+                    }
                     if let (Some(index), Some(mut game)) =
                         (self.hit(button.get_position()), self.game.clone())
                     {
@@ -374,7 +399,8 @@ impl DialogueUi {
         }
     }
 
-    pub fn show(&mut self, page: Dialogue, roll: Option<CheckResult>) {
+    pub fn show(&mut self, page: Dialogue, roll: Option<CheckResult>, cart: bool) {
+        self.cart = cart;
         // The first reply that can be given.
         self.selected = page
             .replies
@@ -396,11 +422,17 @@ impl DialogueUi {
 
     fn hit(&self, point: Vector2) -> Option<usize> {
         let page = self.page.as_ref()?;
+        if self.cart {
+            return (0..page.replies.len()).find(|&n| crate::cart_ui::row(n).contains_point(point));
+        }
         let point = point + Vector2::new(0., reply_lift(page));
         (0..page.replies.len()).find(|&n| row(n).contains_point(point))
     }
 
     pub fn choice(&self, index: i32) -> Option<Next> {
+        if self.cart && index == crate::cart_ui::DISMISS {
+            return Some(Next::Leave);
+        }
         let i = if index < 0 {
             self.selected
         } else {

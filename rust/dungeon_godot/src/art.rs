@@ -2069,8 +2069,9 @@ mod every_kind_has_a_picture {
     }
 
     #[test]
-    fn camp_timber_has_six_full_size_frames_and_the_old_props_stay_intact() {
+    fn camp_timber_and_cart_have_six_full_size_frames_and_the_old_props_stay_intact() {
         assert_eq!(size("heroic/timber"), Some((6 * 64, 64)));
+        assert_eq!(size("heroic/cart"), Some((400, 6 * 120)));
         assert_eq!(size("camp/props"), Some((12 * 32, 32)));
     }
 

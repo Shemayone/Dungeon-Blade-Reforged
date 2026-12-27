@@ -14,7 +14,7 @@ use godot::prelude::*;
 
 /// Every action that can be bound: its name as the options screen shows
 /// it, and the key the game reads for it.
-pub(crate) const BINDINGS: [(&str, Key); 37] = [
+pub(crate) const BINDINGS: [(&str, Key); 38] = [
     ("Step north", Key::UP),
     ("Step south", Key::DOWN),
     ("Step west", Key::LEFT),
@@ -52,6 +52,7 @@ pub(crate) const BINDINGS: [(&str, Key); 37] = [
     ("Review guide lessons", Key::F4),
     ("Dig with a shovel", Key::W),
     ("Mount, get down or whistle", Key::N),
+    ("Open the map", Key::M),
 ];
 
 /// Keys that cannot be given to an action: they leave screens, open the
@@ -334,16 +335,19 @@ mod tests {
     }
 
     #[test]
-    fn adding_the_shovel_preserves_a_saved_w_for_north() {
+    fn new_shovel_and_map_bindings_preserve_saved_movement_keys() {
         let mut s = Settings::default();
         s.restore_keys(|name| match name {
             "Step north" => Some(Key::W),
+            "Step east" => Some(Key::M),
             "Step south" => Some(Key::S),
             "Sneak" => Some(Key::DOWN),
             _ => None,
         });
         assert_eq!(s.translate(Key::W), Some(Key::UP));
         assert_eq!(s.translate(Key::UP), Some(Key::W));
+        assert_eq!(s.translate(Key::M), Some(Key::RIGHT));
+        assert_eq!(s.translate(Key::RIGHT), Some(Key::M));
         assert_eq!(s.translate(Key::S), Some(Key::DOWN));
         assert_eq!(s.translate(Key::DOWN), Some(Key::S));
     }

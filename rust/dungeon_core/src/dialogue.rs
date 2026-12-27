@@ -164,6 +164,8 @@ pub enum Topic {
     Lessons(crate::trainer::Teacher, Option<crate::Rating>),
     /// One of the households out in the country.
     Home(crate::homes::HomePage),
+    /// The new looter's ride to camp, or a remembered lesson.
+    Cart(crate::cart::Beat),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -282,6 +284,7 @@ impl World {
             Topic::Appraisal(h, start) => return self.appraisal(*h, *start),
             Topic::OfferFind(h, id) => return self.offer_find(*h, *id),
             Topic::GuideOffer => return self.guide_offer(),
+            Topic::Cart(beat) => return self.cart_page(*beat),
             Topic::Lesson(lesson) => return self.guide_lesson(*lesson),
             Topic::Fighter => return self.fighter_page(),
             Topic::Bedroll(s) => return self.bedroll_page(*s),
@@ -328,6 +331,7 @@ impl World {
             | Topic::Appraisal(..)
             | Topic::OfferFind(..)
             | Topic::GuideOffer
+            | Topic::Cart(_)
             | Topic::Bedroll(_)
             | Topic::Advice(_)
             | Topic::Summons
