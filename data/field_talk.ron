@@ -1,0 +1,10 @@
+// First cairn field. Wealth is the pack value in whole silver, excluding
+// coins and protected items. Labour is a short shift beside the door.
+(
+    rich: 50,
+    stand: Standard,
+    dread: 2,
+    turns: 10,
+    work: 20,
+    reward: GlassBeads,
+)

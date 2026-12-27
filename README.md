@@ -92,6 +92,10 @@ When you first meet someone, you can ask an extra question about them. At a stal
 
 Watch for passing burglars on the camp roads, by the trailhead and among the mounds. On the field map (**M**), teal hoods mark those in sight. Some call out to you. You can also click one nearby or use **X** and choose **Talk to**. Friendly travellers will share a tip. Press **Esc** to carry on walking. In the barrows, a crew may hail you first. Walk up to a peaceful crew or click a nearby member to speak. You can ask for news or ask them to let you pass. Attacks remain available on the right-click menu.
 
+On the first cairn field you can meet up to **ten named adventurers**. Watch for a probing rod before the shovel goes in. A pair opening a cairn may offer you blue glass beads for ten turns of hauling spoil. Their work and yours count toward the same entrance.
+
+Carry at least 50 silver worth of ordinary grave goods in your pack and someone may demand a piece. The choice names the item. Hand it over or stand your ground (**Esc**) and risk dread. Coins and equipped gear stay out of the reckoning. You can still ask a pair about work after closing their offer.
+
 Passing burglars and crews at truce or on friendly terms offer three more replies.
 
 - **Trade** for a torch, bandage or rations with the silver in your purse. Show them your pack to sell one lot of supplies or grave goods. Friends give better prices.

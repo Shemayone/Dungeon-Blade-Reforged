@@ -5110,7 +5110,11 @@ impl Game {
     /// tells. For the test scripts.
     #[func]
     fn wanderers_line(&mut self, what: GString) -> GString {
-        let line = self.world.qa_wanderers(&what.to_string());
+        let what = what.to_string();
+        let line = match what.as_str() {
+            "rich" | "goods" => self.world.qa_field_goods(what == "rich"),
+            _ => self.world.qa_wanderers(&what),
+        };
         self.qa_moved(Vec::new());
         self.refresh_ui();
         GString::from(line.as_str())
@@ -5899,6 +5903,7 @@ impl Game {
             Next::Unavailable => (),
             Next::Act(
                 action @ (Action::BargainWith(_, Offer::Join(_) | Offer::JoinForShare(_))
+                | Action::AnswerWalker(..)
                 | Action::Travel(..)),
             ) => {
                 self.close_dialogue();

@@ -1,9 +1,12 @@
 // The burglars of the camp who are out on a burial field by themselves:
-// one at the head of the trail and one at every nth mound. Who does what
-// is read off the clock and the ground (wanderers.rs). Times are turns,
-// and those of a day run from dawn (360 turns are an hour).
+// one at the head of the trail and one at every nth mound, with a smaller
+// company on the first field. The clock and the ground decide who does
+// what (wanderers.rs). Times run in turns from dawn (360 turns per hour).
 (
     every: 2,
+    // On the first field only, count the trail, both people in each pair,
+    // and those working alone. The same names return on later visits.
+    first_limit: 10,
     // Those who are only passing walk up and down a row of tiles, counted
     // from the signpost or from the mouth of the mound. They keep to its
     // longest clear stretch, away from the doors.
@@ -25,6 +28,8 @@
 
     // Trial pits: how many in a day, and how far from the mound at most.
     pits: 5,
+    // On the first field, turns spent testing the soil at each site.
+    probe: 60,
     reach: 24,
 
     // How many shut mounds of a field have a pair at the door. They put

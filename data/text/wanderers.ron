@@ -3,6 +3,15 @@
 // about the thing in hand.
 (
     work: {
+        Probe: (
+            caption: "{name} · {trade} · Probing the turf",
+            greet: [
+                "Put your foot there. Feel how the ground gives?",
+                "If the pole goes in up to the notch, that's where I cut the turf.",
+                "Hear that scrape? Could be the edge of a slab.",
+            ],
+            ask: "Has the pole struck anything worth digging for?",
+        ),
         Dig: (
             caption: "{name} · {trade} · Digging a trial pit",
             greet: [

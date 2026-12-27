@@ -1,0 +1,14 @@
+(
+    ask: "Did you want a hand with the digging?",
+    help: "Here, lend us your shoulder. We need the spoil cleared before the bank slips. I found a {reward} in the last hole. Yours for a stint.",
+    work: "Haul spoil for {turns} turns in exchange for the {reward}.",
+    paid: "You clear the spoil. {name} hands you the {reward}.",
+    challenge: "What are you eyeing in my pack?",
+    threat: "I heard that pack clinking halfway across the moor. Give me the {item} and I'll put the knife away.",
+    yield_item: "Hand over the {item}.",
+    stand: "Stand your ground (Esc). Risk {dread} dread on a failed check.",
+    taken: "{name} pockets your {item} and steps aside.",
+    won: "You hold the stare. {name} puts the knife away.",
+    shaken: "You keep your loot, but the touch of {name}'s knife at your throat stays with you.",
+    leave: "Walk away.",
+)
