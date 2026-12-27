@@ -77,12 +77,14 @@ struct Round {
 #[serde(deny_unknown_fields)]
 struct Rules {
     every: usize,
+    first_limit: usize,
     trail: Vec<(i32, i32)>,
     barrow: Vec<(i32, i32)>,
     hours: (u64, u64),
     explore: u32,
     dig: u32,
     pits: u64,
+    probe: u64,
     reach: i32,
     openers: usize,
     pace: (u64, u64),
@@ -114,7 +116,12 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| {
                 || !day
                 || !round
                 || r.every == 0
+                || r.first_limit > crate::burglars::STARTER_NAMES.len()
+                || r.first_limit < 3
+                || r.openers > (r.first_limit - 3) / 2
                 || r.pits == 0
+                || r.probe == 0
+                || r.probe >= (r.hours.1 - r.hours.0) / r.pits
                 || r.pace.0.min(r.pace.1) == 0
             {
                 return Err("field_walkers.ron: check the lanes, hours and rounds".into());
@@ -301,7 +308,7 @@ impl Plan {
     }
 }
 
-type Key = (u64, usize, u64, Trade, bool, u64);
+type Key = (u64, usize, usize, bool, u64, Trade, bool, u64);
 
 static PLANS: LazyLock<Mutex<HashMap<Key, Arc<Plan>>>> = LazyLock::new(Default::default);
 
@@ -314,21 +321,94 @@ struct Lane {
     mouth: GridPos,
 }
 
+/// Slot in the named company, independent of how often the looter visits.
+/// The trail is zero, then one per mound, then the partners of the openers.
+pub(crate) fn first_field_member(route: usize) -> Option<usize> {
+    if (route >> 12) & LANE != 1 {
+        return None;
+    }
+    let n = route & LANE;
+    let last = RULES.first_limit - 1 - RULES.openers;
+    if n <= last {
+        Some(n)
+    } else if (MATE + 1..=MATE + RULES.openers).contains(&n) {
+        Some(last + (n - MATE))
+    } else {
+        None
+    }
+}
+
 impl World {
     // ---- who is where ----------------------------------------------------
 
     /// Whether other burglars of the camp come to the ground in hand:
     /// generated fields only, and no lone cairn, which no crew knows of.
     fn has_wanderers(&self) -> bool {
-        !self.at_camp() && self.mound_info(0).is_some() && self.in_the_wild().is_none()
+        !self.at_camp()
+            && self.abroad().is_none()
+            && self.mound_info(0).is_some()
+            && self.in_the_wild().is_none()
+    }
+
+    pub(crate) fn starter_field(&self) -> bool {
+        self.region().is_some_and(|r| r.here == 0) && self.has_wanderers()
+    }
+
+    /// Reserve the same work sites even when the party goes below, a door
+    /// gives way or a new day starts. Picking by sight or by the live seals
+    /// would send a replacement every time somebody left their post.
+    fn first_mounds(&self) -> Vec<usize> {
+        let mounds = self.mounds();
+        let post = self.camp.trailhead.unwrap_or(mounds[0].0);
+        let count = RULES.first_limit - 1 - RULES.openers;
+        let mut sites: Vec<usize> = Vec::with_capacity(count);
+        let mut choices: Vec<usize> = (0..mounds.len()).step_by(RULES.every).collect();
+        for i in 0..count.min(choices.len()) {
+            let score = |&&m: &&usize| {
+                let (p, state) = mounds[m];
+                let suitable = if i < RULES.openers {
+                    matches!(state, MoundState::Sealed | MoundState::Buried)
+                        && !self.keeper_sealed(m)
+                } else if i == RULES.openers {
+                    matches!(state, MoundState::Open | MoundState::Plundered)
+                        && !self.keeper_sealed(m)
+                } else {
+                    true
+                };
+                // One pair near the trail, one traveller on the far edge,
+                // and room between the other claims and trial pits.
+                let spread = if i == 0 {
+                    u32::MAX - p.distance(post)
+                } else if i + 1 == count {
+                    p.distance(post)
+                } else {
+                    sites
+                        .iter()
+                        .map(|&s| p.distance(mounds[s].0))
+                        .min()
+                        .unwrap()
+                };
+                (suitable, spread)
+            };
+            let m = *choices.iter().max_by_key(score).unwrap();
+            sites.push(m);
+            choices.retain(|&other| other != m);
+        }
+        sites
     }
 
     fn lanes(&self) -> impl Iterator<Item = Lane> + '_ {
-        let mounds = self.mounds().iter().enumerate().step_by(RULES.every);
-        mounds.enumerate().map(|(i, (mound, &(mouth, _)))| Lane {
-            n: i + 1,
-            mound,
-            mouth,
+        let sites = self.starter_field().then(|| self.first_mounds());
+        let count = sites
+            .as_ref()
+            .map_or_else(|| self.mounds().len().div_ceil(RULES.every), Vec::len);
+        (0..count).map(move |i| {
+            let mound = sites.as_ref().map_or(i * RULES.every, |s| s[i]);
+            Lane {
+                n: i + 1,
+                mound,
+                mouth: self.mounds()[mound].0,
+            }
         })
     }
 
@@ -370,8 +450,10 @@ impl World {
     /// have, still counts: it is their pitch.
     fn pitches(&self, ground: u64) -> Vec<usize> {
         let day = (self.turn() / DAY) as i32;
+        let first = self.starter_field();
         let mut out: Vec<(u32, usize)> = self
             .lanes()
+            .filter(|l| !first || l.n <= RULES.openers)
             .filter(|l| {
                 matches!(
                     self.mounds[l.mound].1,
@@ -395,7 +477,13 @@ impl World {
         let open = !shut
             && self.mounds[lane.mound].1 != MoundState::Collapsed
             && !self.keeper_sealed(lane.mound);
-        if open && !self.gave_way(lane.n) && hand(TRADE) < RULES.explore {
+        let first = self.starter_field();
+        if first && lane.n == RULES.openers + 2 {
+            Trade::Dig
+        } else if open
+            && !self.gave_way(lane.n)
+            && (first && lane.n == RULES.openers + 1 || hand(TRADE) < RULES.explore)
+        {
             Trade::Explore
         } else if self.gave_way(lane.n) || hand(LATE) < RULES.dig {
             Trade::Dig
@@ -435,7 +523,16 @@ impl World {
             Some(&at) if at / DAY == day => turn_of_day(at),
             _ => 0,
         };
-        let key = (ground, lane.n, day, trade, fright, since);
+        let key = (
+            ground,
+            lane.n,
+            lane.mound,
+            self.starter_field(),
+            day,
+            trade,
+            fright,
+            since,
+        );
         if let Some(plan) = PLANS.lock().expect("no plan panics").get(&key) {
             return plan.clone();
         }
@@ -562,14 +659,27 @@ impl World {
             Trade::Dig => {
                 let sites = self.pit_sites(lane, ground, day, seat);
                 let each = (end - start) / RULES.pits;
+                let probe = if self.starter_field() { RULES.probe } else { 0 };
                 let mut at = start + late;
                 for (k, &(pit, stand)) in sites.iter().enumerate() {
                     go(&mut legs, at, stand, Activity::Dig, pit);
-                    let from = at + legs.last().unwrap().way.len() as u64;
                     let until = start + each * (k as u64 + 1);
+                    let leg = legs.last_mut().unwrap();
+                    let arrived = at + leg.way.len() as u64 - 1;
+                    // They test the exact patch they will dig. Leave time to break
+                    // ground even when the walk to the new site takes a detour.
+                    if arrived + 1 >= until {
+                        legs.pop();
+                        break;
+                    }
+                    let dig = arrived + probe.min(until - arrived - 2);
+                    if dig > arrived {
+                        leg.does = Activity::Probe;
+                        go(&mut legs, dig, stand, Activity::Dig, pit);
+                    }
                     pits.push(Pit {
                         at: pit,
-                        from,
+                        from: dig + 1,
                         until,
                     });
                     at = until;
@@ -782,7 +892,12 @@ impl World {
     fn hands_at(&self, lane: Lane, trade: Trade) -> Vec<(usize, Trade)> {
         let second = match trade {
             Trade::Open => Some(Trade::Carry),
-            Trade::Explore if self.wanderers.opened.contains_key(&lane.mound) => Some(Trade::Mind),
+            Trade::Explore
+                if self.wanderers.opened.contains_key(&lane.mound)
+                    && (!self.starter_field() || lane.n <= RULES.openers) =>
+            {
+                Some(Trade::Mind)
+            }
             _ => None,
         };
         let there = |n: usize| !self.walker_recruited(self.route_of(n));
@@ -1125,7 +1240,7 @@ impl World {
         let lane = self.lane_of(w.route)?;
         let t = &*WORDS;
         Some(match w.activity {
-            Dig => {
+            Probe | Dig => {
                 let soft = self
                     .engines
                     .unmarked
@@ -1201,6 +1316,12 @@ impl World {
         (theirs && !self.gave_way(lane.n)).then_some(lane)
     }
 
+    /// The actual seal this pair is still working on.
+    pub(crate) fn walker_seal(&self, route: usize) -> Option<StructureId> {
+        let lane = self.holds_a_cairn(route)?;
+        self.seal_of(lane.mound)
+    }
+
     /// The question that opens the haggling, for somebody at a cairn.
     pub(crate) fn claim_question(&self, route: usize) -> Option<&'static str> {
         self.holds_a_cairn(route).map(|_| WORDS.claim.ask.as_str())
@@ -1269,7 +1390,8 @@ impl World {
     }
 
     /// For the test scripts. "at N" moves the clock to that turn of the
-    /// day, "to dig", "to open", "to explore" and "to camp" put the looter
+    /// day, "to probe" goes to the next test of the turf. "to dig",
+    /// "to open", "to explore" and "to camp" put the looter
     /// by somebody at that kind of work, "under" beneath the last mound,
     /// and "still" kills whatever lives under it. Tells who is in sight
     /// and what they have dug.
@@ -1283,9 +1405,9 @@ impl World {
         self.wanderers_turn(before, &mut events);
         let ground = self.ground_seed();
         let (pitches, day) = (self.pitches(ground), self.turn() / DAY);
-        let t = turn_of_day(self.turn());
+        let mut t = turn_of_day(self.turn());
         let wanted = match what {
-            "to dig" => Some(Trade::Dig),
+            "to probe" | "to dig" => Some(Trade::Dig),
             "to open" => Some(Trade::Open),
             "to explore" => Some(Trade::Explore),
             _ => None,
@@ -1298,7 +1420,22 @@ impl World {
                 .collect();
             lanes.sort_by_key(|l| l.mouth.distance(here));
             if let Some(&lane) = lanes.first() {
-                let place = self.plan(lane, wanted, ground, day).at(t);
+                let plan = self.plan(lane, wanted, ground, day);
+                if what == "to probe" && plan.at(t).does != Activity::Probe {
+                    if let Some(next) = plan
+                        .legs
+                        .iter()
+                        .filter(|l| l.does == Activity::Probe)
+                        .map(|l| l.at + l.way.len() as u64 - 1)
+                        .find(|&at| at >= t)
+                    {
+                        let now = self.turn();
+                        self.qa_clock_to(day * DAY + next);
+                        self.wanderers_turn(now, &mut events);
+                        t = next;
+                    }
+                }
+                let place = plan.at(t);
                 let by = [(-1, 1), (0, 1), (-2, 1), (1, 2), (0, 2), (2, 2)]
                     .map(|(x, y)| place.pos.offset(x, y));
                 let free = by.into_iter().find(|p| {
@@ -1504,8 +1641,70 @@ mod tests {
     }
 
     #[test]
+    fn first_field_counts_both_of_a_pair_even_when_one_is_below() {
+        let mut w = field();
+        let roster = |w: &World| {
+            let ground = w.ground_seed();
+            let pitches = w.pitches(ground);
+            let mut ids = BTreeSet::from([first_field_member(w.route_of(0)).unwrap()]);
+            for lane in w.lanes() {
+                let trade = w.trade_of(lane, ground, &pitches, w.turn() / DAY);
+                for (n, _) in w.hands_at(lane, trade) {
+                    let id = first_field_member(w.route_of(n)).unwrap();
+                    assert!(ids.insert(id), "two assignments for {id}");
+                }
+            }
+            ids
+        };
+        assert_eq!(RULES.first_limit, 10);
+        assert_eq!(roster(&w), (0..10).collect());
+        lane_with(&w, Trade::Dig);
+        lane_with(&w, Trade::Explore);
+        let opener = lane_with(&w, Trade::Open);
+        let door = w.walker_seal(w.route_of(opener.n)).unwrap();
+        assert_eq!(w.walker_seal(w.route_of(opener.n + MATE)), Some(door));
+        w.time = 300 * TURN;
+        w.wanderers_turn(300, &mut Vec::new());
+        w.time = (RULES.hours.1 - 1) * TURN;
+        w.wanderers_turn(300, &mut Vec::new());
+        assert!(w.structure(door).gone);
+        assert_eq!(w.walker_seal(w.route_of(opener.n)), None);
+        // A pre-cap save can have extra opened doors. None can supply
+        // an eleventh person when the next day's jobs are handed out.
+        for m in 0..w.mounds().len() {
+            w.wanderers.opened.insert(m, w.turn());
+        }
+        for day in 1..=4 {
+            w.time = (day * DAY + 300) * TURN;
+            assert_eq!(roster(&w), (0..10).collect());
+        }
+    }
+
+    #[test]
+    fn nobody_is_working_an_unassigned_door_on_the_first_field() {
+        let mut w = field();
+        let occupied: BTreeSet<_> = w
+            .lanes()
+            .filter_map(|l| w.walker_seal(w.route_of(l.n)))
+            .collect();
+        assert_eq!(occupied.len(), RULES.openers);
+        let doors: Vec<_> = (0..w.mounds().len()).filter_map(|m| w.seal_of(m)).collect();
+        assert!(doors.len() > occupied.len());
+        w.time = 300 * TURN;
+        w.wanderers_turn(0, &mut Vec::new());
+        for id in doors {
+            let st = w.structure(id);
+            assert_eq!(st.work_done > 0 || st.gone, occupied.contains(&id));
+        }
+    }
+
+    #[test]
     fn a_field_has_people_at_every_kind_of_work() {
-        let w = field();
+        let mut w = field();
+        // The second cairn scatter still has the full complement.
+        w.region.as_mut().unwrap().here = 1;
+        assert!(!w.starter_field());
+        assert_eq!(w.lanes().count(), w.mounds().len().div_ceil(RULES.every));
         let ground = w.ground_seed();
         let pitches = w.pitches(ground);
         assert_eq!(pitches.len(), RULES.openers);
@@ -1554,6 +1753,47 @@ mod tests {
                 assert_eq!(last.does, Activity::Camp);
             }
         }
+    }
+
+    #[test]
+    fn a_first_field_digger_probes_each_site_before_cutting_the_turf() {
+        let mut w = field();
+        let lane = lane_with(&w, Trade::Dig);
+        let ground = w.ground_seed();
+        let plan = w.plan(lane, Trade::Dig, ground, 0);
+        assert!(!plan.pits.is_empty());
+        for pit in &plan.pits {
+            let dig = pit.from - 1;
+            let start = dig - RULES.probe;
+            let place = plan.at(start);
+            assert_ne!(plan.at(start - 1).does, Activity::Probe);
+            assert!(place.pos.is_adjacent(pit.at));
+            for t in start..dig {
+                let p = plan.at(t);
+                assert_eq!(p.does, Activity::Probe);
+                assert_eq!(p.pos, place.pos);
+                assert!(p.facing_right);
+            }
+            assert_eq!(plan.at(dig).does, Activity::Dig);
+            assert_eq!(plan.at(dig).pos, place.pos);
+        }
+        let pit = &plan.pits[0];
+        at(&mut w, pit.at.offset(0, 1), pit.from - 2);
+        assert!(w.wanderers_mark(pit.at).is_none());
+        let probe = w
+            .walkers()
+            .into_iter()
+            .find(|p| p.route == w.route_of(lane.n))
+            .unwrap();
+        assert_eq!(probe.activity, Activity::Probe);
+        assert!(w.walker_description(probe).contains("Probing the turf"));
+        assert!(w.work_answer(&probe, true).is_some());
+
+        // The schedule on the other fields still starts with the spade.
+        w.region.as_mut().unwrap().here = 1;
+        let other = w.plan(lane, Trade::Dig, ground, 0);
+        assert!(other.legs.iter().all(|l| l.does != Activity::Probe));
+        assert_eq!(other.pits[0].from + RULES.probe, pit.from);
     }
 
     #[test]
@@ -1788,13 +2028,13 @@ mod tests {
     fn every_kind_of_work_has_its_words() {
         use Activity::*;
         for does in [
-            Dig, Unearth, Break, Carry, Ready, Mind, Search, Sort, Wary, Camp,
+            Probe, Dig, Unearth, Break, Carry, Ready, Mind, Search, Sort, Wary, Camp,
         ] {
             let work = &WORDS.work[&does];
             assert!(work.caption.contains("{name}") && work.caption.contains("{trade}"));
             assert!(!work.greet.is_empty() && work.ask.len() <= 84, "{does:?}");
         }
-        assert_eq!(WORDS.work.len(), 10);
+        assert_eq!(WORDS.work.len(), 11);
     }
 
     #[test]

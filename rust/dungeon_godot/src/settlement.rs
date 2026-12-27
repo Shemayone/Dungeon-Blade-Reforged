@@ -141,6 +141,10 @@ impl Art {
         };
         let bare = crate::game::bare(look);
         match does {
+            Activity::Probe => {
+                let sheets = [bare.as_str(), "held_pole"];
+                self.player_dressed(c, p, w.facing_right, frame, &sheets, Pose::Idle)
+            }
             Activity::Dig | Activity::Unearth => self.blit_sheet(c, &sheet, first + swing, p, left),
             Activity::Break => self.blit_sheet(c, &sheet, first + 3 - swing, p, left),
             Activity::Carry => {

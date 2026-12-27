@@ -49,6 +49,17 @@
         "bride": "Sunniva",
         "trail": "the Spade Road",
         "deep": "the Undermoor",
+        // The regulars of the first cairn field, including the three mates.
+        "cairn_wren": "Wren Softstep",
+        "cairn_bram": "Bram Flint",
+        "cairn_edra": "Edra Spear",
+        "cairn_joss": "Joss Barefoot",
+        "cairn_merrin": "Merrin Wick",
+        "cairn_roan": "Roan Kettle",
+        "cairn_noll": "Noll Pick",
+        "cairn_tilda": "Tilda Mott",
+        "cairn_fenn": "Fenn Bonewise",
+        "cairn_pip": "Pip Rattle",
         // The country on the map (country.ron).
         "pines": "the Harrowood",
         "oaks": "Grimble Wood",

@@ -11,6 +11,21 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
+/// Keys in names.ron, in the order of wanderers::first_field_member.
+/// A new visit refreshes their trading accounts but keeps their identities.
+pub(crate) const STARTER_NAMES: [&str; 10] = [
+    "cairn_wren",
+    "cairn_bram",
+    "cairn_edra",
+    "cairn_joss",
+    "cairn_merrin",
+    "cairn_roan",
+    "cairn_noll",
+    "cairn_tilda",
+    "cairn_fenn",
+    "cairn_pip",
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Partner {
     Walker(u32, usize), // visit and route, independent of the square
@@ -265,6 +280,13 @@ impl Partner {
 impl World {
     pub(crate) fn walker_recruited(&self, route: usize) -> bool {
         self.dealings.street.get(&route).is_some_and(|a| a.joined)
+            // A camp visit clears the account. The roll keeps dead hands
+            // even when a new looter takes over, under their full names.
+            || self.cairn_regular(route).is_some_and(|name| {
+                self.hire.hands.iter().any(|hand| {
+                    hand.stray && hand.lot == crate::Lot::Dead && hand.name == name
+                })
+            })
     }
 
     fn account(&mut self, who: Partner) -> &mut Account {
@@ -325,7 +347,18 @@ impl World {
         }
     }
 
+    pub(crate) fn cairn_regular(&self, route: usize) -> Option<&'static str> {
+        // Practice fields reuse the first field's route numbers. A recruit
+        // in a region keeps the name even when the party goes elsewhere.
+        self.region()?;
+        let member = crate::wanderers::first_field_member(route)?;
+        Some(crate::text::text().term(STARTER_NAMES[member]))
+    }
+
     pub fn walker_name(&self, route: usize) -> String {
+        if let Some(name) = self.cairn_regular(route) {
+            return name.to_owned();
+        }
         let mut rng = crate::rng::Rng::new(self.street_seed() ^ route as u64);
         crate::faction::pick(&mut rng, &crate::text::text().living_given)
     }
@@ -342,33 +375,45 @@ impl World {
         (terms().purse * 10).saturating_sub(spent)
     }
 
+    /// Loose finds a burglar can demand, whatever the burglar's purse.
+    pub(crate) fn burglar_loot(&self, id: ItemId) -> bool {
+        self.burglar_goods(id, false)
+    }
+
+    fn burglar_goods(&self, id: ItemId, include_supplies: bool) -> bool {
+        let Some(item) = self.items.get(id.0 as usize) else {
+            return false;
+        };
+        let ItemLocation::Container(storage) = item.location else {
+            return false;
+        };
+        (item.kind.category() == ItemCategory::Loot
+            || include_supplies && terms().stock.contains(&item.kind))
+            && !matches!(
+                item.kind,
+                ItemKind::Coins
+                    | ItemKind::SealStone
+                    | ItemKind::Testament
+                    | ItemKind::Letter
+                    | ItemKind::BlackJar
+                    | ItemKind::OrganJar
+                    | ItemKind::LiddedJar
+            )
+            && !item.lit
+            && item.container.is_none()
+            && self.carried_storages().contains(&storage)
+            && !self.promised(id)
+    }
+
     fn burglar_bids(&self, who: Partner, friendly: bool) -> Vec<(ItemId, u32)> {
         let t = terms();
         let budget = self.trading_purse(who);
         let rate = if friendly { t.sell.1 } else { t.sell.0 };
         self.carried_items()
             .into_iter()
+            .filter(|&id| self.burglar_goods(id, true))
             .filter_map(|id| {
-                let item = self.item(id);
-                if !(item.kind.category() == ItemCategory::Loot || t.stock.contains(&item.kind))
-                    || !matches!(item.location, ItemLocation::Container(_))
-                    || matches!(
-                        item.kind,
-                        ItemKind::Coins
-                            | ItemKind::SealStone
-                            | ItemKind::Testament
-                            | ItemKind::Letter
-                            | ItemKind::BlackJar
-                            | ItemKind::OrganJar
-                            | ItemKind::LiddedJar
-                    )
-                    || item.lit
-                    || item.container.is_some()
-                    || self.promised(id)
-                {
-                    return None;
-                }
-                let price = item.value() * rate / 100;
+                let price = self.item(id).value() * rate / 100;
                 (price > 0 && price <= budget).then_some((id, price))
             })
             .collect()
@@ -861,12 +906,57 @@ mod tests {
     }
 
     #[test]
+    fn cairn_regulars_keep_distinct_names_and_faces_across_visits() {
+        use crate::camp_walkers::class_of;
+        use crate::wanderers::first_field_member;
+
+        let bg = Background::Thief;
+        let w = World::new_region_game(7, "Ansa", bg.character(), Some(bg), &mut |_| {});
+        let trail = w.walkers()[0];
+        let mut again: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
+        again.camp.visit += 1;
+        again.time += (crate::light::DAY_TURNS + crate::light::NIGHT_TURNS) * crate::schedule::TURN;
+        again.refresh_sight();
+        let next = again.walkers()[0];
+        assert_ne!(trail.route, next.route);
+        assert_eq!(first_field_member(trail.route), Some(0));
+        let mut names = std::collections::BTreeSet::new();
+        for lane in 0..0x1000 {
+            let route = trail.route + lane;
+            if first_field_member(route).is_none() {
+                continue;
+            }
+            let later = next.route + lane;
+            let name = w.walker_name(route);
+            assert!(!name.is_empty() && names.insert(name.clone()));
+            assert_eq!(again.walker_name(later), name);
+            assert_eq!(class_of(later), class_of(route));
+            let face = w.look_of(&name, Some(class_of(route)));
+            assert_eq!(again.look_of(&name, Some(class_of(later))), face);
+        }
+        assert_eq!(names.len(), STARTER_NAMES.len());
+        // A dead crew leader or ordinary passer-by must never stand in for
+        // a regular on the hiring roll. Cover both forms of living_name.
+        let text = crate::text::text();
+        for given in &text.living_given {
+            assert!(!names.contains(given));
+            for by in &text.living_bynames {
+                assert!(!names.contains(by) && !names.contains(&format!("{given} {by}")));
+            }
+        }
+        assert!(w.cairn_regular(0).is_none());
+        assert!(w.cairn_regular(trail.route + 0x1000).is_none());
+    }
+
+    #[test]
     fn a_moor_burglar_can_talk_trade_and_join_only_once() {
         use crate::{Interaction, InteractionTarget};
 
         let bg = Background::Thief;
         let mut w = World::new_region_game(7, "Ansa", bg.character(), Some(bg), &mut |_| {});
         let walker = w.walkers()[0];
+        let name = w.walker_name(walker.route);
+        assert!(w.walker_description(walker).contains(&name));
         let partner = Partner::Walker(w.camp.visit, walker.route);
         let talk = (InteractionTarget::Walker(walker.pos), Interaction::Talk);
         assert!(!w.interactions_at(walker.pos).contains(&talk));
@@ -883,6 +973,8 @@ mod tests {
                 _ => None,
             })
             .unwrap();
+        assert_eq!(greeting.name, name);
+        assert!(greeting.portrait == crate::dialogue::Portrait::Looter(Some(walker.background)));
         for invitation in partner.invitations() {
             assert!(greeting.replies.iter().any(|r| r.next == invitation.next));
         }
@@ -907,9 +999,42 @@ mod tests {
         blocked(&mut w, next_visit, join);
         w.perform(Action::BargainWith(partner, join));
         assert_eq!(w.actor_at(walker.pos), w.hire.hands[w.hands_out()[0]].actor);
+        assert_eq!(w.hire.hands[w.hands_out()[0]].name, name);
         assert!(!w.walkers().iter().any(|a| a.route == walker.route));
         assert_eq!(before.0, w.turn());
         blocked(&mut w, partner, join);
+    }
+
+    #[test]
+    fn a_fallen_regular_stays_dead_when_the_next_visit_clears_the_accounts() {
+        let bg = Background::Thief;
+        let mut w = World::new_region_game(7, "Ansa", bg.character(), Some(bg), &mut |_| {});
+        let walker = w.walkers()[0];
+        let partner = Partner::Walker(w.camp.visit, walker.route);
+        w.player_mut().pos = walker.pos.offset(0, 1);
+        w.refresh_sight();
+        w.earn(1000, &mut Vec::new());
+        let join = actions(&w, partner, Page::Hire)
+            .into_iter()
+            .find(|o| matches!(o, Offer::Join(_)))
+            .unwrap();
+        w.perform(Action::BargainWith(partner, join));
+        let h = w.hands_out()[0];
+        let mut alive = w.clone();
+        w.hand_dies(h, &mut Vec::new());
+        let mut loaded: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
+        for game in [&mut alive, &mut loaded] {
+            game.player_mut().pos = game.camp.gate.unwrap();
+            game.arrive_at_camp(0, &mut Vec::new());
+            assert!(game.dealings.street.is_empty());
+            game.player_mut().pos = game.camp.trailhead.unwrap();
+            game.arrive_in_field(0, &mut Vec::new());
+        }
+        let next = alive.walkers()[0].route;
+        assert_ne!(walker.route, next);
+        assert_eq!(alive.walker_name(next), w.hire.hands[h].name);
+        assert!(loaded.walker_recruited(next));
+        assert!(!loaded.walkers().iter().any(|a| a.route == next));
     }
 
     #[test]
@@ -943,6 +1068,25 @@ mod tests {
     }
 
     #[test]
+    fn a_demand_can_reach_valuable_loot_but_never_supplies_or_stored_goods() {
+        let (mut w, p) = street();
+        let bids = w.burglar_bids(p, true);
+        assert!(bids
+            .iter()
+            .any(|&(id, _)| terms().stock.contains(&w.item(id).kind)));
+        assert!(w.carried_items().iter().all(|&id| !w.burglar_loot(id)));
+        assert!(!w.burglar_loot(ItemId(u32::MAX)));
+        let bottle = w
+            .hand(Find::plain(ItemKind::PerfumeBottle), &mut vec![])
+            .unwrap();
+        assert!(w.burglar_loot(bottle));
+        assert!(!w.burglar_bids(p, true).iter().any(|r| r.0 == bottle));
+        let chest = w.new_container(Some((4, 4))).unwrap();
+        assert!(w.move_to_container(bottle, chest, None));
+        assert!(!w.burglar_loot(bottle));
+    }
+
+    #[test]
     fn a_burglar_cannot_buy_the_last_mask_on_a_stale_quote() {
         let (mut w, p) = street();
         w.region = Some(crate::region::Region::new(7));
@@ -958,6 +1102,8 @@ mod tests {
             });
         }
         w.story_settle(&mut vec![]);
+        assert!(!w.burglar_loot(first));
+        assert!(w.burglar_loot(spare));
         assert!(!w.burglar_bids(p, false).iter().any(|r| r.0 == first));
         let quote = (0..w.burglar_bids(p, false).len())
             .step_by(3)
@@ -966,6 +1112,7 @@ mod tests {
             .unwrap();
         w.drop_item(first);
         assert!(w.promised(spare));
+        assert!(!w.burglar_loot(spare));
         blocked(&mut w, p, quote);
         assert!(w.carried_items().contains(&spare));
     }

@@ -16,6 +16,12 @@ static func run(test: Node) -> void:
 	test._alone()
 	game.deep_line("bogwalker", true)
 
+	# A rod tests the turf before the shovel goes in.
+	var probe: String = game.wanderers_line("to probe")
+	if not probe.contains("Probe "):
+		return test._fail("A digger probes the turf before digging. " + probe)
+	await test._shot("00_testing_the_turf")
+
 	# Somebody digs a pit, and has something to say about it.
 	game.wanderers_line("at 1250")
 	var line: String = game.wanderers_line("to dig")
@@ -26,6 +32,17 @@ static func run(test: Node) -> void:
 		return
 	await test._shot("02_what_for")
 	await test._key(KEY_ESCAPE)
+
+	# The digger sees a rich pack and calls out. Only the named piece goes.
+	game.wanderers_line("rich")
+	await test._key(KEY_KP_5)
+	if not game.dialogue_line().contains("Give(ItemId") or not game.dialogue_line().contains("Stand(ItemId"):
+		return test._fail("A digger demands a find. " + game.dialogue_line())
+	await test._shot("02b_a_rich_pack")
+	await test._key(KEY_2)
+	var goods: String = game.wanderers_line("goods")
+	if goods.contains("bronze mirror") or not goods.contains("ivory comb"):
+		return test._fail("Hand over only the mirror. " + goods)
 
 	# Two at a shut door: one digs, one carries, and it gets done.
 	line = game.wanderers_line("to open")
@@ -39,6 +56,13 @@ static func run(test: Node) -> void:
 		return test._fail("They would leave it for silver. " + game.dialogue_line())
 	await test._shot("04_whose_cairn")
 	await test._key(KEY_ESCAPE)
+	await test._key(KEY_KP_5)
+	if not game.dialogue_line().contains("Help(StructureId"):
+		return test._fail("The pair asks for help with the seal. " + game.dialogue_line())
+	await test._shot("04b_a_hand_for_beads")
+	await test._key(KEY_1)
+	if not game.wanderers_line("goods").contains("blue glass beads"):
+		return test._fail("The pair pays in beads for clearing spoil.")
 	line = game.wanderers_line("at 2700")
 	if not line.contains("said ") or not line.contains("Mind "):
 		return test._fail("The door gives way. " + line)

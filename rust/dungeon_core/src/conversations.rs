@@ -30,6 +30,8 @@ pub enum Subject {
     Raids(usize),
     /// What somebody out on a field is at.
     Work,
+    /// A passer-by's offer, tied to the person as well as the square.
+    Proposal(usize),
 }
 
 #[derive(Deserialize)]
@@ -168,10 +170,15 @@ impl World {
     pub fn walker_description(&self, w: crate::CampWalker) -> String {
         let line = match w.activity {
             Activity::Walking => {
-                return crate::text::text()
+                let caption = crate::text::text()
                     .camp
                     .passer_by
-                    .replace("{trade}", w.background.name())
+                    .replace("{trade}", w.background.name());
+                return if let Some(name) = self.cairn_regular(w.route) {
+                    format!("{name} · {caption}")
+                } else {
+                    caption
+                };
             }
             Activity::Sleep => &book().sleeper,
             other => match self.work_words(&w) {
@@ -321,6 +328,11 @@ impl World {
     }
 
     pub(crate) fn visit(&self, who: Speaker, subject: &Subject) -> Option<Dialogue> {
+        if let Subject::Proposal(route) = subject {
+            let Speaker::Walker(p) = who else { return None };
+            let walker = self.nearby_walker(p).filter(|w| w.route == *route)?;
+            return self.proposal_page(walker);
+        }
         if !self.among_people() && !matches!(who, Speaker::Walker(_)) {
             return None;
         }
@@ -501,6 +513,9 @@ impl World {
                         replies.push(plain(&b.warning, page(Subject::Advice)));
                     }
                     if more {
+                        if let Some(ask) = self.proposal_question(walker) {
+                            replies.push(plain(ask, page(Subject::Proposal(route))));
+                        }
                         replies.extend(partner.invitations());
                     }
                 }

@@ -159,6 +159,8 @@ pub enum Action {
     Beast(crate::beasts::BeastAct),
     /// A vial or a flask: smelled at, thrown, poured (`potions.rs`).
     Potion(crate::potions::PotionAct),
+    /// Answer a named adventurer on the first cairn field.
+    AnswerWalker(usize, crate::field_talk::Answer),
 }
 
 /// Costs in hundredths of a turn.
@@ -436,12 +438,15 @@ impl World {
         if field {
             self.tutorial_settle(before_pos, action, &mut events);
         }
-        if self.at_camp()
-            && self.turn() > before_turn
+        if self.turn() > before_turn
             && before_pos.level == self.player().pos.level
             && (before_pos != self.player().pos || action == Action::Wait)
         {
-            self.street_hail(&mut events);
+            if self.at_camp() {
+                self.street_hail(&mut events);
+            } else if field && self.starter_field() {
+                self.field_hail(&mut events);
+            }
         }
         events
     }
@@ -541,6 +546,7 @@ impl World {
             Action::Confide(t) => self.confide(t, events),
             Action::AskFighter(reply) => self.ask_fighter(reply, events),
             Action::BargainWith(who, offer) => self.bargain_with(who, offer, events),
+            Action::AnswerWalker(route, answer) => self.answer_walker(route, answer, events),
             Action::Cross(_)
             | Action::ComeIn
             | Action::AnswerRoad(_)

@@ -80,7 +80,7 @@ fn book() -> &'static Book {
 }
 
 impl World {
-    /// Scripts can be shared. Walkers change their names each visit, crews
+    /// Scripts can be shared. Most walkers change names each visit, crews
     /// belong to one field and ghosts keep their serial across fields.
     fn meeting_key(&self, who: Contact) -> Option<(&'static str, String)> {
         use Contact::*;
@@ -100,6 +100,11 @@ impl World {
             },
             Visitor(Speaker::Walker(p)) => {
                 let w = self.walkers().into_iter().find(|w| w.pos == p)?;
+                if self.starter_field() {
+                    if let Some(member) = crate::wanderers::first_field_member(w.route) {
+                        return Some(("walker", format!("cairns/regular/{member}")));
+                    }
+                }
                 ("walker", format!("walker/{}/{}", self.camp.visit, w.route))
             }
             Crew(g) => ("crew", format!("crew/{}/{g}", self.here_slot())),

@@ -21,6 +21,8 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | `landmarks.ron` | The stone circle and the ruined tower: their names, what the map says of each, their pieces, and what is said on counting, digging, climbing and sleeping there |
 | `odrun.ron` | The dead master of melee: the Leads page, what the log says of her, her sword and her greetings. What is said about her and by her is in `leads.ron`, her lines as a trainer in `trainers.ron` |
 | `jobs.ron` | The jobs of the village: their clues on the Leads page, what lies in the barrows for them, and what the villagers say first about news, to a looter they shun and to one they like. The conversations are in `leads.ron` |
+| `wanderers.ron` | Field workers' captions, greetings and answers, including the probing rod. The named company on the first field uses terms from `names.ron`. |
+| `field_talk.ron` | First-field offers and demands. Keep `{name}`, `{item}`, `{turns}`, `{reward}` and `{dread}` for the speaker, the demanded item, the length of the shift, the payment and the risk of refusal. |
 | `trainers.ron` | What every trainer says when asked for a lesson, after one, when there is no more to teach and while they will not teach yet |
 | `delves.ron` | The twelve kept houses: their names, what the map says of each, the lines on seeing, hearing of, reaching and entering one and on lifting what is kept there |
 | `wayside.ron` | The lone tombs (their names, what the map says of each, and the lines on seeing, hearing of and entering one) and the herbs, with what is said on picking and using them |

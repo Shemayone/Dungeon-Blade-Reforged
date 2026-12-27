@@ -65,6 +65,7 @@ mod expedition_route;
 pub mod explore;
 pub mod faction;
 pub mod field;
+pub mod field_talk;
 pub mod fight;
 pub mod flora;
 pub mod follow;

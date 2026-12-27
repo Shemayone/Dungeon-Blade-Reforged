@@ -298,7 +298,10 @@ impl IControl for DialogueUi {
             p.text(LEFT + 10., y + 64., note, 16, FAINT);
         }
         p.c.draw_rect(rect(LEFT, 652., WIDTH, 1.), LINE);
-        let controls = if game.world.silver_question().is_some() || game.world.road_waits() {
+        let controls = if game.world.silver_question().is_some()
+            || game.world.road_waits()
+            || stand_index(d).is_some()
+        {
             &hints.divide_controls
         } else {
             &hints.dialogue_controls
@@ -458,6 +461,9 @@ impl DialogueUi {
 
     pub fn leave_index(&self) -> Option<i32> {
         if let Some(page) = &self.page {
+            if let Some(i) = stand_index(page) {
+                return Some(i);
+            }
             if matches!(page.portrait, Portrait::Guide(None)) {
                 return page
                     .replies
@@ -488,6 +494,22 @@ impl DialogueUi {
             .map(|n| n as i32)
             .or_else(|| self.offer_where(|o| o.approach == dungeon_core::Approach::Leave))
     }
+}
+
+// Esc refuses a demand. Only the explicit handover can give away a find.
+fn stand_index(page: &Dialogue) -> Option<i32> {
+    page.replies
+        .iter()
+        .position(|r| {
+            matches!(
+                r.next,
+                Next::Act(dungeon_core::Action::AnswerWalker(
+                    _,
+                    dungeon_core::field_talk::Answer::Stand(_)
+                ))
+            )
+        })
+        .map(|i| i as i32)
 }
 
 #[cfg(test)]

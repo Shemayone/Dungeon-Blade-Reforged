@@ -42,6 +42,8 @@ pub enum Activity {
     Wary,
     /// By the fire.
     Camp,
+    /// Testing the turf at the site of a trial pit.
+    Probe,
 }
 
 struct Circuit {
