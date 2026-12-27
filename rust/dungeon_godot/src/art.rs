@@ -100,6 +100,9 @@ fn item_slug(item: &Item) -> String {
         (ItemKind::WoodenMug, _) if item.fuel == 0 => "empty_mug".into(),
         (ItemKind::Caltrops, _) if item.is_scattered() => "caltrops_scattered".into(),
         (ItemKind::WatchCandle, _) if item.lit => "watch_candle_lit".into(),
+        (kind @ (ItemKind::OilLamp | ItemKind::GraveLamp), _) if !item.lit => {
+            format!("{}_unlit", slug(kind.name()))
+        }
         (ItemKind::PotionFlask, _) if item.fuel != 0 => match item.contents() {
             None => "potion_flask_empty".into(),
             Some(c) if c.draughts < 3 => format!("potion_flask_{}", c.draughts),
@@ -2101,6 +2104,13 @@ mod every_kind_has_a_picture {
         for kind in [OilLamp, GraveLamp] {
             for (lit, expected) in [(true, "lamp"), (false, "lamp_unlit")] {
                 assert_eq!(crate::game::held_sheet(kind, lit), Some(expected));
+                let mut item = super::Item::blank(kind);
+                item.lit = lit;
+                let name = slug(kind.name());
+                let picture = super::item_slug(&item);
+                assert_eq!(picture, if lit { name } else { format!("{name}_unlit") });
+                assert_eq!(size(&format!("items/{picture}")), Some((64, 32)));
+                assert_eq!(size(&format!("items/{picture}_inv")), Some((16, 16)));
                 for hand in ["held", "off"] {
                     let name = format!("player/{hand}_{expected}");
                     assert_eq!(size(&format!("{name}_a")), Some((384, 64)));

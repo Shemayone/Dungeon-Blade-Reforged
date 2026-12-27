@@ -733,6 +733,9 @@ the sheets in use. Rebuild with `ONLY=gear python3 tools/art/build.py --extra`.
 Use `python3 tools/art/heroes_build.py` for the New style. Leave a transparent
 pixel round each pose. On horseback only the rider and clothing are cropped
 at the hips. Run `python3 tools/art/test_held.py` to check both sets.
+The same flag picks `items/oil_lamp_unlit` or `items/clay_grave_lamp_unlit`
+when the flame goes out. Each has two 32×32 ground frames and a 16×16
+`_inv` icon for the pack and hand bar. The lit pictures keep their old names.
 
 ## Rite animations in `magic/`
 

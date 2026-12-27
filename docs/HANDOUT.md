@@ -2175,6 +2175,6 @@ The zoom is not kept from one game to the next.
 
 - Eleven traders use the village portrait scale in the New style. Six wooden and stone fittings use the camp cart's palette and 64-pixel grid. Separate Heroic files keep the original faces and fittings in Old.
 - A long weapon gets a compact picture in the hand bar and retains its upright drawing in a tall pack space. The knife, dagger and sword differ at the guard and blade so each can be recognised by shape.
-- The attack strips leave room for the point, chain or bow. On horseback the crop at the saddle applies only to the rider and clothes, so a shield or lantern can hang below the belt. Oil and grave lamps follow the existing lit flag in either hand in both styles.
+- The attack strips leave room for the point, chain or bow. On horseback the crop at the saddle applies only to the rider and clothes, so a shield or lantern can hang below the belt. Oil and grave lamps follow the existing lit flag in either hand in both styles, on the ground and in the pack and hand bar.
 - The country sheet now has one picture for each of the nine lone tombs. Their shapes follow the descriptions in the wayside book. The map and its detail view agree when the camp is fenced. Looking down a chasm in Old uses the floor strip for the level below.
 - The picture tests cover the separate animal and story generators, all held strips, compact icons, camp sheets and map bounds. No change to rules, saves or world generation. No migration is owed.

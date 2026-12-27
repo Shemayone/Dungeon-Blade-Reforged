@@ -717,6 +717,7 @@ GRAVE = {
     "bronze_mirror": (BRONZE_MIRROR, SAME, (1, 2)),
     "perfume_bottle": (PERFUME_BOTTLE, SAME),
     "clay_grave_lamp": (GRAVE_LAMP, SAME),
+    "clay_grave_lamp_unlit": (GRAVE_LAMP.translate(str.maketrans("HAa", "...")), SAME),
     "candle_holder": (CANDLE_HOLDER, SAME, (1, 2)),
     "incense_burner": (INCENSE_BURNER, SAME, (1, 2)),
     "hand_bell": (HAND_BELL, SAME),

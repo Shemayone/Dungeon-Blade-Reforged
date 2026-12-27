@@ -763,6 +763,7 @@ TOOLS = {
     "necromancy_spellbook": NECROMANCY_BOOK,
     "spell_scroll": (SPELL_SCROLL, ("same",)),
     "oil_lamp": (OIL_LAMP, ("same",)),
+    "oil_lamp_unlit": (OIL_LAMP.translate(str.maketrans("HAa", "...")), ("same",)),
     "oil_flask": (OIL_FLASK, ("same",)),
     "rope": (ROPE, ("same",), (1, 2)),
     "crowbar": (CROWBAR, ("diag", 8, 22)),
