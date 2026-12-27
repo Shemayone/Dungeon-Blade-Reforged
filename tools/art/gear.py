@@ -8,7 +8,7 @@ frame to match the `_act` strip):
     player/armour_<leather|mail>_*    over the body
     player/helm_<cap|coif>_*          over the head
     player/held_<kind>_*              in the forward fist
-    player/off_<shield|torch|lamp>_*  in the near hand
+    player/off_<shield|torch|lamp|lamp_unlit>_*  in the near hand
 
 The figure breathes in on frames 2 and 3 (one pixel up) and leans in to
 strike (three pixels on, two down), as players.py has it.
@@ -211,6 +211,10 @@ LAMP = """
 """
 
 
+# Cold glass takes a single reflection from the sky.
+LAMP_UNLIT = LAMP.replace("1GJG1", "1a3B1").replace("G", "B")
+
+
 def flame(put, x, y, flicker):
     put(x, y - int(flicker), FLAME.translate(str.maketrans("XYJ", "RpP" if flicker else "pPJ")))
 
@@ -222,7 +226,7 @@ def held(kind):
             if kind == "sword":
                 put(42, y + 4, blade(20, True) + "GoOGOOOG\n" + "..wWw\n" * 5 + "..OGo")
             elif kind == "greatsword":
-                put(42, y + 2, blade(22, True) + "GoOGOOOG\n" + "..wWw\n" * 7 + "..OGo")
+                put(42, y + 3, blade(21, True) + "GoOGOOOG\n" + "..wWw\n" * 7 + "..OGo")
             elif kind == "dagger":
                 put(41, y + 27, "..G\n..W\n..W\n..w\n..w\n..w\n..w\nGOOGOOG\n..232\n..234\n"
                     "..234\n..234\n...34\n...34\n....4")
@@ -258,16 +262,16 @@ def held(kind):
             elif kind == "shortsword":
                 put(42, y + 14, blade(9, True) + "GoOGOOOG\n" + "..wWw\n" * 4 + "..OGo")
             elif kind == "longsword":
-                put(42, y + 2, blade(21, True) + "12221221\n" + "..wWw\n" * 8 + "..232")
+                put(42, y + 3, blade(20, True) + "12221221\n" + "..wWw\n" * 8 + "..232")
             elif kind == "falchion":
                 put(41, y + 8, "...44\n..2344\n..23344\n" + "..12344\n" * 6 + "...1234\n" * 6
                     + "...123\n" * 3 + ".1222221\n" + "...wWw\n" * 5 + "...232")
             elif kind == "estoc":
-                put(43, y + 2, ".4\n" * 6 + "24\n" * 18 + "12")
+                put(43, y + 3, ".4\n" * 5 + "24\n" * 18 + "12")
                 put(41, y + 26, "1222221\n" + "..KkK\n" * 7 + "..232")
             elif kind == "pike":
                 put(43, y + 13, haft(38))
-                put(43, y + 2, ".4\n.4\n243\n243\n232\n" + "121\n" * 6)
+                put(43, y + 3, ".4\n243\n243\n232\n" + "121\n" * 6)
             elif kind == "javelin":
                 put(43, y + 18, haft(25))
                 put(43, y + 6, ".4\n343\n343\n232\n" + ".2\n" * 8)
@@ -275,7 +279,7 @@ def held(kind):
                 put(43, y + 5, "132\n" * 3 + haft(38) + "132\n" * 3)
             elif kind == "halberd":
                 put(43, y + 13, haft(36))
-                put(38, y + 2, "......4\n......4\n.....243\n.....243\n.....232.34\n2....12123344\n"
+                put(38, y + 3, "......4\n.....243\n.....243\n.....232.34\n2....12123344\n"
                     "332..1212333444\n.133212123333444\n...112121233344\n.....1212.2334\n.....121...23\n.....121\n")
             elif kind == "warhammer":
                 put(43, y + 18, haft(18))
@@ -298,9 +302,9 @@ def held(kind):
             elif kind == "torch":
                 put(43, y + 20, haft(12))
                 flame(put, 42, y + 15, flicker)
-            elif kind == "lamp":
+            elif kind in ("lamp", "lamp_unlit"):
                 put(43, y + 34, "w\nw")
-                put(41, y + 36, LAMP)
+                put(41, y + 36, LAMP if kind == "lamp" else LAMP_UNLIT)
         else:
             if kind in ("sword", "greatsword", "dagger"):
                 reach = {"dagger": 3, "sword": 6, "greatsword": 8}[kind]
@@ -341,12 +345,12 @@ def held(kind):
                 put(41, y + 6, BOW)
                 put(30, y + 21, "FI..........................3\n"
                     ".IILLLLLLLLLLLLLLLLLLLLLLL44332\nFI..........................3")
-            elif kind in ("torch", "lamp"):
-                put(44, y + 22, "LLLLLLLLLL\nwwwwwwwwww" if kind == "torch" else "ww")
-                if kind == "torch":
-                    flame(put, 53, y + 19, flicker)
-                else:
-                    put(46, y + 20, LAMP)
+            elif kind == "torch":
+                put(44, y + 22, "LLLLLLLLLL\nwwwwwwwwww")
+                flame(put, 53, y + 19, flicker)
+            elif kind in ("lamp", "lamp_unlit"):
+                # The ring meets the knuckles. The glass hangs below them.
+                put(45, y + 25, LAMP if kind == "lamp" else LAMP_UNLIT)
             else:
                 put(36, y + 22, "L" * 21 + "\n" + "w" * 21)
                 if kind == "greataxe":
@@ -386,7 +390,7 @@ def held(kind):
                 elif kind == "mace":
                     put(55, y + 20, MACE)
                 elif kind == "maul":
-                    put(54, y + 18, MAUL)
+                    put(53, y + 18, MAUL)
                 elif kind == "shovel":
                     put(56, y + 19, "1\n12\n1232\n12332\n12332\n1232\n12\n1")
                 elif kind == "crowbar":
@@ -396,7 +400,7 @@ def held(kind):
 
 
 HELD = ("sword", "greatsword", "dagger", "spear", "pole", "axe", "greataxe", "mace",
-        "maul", "pick", "shovel", "crowbar", "bow", "torch", "lamp", "shortsword", "longsword", "falchion",
+        "maul", "pick", "shovel", "crowbar", "bow", "torch", "lamp", "lamp_unlit", "shortsword", "longsword", "falchion",
         "estoc", "pike", "halberd", "javelin", "warhammer", "flail", "staff", "hornbow", "longbow",
         "handbow", "crossbow", "heavybow", "sling")
 
@@ -410,9 +414,9 @@ def off(kind):
         elif kind == "torch":
             put(13 + x, y + 26, haft(12))
             flame(put, 12 + x, y + 21, n % 2)
-        elif kind == "lamp":
+        elif kind in ("lamp", "lamp_unlit"):
             put(14 + x, y + 40, "w\nw")
-            put(12 + x, y + 42, LAMP)
+            put(12 + x, y + 42, LAMP if kind == "lamp" else LAMP_UNLIT)
     return draw
 
 
@@ -429,6 +433,6 @@ def build():
     keep("helm_cap", sheet(lambda put, x, y, a, n: put(x + 25, y + 3, CAP)))
     for kind in HELD:
         keep(f"held_{kind}", sheet(held(kind)))
-    for kind in ("shield", "torch", "lamp"):
+    for kind in ("shield", "torch", "lamp", "lamp_unlit"):
         keep(f"off_{kind}", sheet(off(kind)))
     return out

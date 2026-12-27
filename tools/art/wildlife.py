@@ -347,10 +347,10 @@ ALL = {
 }
 
 
-def sheet(name):
-    make = ALL[name]
+def sheet(name, animals=ALL, fallen=dead):
+    make = animals[name]
     ease = make(EASE)
-    frames = [ease.done(0), ease.done(3), make(RUN).done(), dead(name).done(), make(FEED).done()]
+    frames = [ease.done(0), ease.done(3), make(RUN).done(), fallen(name).done(), make(FEED).done()]
     out = Image.new("RGBA", (64 * len(frames), 64))
     for n, frame in enumerate(frames):
         out.paste(frame, (64 * n, 0))
@@ -366,8 +366,8 @@ def board(sheets, path, scale=4):
     out.convert("RGB").save(path)
 
 
-def main(args):
-    sheets = {name: sheet(name) for name in ALL}
+def main(args, animals=ALL, fallen=dead):
+    sheets = {name: sheet(name, animals, fallen) for name in animals}
     if "--board" in args:
         board(sheets, args[args.index("--board") + 1])
     if "--dry" not in args:

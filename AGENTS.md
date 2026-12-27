@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.83** follows 0.8, 0.81 and 0.82. The workspace version is 0.83.0 and the menu shows "Version 0.83" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 93.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1542 passing core library tests (12 ignored), the integration tests in `rust/dungeon_core/tests`, 63 front-end tests, 116 scripted Godot runs, 259 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 1542 passing core library tests (12 ignored), the integration tests in `rust/dungeon_core/tests`, 70 front-end tests, 116 scripted Godot runs, 259 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -560,6 +560,10 @@ Writing a scenario:
 **Launch.** `python3 tools/art/startup.py` rebuilds the [desktop icon and opening frames](godot/art/ART.md#launch-art-in-godotfront). `MenuUi` plays the five-second strip only on launch. Export templates start fullscreen and `Settings::load` honours the saved display. The Windows preset embeds the ICO and the Zip step of `release.yml` copies the PNG to the Linux package. Keep the Godot artwork credit in `tools/release/PLAYING.txt`.
 
 **Sprite refreshes.** When Petr asks for a sprite refresh, first show him a preview of the proposed sprites in chat, before replacing the current art or integrating the new sprites into the game.
+
+**Art checks.** Run `python3 -m unittest discover -s tools/art` with Pillow and NumPy. `test_bestiary.py` compares the five frames of each animal and the separately drawn people (including Odrun and the Half Hand) with their generators. `test_held.py` rebuilds both styles in memory and checks transparent margins, fallen poses and lamp brightness. The Rust picture tests check the saddle crop, lamp selection, compact weapon order and coverage, both sizes of camp faces and the timber strip. The tests in `region_ui.rs` check country sheet bounds and the fenced camp in both views.
+
+**Camp art.** Run `python3 tools/art/heroic_portraits.py --preview faces.png` for the eleven faces, then omit the preview option to write them. Run `python3 tools/art/camp_timber.py` for the palisade and furniture. Both run separately from `build.py`. The Old setting keeps the 48-pixel miniatures and 32-pixel props. The `speakers` and `camp_life` scenarios show these at play size.
 
 **Sprites.** `python3 tools/art/build.py` redraws every generated sheet deterministically into `godot/art/<items|creatures|structures|obstacles|tiles|surface|camp|ui|player|endings>/`; `ONLY=<module> python3 tools/art/build.py --extra` redraws one set. `godot/art/ART.md` lists each sheet's frames. File names are the slug of the kind's name with spaces and dashes as underscores. Creatures have four frames (idle, idle beat, attack, dead) facing right; clickable structures come in (plain, highlighted) pairs per state; inventory art is 16 pixels a cell. Petr's own art lives in `godot/art/chambers` (whole chambers, wall ends, upright and facing stones, from `tools/art/petr_barrows.py`) and in his redraws of portraits and hirelings; leave it as he made it. After adding a PNG, run `godot --headless --import` in `godot/` and commit the `.import` files it writes.
 

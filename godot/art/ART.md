@@ -370,6 +370,12 @@ are 48×48 on transparent backgrounds. Run `ONLY=camp_portraits python3 tools/ar
 to draw them from the face patterns in `portraits.py` and the clothing and details in
 `camp_portraits.py`. Retired looters and passing burglars use the background miniatures.
 
+The New style has [eleven 96×96 faces](../../docs/play/camp-portraits-heroic.png)
+in `heroic/portraits/<person id>.png`. They share the modeller and lighting of
+`village_portraits.py`. Run `python3 tools/art/heroic_portraits.py` on its own
+with NumPy and Pillow. Add `--preview faces.png` for a proof sheet in the
+dialogue colours without writing game files. Old keeps the original faces.
+
 The nineteen pictures of what is met out in the country, `portraits/road_*.png`, are 96×96 night
 and dusk pieces from `tools/art/road_portraits.py` (`ONLY=road_portraits`): footpads, a way
 that is lost, a fellow digger, dogs, one of the dead and a light over the bog.
@@ -570,7 +576,7 @@ after a change to any of them.
 | --- | --- |
 | `land.png` | The country, 1896×1037. The middle of hexagon (q, r) is at x = 48 + 72q, y = 42 + 83r, 41 lower in odd columns. Imported with mipmaps, for the view of the whole map. |
 | `marks.png` | 6×4 frames of 96×90: the camp, the twelve fields in their order, cairns, barrows, maze and deep for the lands beyond, the town of one ending, a lone cairn, two and three, and the village |
-| `tombs.png` | Four frames of 96×90 like them, a lone tomb each, in the order of `Tomb` in `wayside.rs` |
+| `tombs.png` | 6×2 frames of 96×90 in `Tomb::ALL` order. The first nine show lone tombs and the last three are transparent. |
 | `landmarks.png` | Two frames like them, the stone circle and the ruined tower, in the order of `Landmark` in `landmarks.rs` |
 | `houses.png` | 6×2 frames like them, a kept house each, in the order of `Delve` in `delves.rs` |
 
@@ -620,6 +626,7 @@ after a change to any of them.
 | `surface/features.png` | 32x32: standing_stone, standing_stone_carved, cairn_small, cairn_opened, bog_a, bog_b, reeds, path_a, path_b, bush, dead_tree, signpost, campfire_a, campfire_b, campfire_out, tent_flap |
 | `camp/buildings.png` | 64x64, each covers 2x2 tiles: fence_wagon, smithy, outfitter_stall, alehouse, rumour_table, healer_tent, witch_hut, hiring_post, player_tent, palisade_gate |
 | `camp/props.png` | 32x32: palisade_h, palisade_v, palisade_corner, anvil, barrel, crates, sacks, lantern_post_a, lantern_post_b, bench, well, hitching_post |
+| `heroic/timber.png` | Six 64×64 frames from `python3 tools/art/camp_timber.py` replace props 0, 1, 2, 9, 10 and 11 in the New style. See the [finished palisade](../../docs/play/camp-timber.png). |
 | `camp/cart.png` | 192x96, from `camp_life.py`: a cart full, half full and empty, and a covered wagon, four turns of the wheel each, headed right with the shafts in front. `creatures/horse_harness.png` and `mule_harness.png` go between them |
 | `camp/diggers.png` | 64x64, from `diggers.py`: four for each background in player order. Bent over the shovel, lifting the earth, the pick raised, the pick down |
 | `surface/pits.png` | 64x64, from `diggers.py`: a trial pit at four depths with its heap, a pit of the day before, a spoil heap in three sizes |
@@ -719,9 +726,13 @@ draws the sheets that go over it, frame for frame (6 idle frames, the
 | `helm_cap_*`, `helm_coif_*` | a leather cap or mail coif is worn |
 | `held_<kind>_*` (sword, greatsword, dagger, spear, pole, axe, greataxe, mace, maul, pick, shovel, crowbar, bow, torch, lamp, blade, hungry, speaking, shortsword, longsword, falchion, estoc, pike, halberd, javelin, warhammer, flail, staff, hornbow, longbow, handbow, crossbow, heavybow, sling; `flame` only in `heroic/`, for a mage or sorcerer with empty hands) | in the main hand |
 | `off_shield_*`, `off_torch_*`, `off_lamp_*` | in the off hand |
+| `held_lamp_unlit_*`, `off_lamp_unlit_*` | the oil or grave lamp in either hand when its flame is out |
 
 `Art::player_dressed` lays them in that order; `game.dress_line()` names
 the sheets in use. Rebuild with `ONLY=gear python3 tools/art/build.py --extra`.
+Use `python3 tools/art/heroes_build.py` for the New style. Leave a transparent
+pixel round each pose. On horseback only the rider and clothing are cropped
+at the hips. Run `python3 tools/art/test_held.py` to check both sets.
 
 ## Rite animations in `magic/`
 
@@ -783,11 +794,11 @@ cursor is `ui/pointer.png`. Both come from `tools/art/ui_art.py`.
 
 `ui/kit.png` comes from `tools/art/pack_gear.py` and rebuilds with
 `ONLY=pack_gear python3 tools/art/build.py --extra`. The top row has
-32×32 pictures in the same order as `Art::kit_icon` and `KINDS` in the
-generator. They show the dagger, sword, knife, torch, bag, rations, linen
-tunic, mail coat, leather coat, cap, bandage, waterskin, healing draught,
-sandals, axe, two-handed axe, pickaxe and shovel. The dagger, sword and
-torch columns also have 32×96 drawings below for tall grid spaces.
+44 distinct 32×32 pictures in the order of `kit_frame` and `KINDS` in the
+generator. The first 18 go from dagger to shovel. The next 26 go from
+short sword to flail and give long weapons and tools a compact silhouette.
+The dagger, sword and torch columns have 32×96 drawings below for tall grid
+spaces. Other tall spaces use the upright item picture in `items/`.
 
 `ui/status.png` holds the state icons, 16×16 each, in the order of
 `Status::ALL` in `rust/dungeon_core/src/status.rs`. They have no frame or

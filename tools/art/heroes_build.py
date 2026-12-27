@@ -30,10 +30,10 @@ FALLEN = {**beasts.FALLEN, **barrow_dead.FALLEN, **company.FALLEN}
 ART = Path(__file__).resolve().parents[2] / "godot" / "art"
 OUT = ART / "heroic"
 HELD = ["sword", "blade", "hungry", "speaking", "greatsword", "dagger", "spear", "pole", "axe", "greataxe",
-        "mace", "maul", "pick", "shovel", "crowbar", "bow", "torch", "lamp",
+        "mace", "maul", "pick", "shovel", "crowbar", "bow", "torch", "lamp", "lamp_unlit",
         "shortsword", "longsword", "falchion", "estoc", "pike", "halberd", "javelin", "warhammer", "flail", "staff",
         "hornbow", "longbow", "handbow", "crossbow", "heavybow", "sling", "flame"]
-OFF = ["off_shield", "off_torch", "off_lamp"]
+OFF = ["off_shield", "off_torch", "off_lamp", "off_lamp_unlit"]
 
 
 def strip(frames):
@@ -58,8 +58,8 @@ def gear(kind, strike=False):
         x, y = (18.4, 40.4) if not strike else (20.6, 41)
         if kind == "off_shield":
             heroes.shield(f, x - 2, y - 1.6)
-        elif kind == "off_lamp":
-            heroes.lantern(f, x, y + 1)
+        elif kind in ("off_lamp", "off_lamp_unlit"):
+            heroes.lantern(f, x, y + 1, lit=kind == "off_lamp")
         else:
             f.limb("haft", [(x + 1.4, y + 6, .95), (x - .4, y - 7, .95)], "leather", bias=.06)
             f.limb("wad", [(x - .4, y - 6.4, 1.6), (x - .6, y - 9, 2)], "fur", bias=.05)
@@ -71,7 +71,7 @@ def gear(kind, strike=False):
         f.art(round(x) - 4, round(y) - 14, heroes.FIRE, heroes.FIRES, "fire", True)
     else:
         heroes.held(f, kind)
-        if kind != "lamp":
+        if kind not in ("lamp", "lamp_unlit"):
             x, y = heroes.BLOW if strike else FIST
             f.clear(x + .3, y, 2.5, 2.4)
     heroes.KIT = Kit()

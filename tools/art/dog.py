@@ -91,5 +91,4 @@ ALL = {"dog": dog}
 
 if __name__ == "__main__":
     import sys
-    wildlife.ALL, wildlife.dead = ALL, lambda name: asleep()
-    wildlife.main(sys.argv[1:])
+    wildlife.main(sys.argv[1:], ALL, lambda name: asleep())

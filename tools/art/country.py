@@ -23,8 +23,8 @@ marks.png  six by four frames of 96x90, the hexagon's middle at (48, 48):
            kind of field for the lands beyond (cairns, barrows, maze,
            deep), the town the camp may become, a lone cairn, two and
            three, the village on the road, and the camp with its palisade.
-tombs.png  four frames like them: the lone tombs, in the order of `Tomb`
-           in rust/dungeon_core/src/wayside.rs.
+tombs.png  six by two frames like them: the nine lone tombs, in the order
+           of `Tomb` in rust/dungeon_core/src/wayside.rs, then three blanks.
 landmarks.png  two frames like them: the stone circle and the tower, in the
            order of `Landmark` in rust/dungeon_core/src/landmarks.rs.
 houses.png  six by two frames like them: the kept houses, in the order of
@@ -1268,11 +1268,112 @@ def shut_door():
     return image
 
 
+def coin_well():
+    """Silver round the dip in the crown of the hill."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 50, 59, 35, 9)
+    d = ImageDraw.Draw(image)
+    for x, y in ((12, 46), (24, 37), (72, 37), (84, 46)):
+        standing(d, x, y, 7, 12)
+    put(image, mound(66, 32, 81, door=False), 48, 61)
+    d.ellipse((30, 30, 66, 45), fill=TURF[1], outline=INK)
+    d.ellipse((32, 29, 64, 42), fill=TURF[4], outline=INK)
+    d.ellipse((36, 31, 60, 39), fill=(14, 12, 12))
+    d.arc((36, 31, 60, 39), 185, 345, fill=ROCK[2], width=2)
+    for x, y in ((33, 39), (39, 43), (46, 41), (53, 44), (61, 40), (58, 31)):
+        d.ellipse((x - 3, y - 2, x + 3, y + 2), fill=SNOW[1], outline=INK)
+        d.line((x - 1, y - 1, x + 1, y - 1), fill=SNOW[3])
+    for x, y in ((16, 62), (29, 70), (67, 70), (80, 62)):
+        standing(d, x, y, 8, 13)
+    return image
+
+
+def split_howe():
+    """The trees lean away from a crack that parts even the turf."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 50, 60, 41, 7)
+    put(image, mound(80, 28, 82, door=False), 48, 60)
+    for side in (-1, 1):
+        tree = pine(82 + side).rotate(-24 * side, expand=True)
+        put(image, tree, 48 + side * 15, 41)
+        put(image, oak(OAK, 86 + side), 48 + side * 28, 45)
+    d = ImageDraw.Draw(image)
+    crack = [(46, 32), (41, 43), (47, 49), (38, 60), (45, 70)]
+    d.line(crack, fill=ROCK[5], width=3)
+    d.polygon([*crack, (46, 61), (55, 48), (48, 42), (51, 35)], fill=(12, 11, 10))
+    for k in range(3):
+        for side in (-1, 1):
+            standing(d, 46 + side * (13 + 4 * k), 60 + 6 * k, 6, 8 + k)
+    return image
+
+
+def upside_down_hill():
+    """Square terraces with steps down the middle."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 50, 65, 41, 7)
+    d = ImageDraw.Draw(image)
+    g = random.Random(86)
+    for i in range(4):
+        x, y = 9 + 7 * i, 66 - 9 * i
+        d.polygon([(x, y), (x + 5, y - 12), (91 - x, y - 12), (96 - x, y)], fill=INK)
+        for j in range(1, 12):
+            edge = x + 1 + j // 2
+            for u in range(edge, 97 - edge):
+                light = 3 - (u > 44) - (u > 69 - 3 * i) + (j > 9)
+                d.point((u, y - j), fill=TURF[min(4, int(light + g.uniform(-0.2, 1.1)))])
+    doorway(d, 48, 47, 13, 11)
+    for i in range(6):
+        x, y = 41 - i, 47 + i * 4
+        d.rectangle((x, y, 96 - x, y + 3), fill=ROCK[3], outline=INK)
+        d.line((x + 1, y + 1, 95 - x, y + 1), fill=ROCK[5])
+    for x in (24, 72):
+        standing(d, x, 69, 7, 15)
+    return image
+
+
+def king_on_the_post():
+    """Four stones before the crowned seat."""
+    image = worn_ground(39, 23, (52, 62, 48), 83)
+    shade(image, 50, 60, 35, 7)
+    put(image, mound(64, 37, 84, door=False), 48, 60)
+    d = ImageDraw.Draw(image)
+    d.ellipse((26, 53, 70, 67), fill=(16, 14, 14), outline=INK)
+    d.rectangle((42, 42, 54, 61), fill=ROCK[3], outline=INK)
+    d.rectangle((43, 43, 46, 59), fill=ROCK[4])
+    d.rectangle((38, 40, 58, 45), fill=ROCK[5], outline=INK)
+    d.polygon([(39, 40), (37, 30), (44, 35), (48, 26), (52, 35), (59, 30), (57, 40)],
+              fill=(196, 160, 72), outline=INK)
+    for x, y in ((19, 62), (32, 72), (64, 72), (77, 62)):
+        standing(d, x, y, 9, 20)
+    return image
+
+
+def long_drop():
+    """Four cuts in the lintel above a leaded door between two bare stones."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 50, 66, 37, 7)
+    put(image, mound(66, 48, 85, DARK, door=False), 48, 66)
+    d = ImageDraw.Draw(image)
+    for x in (21, 75):
+        stone(d, x, 69, 10, 28, SNOW[1], ROCK[3])
+    d.rectangle((33, 36, 63, 66), fill=ROCK[4], outline=INK)
+    d.rectangle((37, 40, 59, 66), fill=SLATE[2], outline=INK)
+    for y in (46, 56):
+        d.rectangle((39, y, 57, y + 3), fill=SLATE[0], outline=INK)
+    d.line((48, 41, 48, 65), fill=INK)
+    d.rectangle((30, 30, 66, 40), fill=ROCK[5], outline=INK)
+    for x in (36, 44, 52, 60):
+        d.line([(x - 2, 33), (x, 37), (x + 2, 33)], fill=INK, width=2)
+    return image
+
+
 def draw_tombs():
     w, h = FRAME
-    sheet = Image.new("RGBA", (w * 4, h))
-    for i, draw in enumerate((long_howe, leaning_table, reed_ring, shut_door)):
-        sheet.paste(draw(), (i * w, 0))
+    tombs = (long_howe, leaning_table, reed_ring, shut_door, coin_well, split_howe,
+             upside_down_hill, king_on_the_post, long_drop)
+    sheet = Image.new("RGBA", (w * 6, h * 2))
+    for i, draw in enumerate(tombs):
+        sheet.paste(draw(), (i % 6 * w, i // 6 * h))
     a = np.array(sheet).astype("f4")
     a[..., :3] *= 0.95
     return Image.fromarray(a.astype("u1"))

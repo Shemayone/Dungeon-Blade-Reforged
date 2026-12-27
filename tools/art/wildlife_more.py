@@ -329,5 +329,4 @@ ALL = {"wolf": wolf, "bear": bear, "elk": elk,
        "grouse": lambda p: bird(p, False), "duck": lambda p: bird(p, True), "sheep": sheep}
 
 if __name__ == "__main__":
-    wildlife.ALL, wildlife.dead = ALL, dead
-    wildlife.main(sys.argv[1:])
+    wildlife.main(sys.argv[1:], ALL, dead)
