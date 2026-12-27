@@ -579,8 +579,42 @@ impl World {
         // The looks of the potions are those of the country.
         w.relabel_vessels();
         w.lay_camp_ground();
-        w.lay_tips();
         w
+    }
+
+    /// Remove the first field's trail marker and any old chalk boards.
+    /// During generation only the hex is known. A save from before fields
+    /// had hexes still knows its slot. Practice games have no mound records.
+    /// Leave the trailhead and the IDs of all other structures intact.
+    pub(crate) fn clear_first_cairn_signs(&mut self) {
+        if self.mound_info(0).is_none() || self.in_the_wild().is_some() {
+            return;
+        }
+        let first = self.region().map_or_else(
+            || {
+                self.hexagon()
+                    .is_some_and(|h| h == crate::country::map().field(0))
+            },
+            |r| r.here == 0,
+        );
+        if !first {
+            return;
+        }
+        let signs: Vec<_> = self
+            .structures()
+            .filter(|(_, s)| {
+                !s.gone
+                    && s.pos.level == crate::field::SURFACE
+                    && matches!(
+                        s.kind,
+                        StructureKind::Signpost | StructureKind::DiggersTip(_)
+                    )
+            })
+            .map(|(id, _)| id)
+            .collect();
+        for id in signs {
+            self.remove_structure(id);
+        }
     }
 
     /// The signpost's list: the field the looter came from first, then
@@ -748,13 +782,16 @@ impl World {
     pub fn by_signpost(&self) -> bool {
         let at = self.player().pos;
         self.structures().any(|(_, s)| {
-            s.kind == StructureKind::Signpost && s.pos.level == at.level && at.is_adjacent(s.pos)
+            s.kind == StructureKind::Signpost
+                && !s.gone
+                && s.pos.level == at.level
+                && at.is_adjacent(s.pos)
         })
     }
 
-    /// The trail to the field in hand, from the list at the signpost.
+    /// The whole trail for scripted journeys and the campaign looter.
     pub(crate) fn take_trail_to(&mut self, to: usize, events: &mut Vec<Event>) -> u32 {
-        if !self.by_signpost() {
+        if !self.on_first_cairns() && !self.by_signpost() {
             events.push(Event::Message("The trail begins at the signpost.".into()));
             return crate::action::cost::FREE;
         }
@@ -1161,6 +1198,7 @@ impl World {
         region.slots[to].visited = true;
         region.slots[to].known = true;
         self.region = Some(region);
+        self.clear_first_cairn_signs();
         self.relabel_vessels();
         self.lay_camp_ground();
         // The open country has nobody in it to go on without them.
@@ -1352,6 +1390,39 @@ mod tests {
         assert!(rows[0].here);
         assert_eq!(w.trail_turns(), 720);
         assert!(w.cannot_leave(1).is_some());
+    }
+
+    #[test]
+    fn returning_to_the_first_field_clears_its_old_signs_but_keeps_both_camp_gates() {
+        let mut w = start(7);
+        let trail = w.camp.trailhead.unwrap();
+        let has_post = |w: &World, level| {
+            w.structures()
+                .any(|(_, s)| !s.gone && s.pos.level == level && s.kind == StructureKind::Signpost)
+        };
+        assert_eq!(w.player().pos, trail);
+        assert!(!w.by_signpost());
+        assert!(has_post(&w, w.camp.level.unwrap()));
+        w.perform(Action::TakeWay(0));
+        assert!(w.at_camp());
+        w.learn_field(1);
+        let mut shelf = MemoryShelf::default();
+        move_field(&mut w, 1, &mut shelf, &mut |_| {}).unwrap();
+        assert!(w.by_signpost());
+        assert!(has_post(&w, w.camp.level.unwrap()));
+        // A first field left on the shelf by an older build.
+        let first = shelf.0.get_mut(&0).unwrap();
+        first.lay_old_signs();
+        assert!(has_post(first, trail.level));
+        to_camp(&mut w);
+        move_field(&mut w, 0, &mut shelf, &mut |_| {}).unwrap();
+        assert_eq!(w.player().pos, trail);
+        assert!(has_post(&w, w.camp.level.unwrap()));
+        assert!(!has_post(&w, trail.level));
+        assert!(!w.by_signpost());
+        assert!(!w
+            .structures()
+            .any(|(_, s)| !s.gone && matches!(s.kind, StructureKind::DiggersTip(_))));
     }
 
     #[test]

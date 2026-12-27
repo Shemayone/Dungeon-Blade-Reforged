@@ -1246,7 +1246,7 @@ impl World {
                 self.learn_field(n);
                 match self
                     .structures()
-                    .find(|(_, s)| s.kind == StructureKind::Signpost)
+                    .find(|(_, s)| !s.gone && s.kind == StructureKind::Signpost)
                 {
                     Some((_, s)) => s.pos,
                     None => return false,

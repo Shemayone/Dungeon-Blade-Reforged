@@ -996,11 +996,10 @@ impl World {
         let pos = self.mounds[m].0;
         let from = self.camp.trailhead.unwrap_or(GridPos::new(SURFACE, 0, 0));
         let (dx, dy) = (pos.x - from.x, pos.y - from.y);
-        format!(
-            "the mound {} paces {} of the signpost",
-            dx.abs().max(dy.abs()),
-            crate::camp::compass(dx, dy)
-        )
+        crate::country::words()
+            .mound
+            .replace("{steps}", &dx.abs().max(dy.abs()).to_string())
+            .replace("{direction}", crate::camp::compass(dx, dy))
     }
 
     /// A gang went below the crypts and did not come back: its gear

@@ -7,7 +7,7 @@
         "I heard {gang} counting out torches. They're bound for {place} in the maze.",
     ],
     expedition: (
-        setting_out: "{leader} is leading {gang} from the signpost to {place}. You can follow their lantern.",
+        setting_out: "{leader} is leading {gang} from the trailhead to {place}. You can follow their lantern.",
         bound: "Bound for {place}.",
         descending: "{gang} file down the steps.",
         working: "{gang} set down their packs at {place}. You hear the first blow of a crowbar.",

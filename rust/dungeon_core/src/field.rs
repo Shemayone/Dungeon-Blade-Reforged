@@ -176,6 +176,9 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     crate::barrow_dead::place(&mut world, seed);
     crate::unmarked::place(&mut world, seed, params);
     crate::engines::place(&mut world, seed);
+    // Keep the original trailhead free of scenery and all subsequent
+    // structure IDs stable by removing this post after generation.
+    world.clear_first_cairn_signs();
     world
 }
 

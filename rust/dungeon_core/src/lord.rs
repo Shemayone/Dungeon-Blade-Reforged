@@ -377,14 +377,7 @@ impl World {
         }) else {
             return false;
         };
-        let pos = self.mounds[mound].0;
-        let from = self.camp.trailhead.unwrap_or(GridPos::new(0, 0, 0));
-        let (dx, dy) = (pos.x - from.x, pos.y - from.y);
-        let place = format!(
-            "the mound {} paces {} of the signpost",
-            dx.abs().max(dy.abs()),
-            compass(dx, dy)
-        );
+        let place = self.mound_place(mound);
         let t = text();
         let row = &data().camp.rumours[tier as usize];
         let truth = self.play_rng.range(1, 20) as u32 <= row.truth;

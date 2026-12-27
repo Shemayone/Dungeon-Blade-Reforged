@@ -1,10 +1,7 @@
 // What the game tells a new looter, once each per world, when hints are
 // on in the options.
 //
-// `tips` are written on the old diggers' marks, six stakes with chalked
-// boards set along the way from the signpost of the first field to its
-// nearest mound, in this order. Each shows in the log the first time the
-// looter stands beside it, and again whenever the board is read.
+// The old diggers' advice. Keep the six tip indices stable for older saves.
 //
 // `firsts` show the first time a thing happens, by id: dark, sealed,
 // fight, load, trap, wound, night, bridge, engine, glass. Plain words, no rules numbers the
@@ -27,8 +24,8 @@
             ("{S}", "Sneak, or stop sneaking"),
             ("{J}", "Run, or stop running"),
             ("{V}", "Pace: careful, usual, hasty"),
-            ("< or >", "Take the stair you stand on, or one a step off. On the open moor, < goes back to the map."),
-            ("M", "The map. Click on it to walk there. In camp and at a signpost: the map of the country, where Enter walks the ground you stand on."),
+            ("< or >", "Take stairs down with > and up with <. On the first field’s surface or the open moor, < opens the country map."),
+            ("M", "Local map. Click to walk. In camp, M opens the country map. On the first field, click Country map or right-click your character."),
             ("{N}", "Get up on a horse or a mule, get down, or whistle for those that stand far off"),
         ]),
         (title: "Fighting", rows: [
@@ -140,12 +137,12 @@
         tight: "Your things fit better as you packed them. Everything stays in place.",
     ),
     tips: [
-        "Chalked on a board, in a hand that has done this before: BE BACK AT THE POST BEFORE DARK. The dead walk the moor at night and the trail is worse.",
-        "Chalked on a board: CARRY LESS THAN YOU CAN. A looter who staggers is slow and loud, and the last stretch home is the longest. The bar at the top shows the load.",
-        "Chalked on a board: NO FLAME, NO EYES. Light a torch before you go under ({L}). It shows you the room, and the room you.",
-        "Chalked on a board: QUIET FEET LIVE LONGER. Sneak ({S}) where something may be sleeping. Listen ({Q}) at a door before you open it.",
-        "Chalked on a board: SWEPT DUST, SNAPPED THREAD, A STONE THAT SITS WRONG. Search ({E}) where the floor looks tended. A trap found can be stepped round or taken apart.",
-        "Chalked on a board, beside a crude drawing of a pick: A SEALED CAIRN WANTS A PICKAXE. Walk into the capstone with one in hand and the work goes on by itself. It is loud.",
+        "HEAD HOME BEFORE DARK. The dead walk the moor at night and the trail is worse. On the first field, click Country map or press < on the surface.",
+        "CARRY LESS THAN YOU CAN. A looter who staggers is slow and loud, and the last stretch home is the longest. The bar at the top shows the load.",
+        "NO FLAME, NO EYES. Light a torch before you go under ({L}). It shows you the room, and the room you.",
+        "QUIET FEET LIVE LONGER. Sneak ({S}) where something may be sleeping. Listen ({Q}) at a door before you open it.",
+        "SWEPT DUST, SNAPPED THREAD, A STONE THAT SITS WRONG. Search ({E}) where the floor looks tended. A trap found can be stepped round or taken apart.",
+        "A SEALED CAIRN WANTS A PICKAXE. Walk into the capstone with one in hand and the work goes on by itself. It is loud.",
     ],
     firsts: [
         (id: "dark", text: "It is fully dark here. Without a light you see nothing and the dread grows. Light something ({L}), or get back to the open sky."),
@@ -154,7 +151,7 @@
         (id: "load", text: "You are carrying too much: slower, louder, and quicker to tire. Leave something, or bank it at camp. The pack ({I}) shows what weighs most."),
         (id: "trap", text: "A trap, found. It is marked on the ground and the map. Step round it, or use what is in reach ({X}) to try to take it apart."),
         (id: "wound", text: "Untreated wounds count against every check and some bleed. Bandage a light wound to halve the time left to heal. A serious wound needs treatment ({T}) before it can mend."),
-        (id: "night", text: "Night is falling on the moor. The trail by night is dangerous and the dead are abroad. The signpost by the trail leads home."),
+        (id: "night", text: "Night is falling on the moor. The dead are abroad. On the first field, click Country map or press < to head home. On later fields, use the signpost by the trail."),
         (id: "bridge", text: "A way over a drop, no wider than your foot. Creep over it ({S}) and you will not slip. At a walk the first step is a risk, at a run every step is, and nobody crosses planks with a heavy load."),
         (id: "engine", text: "Something here still moves as its builders meant it to. What it strikes on your next step is marked in red. Watch it go, and cross behind it."),
         (id: "glass", text: "A draught, and nothing on the glass to say what it is. A right click on it in the pack ({I}) lets you drink it, smell and taste it, or throw it. The same liquid is the same potion wherever you find it, and the witch in camp can put a name to it."),

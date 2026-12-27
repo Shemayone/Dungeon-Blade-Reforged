@@ -1741,6 +1741,11 @@ impl Game {
         self.running
     }
 
+    /// An aimed action or a shovel takes the next click on the ground.
+    pub(crate) fn choosing_tile(&self) -> bool {
+        self.aim.is_some() || self.choosing_dig
+    }
+
     /// How the looter goes about, for the icons.
     pub(crate) fn stride(&self) -> dungeon_core::status::Stride {
         use dungeon_core::status::Stride;
@@ -2371,45 +2376,27 @@ impl Game {
         )
     }
 
-    /// For the scripted runs: the first expedition's words. "out" walks
-    /// the trail to the first field; "board N" stands the looter beside
-    /// the diggers' board N and waits a turn; "read N" reads it.
+    /// For scripted runs. "out" takes the trail and "sealed" puts the
+    /// looter by a closed entrance to exercise the first-time hint.
     #[func]
     fn hints_line(&mut self, what: GString) -> GString {
         let what = what.to_string();
-        let board = |w: &World, n: u8| {
-            w.structures()
-                .find(|(_, s)| s.kind == dungeon_core::StructureKind::DiggersTip(n))
-                .map(|(id, s)| (id, s.pos))
-        };
         if what == "out" {
             if self.world.qa_story("signpost 0") {
                 let here = self.world.region().map_or(0, |r| r.here);
                 self.act(Action::TakeWay(here as u8));
             }
-        } else if let Some(n) = what
-            .strip_prefix("board ")
-            .and_then(|n| n.parse::<u8>().ok())
-        {
-            if let Some((_, at)) = board(&self.world, n) {
-                let beside = Dir8::ALL
-                    .into_iter()
-                    .map(|d| at.offset(d.delta().0, d.delta().1))
-                    .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
-                if let Some(p) = beside {
-                    self.world.player_mut().pos = p;
-                    self.act(Action::Wait);
-                }
-            }
-        } else if let Some(n) = what
-            .strip_prefix("read ")
-            .and_then(|n| n.parse::<u8>().ok())
-        {
-            if let Some((id, _)) = board(&self.world, n) {
-                self.act(Action::Interact(
-                    InteractionTarget::Structure(id),
-                    dungeon_core::Interaction::Examine,
-                ));
+        } else if what == "sealed" {
+            let beside = self
+                .world
+                .structures()
+                .filter(|(_, s)| !s.gone && s.pos.level == 0 && s.kind == StructureKind::Capstone)
+                .map(|(_, s)| s.pos.offset(0, 1))
+                .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
+            if let Some(p) = beside {
+                self.world.player_mut().pos = p;
+                self.world.refresh_sight();
+                self.act(Action::Wait);
             }
         }
         if !what.is_empty() {
@@ -2423,7 +2410,14 @@ impl Game {
         let boards = self
             .world
             .structures()
-            .filter(|(_, s)| matches!(s.kind, dungeon_core::StructureKind::DiggersTip(_)))
+            .filter(|(_, s)| {
+                !s.gone
+                    && s.pos.level == 0
+                    && matches!(
+                        s.kind,
+                        StructureKind::Signpost | StructureKind::DiggersTip(_)
+                    )
+            })
             .count();
         GString::from(
             format!(
@@ -4749,6 +4743,17 @@ impl Game {
         }
     }
 
+    /// Camp scripts can take the whole return trip in one action. The
+    /// country and surroundings scripts exercise the actual map controls.
+    #[func]
+    fn qa_trail_home(&mut self) -> bool {
+        if !self.world.on_first_cairns() {
+            return false;
+        }
+        self.act(Action::TakeWay(0));
+        self.world.at_camp()
+    }
+
     /// The colour, the clouds and the rain over the open country, for the
     /// test scripts.
     #[func]
@@ -5477,7 +5482,7 @@ impl Game {
     }
 
     /// Restocking, for the test scripts. With "post" the looter is set
-    /// beside the signpost of the camp or of the field, whichever they
+    /// beside the gate or the trailhead of the field, whichever they
     /// are at. With "fill" every room counts as walked and the field is
     /// restocked on the spot. Says how restocking stands: times done,
     /// gangs still digging of all there have been, what they have taken
@@ -5491,11 +5496,16 @@ impl Game {
             } else {
                 0
             };
-            let post = self
-                .world
-                .structures()
-                .find(|(_, s)| s.kind == StructureKind::Signpost && s.pos.level == level)
-                .map(|(_, s)| s.pos);
+            let post = if level == 0 {
+                self.world.trailhead()
+            } else {
+                self.world
+                    .structures()
+                    .find(|(_, s)| {
+                        !s.gone && s.kind == StructureKind::Signpost && s.pos.level == level
+                    })
+                    .map(|(_, s)| s.pos)
+            };
             let beside = post.and_then(|post| {
                 Dir8::ALL
                     .into_iter()
@@ -6264,7 +6274,9 @@ impl Game {
                 pick: Pick::Dig(pos),
             }
         }));
-        if pos == self.world.player().pos && self.world.on_open_land(pos) {
+        if pos == self.world.player().pos
+            && (self.world.on_open_land(pos) || self.world.on_first_cairns())
+        {
             lines.push(Line {
                 label: dungeon_core::country::words().to_map.clone(),
                 note: "<".into(),
@@ -8558,7 +8570,8 @@ impl Game {
         {
             if key != Key::GREATER
                 && !(shift && key == Key::PERIOD)
-                && self.world.on_open_land(self.world.player().pos)
+                && (self.world.on_open_land(self.world.player().pos)
+                    || self.world.on_first_cairns())
             {
                 self.back_to_country();
             } else {
@@ -8845,6 +8858,7 @@ impl Game {
         let mut save_due = matches!(
             action,
             Action::DivideSilver(..)
+                | Action::LeaveCairns
                 | Action::KeepFinds(..)
                 | Action::AnswerGuide(_)
                 | Action::Audience(_)
@@ -10215,9 +10229,13 @@ impl Game {
         self.change_ground(|world, shelf| dungeon_core::wild::enter(world, shelf, &mut |_| {}));
     }
 
-    /// Back from the open ground to the map of the country.
+    /// Back to the map of the country. The first field stays in hand.
     fn back_to_country(&mut self) {
-        self.change_ground(|world, shelf| dungeon_core::wild::to_map(world, shelf));
+        if self.world.on_first_cairns() {
+            self.act(Action::LeaveCairns);
+        } else {
+            self.change_ground(|world, shelf| dungeon_core::wild::to_map(world, shelf));
+        }
     }
 
     /// Puts the ground in hand away and takes up another, as one of the
@@ -10890,6 +10908,15 @@ impl Game {
         if std::mem::take(&mut self.choosing_dig) {
             if button == MouseButton::LEFT {
                 self.act(Action::Dig(tile));
+            }
+            return;
+        }
+        if !self.any_panel_open()
+            && crate::hud_ui::country_button_shown(self)
+            && crate::hud_ui::COUNTRY_BUTTON.contains_point(point)
+        {
+            if button == MouseButton::LEFT {
+                self.back_to_country();
             }
             return;
         }

@@ -1055,6 +1055,11 @@ impl World {
         &self.camp
     }
 
+    /// Where the trail enters the field, even when there is no sign.
+    pub fn trailhead(&self) -> Option<GridPos> {
+        self.camp.trailhead
+    }
+
     pub fn at_camp(&self) -> bool {
         // Out in the country the looter is only set down by the gate.
         self.camp.level == Some(self.player().pos.level) && self.abroad().is_none()
@@ -1583,6 +1588,16 @@ impl World {
             Some("Not with something at your heels.".into())
         } else if self.riding().is_none() && self.burden() >= crate::carry::Burden::Pinned {
             Some("You cannot move under this load, let alone walk the trail.".into())
+        } else if self.first_field_surface()
+            && (self.in_pit()
+                || self.player().health.is_down()
+                || self.panic_left > 0
+                || self.mistform()
+                || self.arcane().dizzy_until() > self.turn()
+                || self.grasped(crate::ActorId::PLAYER)
+                || self.necro_focus().is_some())
+        {
+            Some(crate::country::words().not_here.clone())
         } else {
             None
         }

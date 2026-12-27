@@ -18,6 +18,13 @@ const BAR_H: f32 = 5.0;
 pub(crate) const WORK_W: f32 = 420.0;
 /// The minimap's box in the top right corner.
 pub(crate) const MINI: Rect2 = front::rect(1280.0 - 6.0 - 232.0, 4.0, 232.0, 160.0);
+/// The first field's way back to the country, directly under the minimap.
+pub(crate) const COUNTRY_BUTTON: Rect2 = front::rect(
+    MINI.position.x,
+    MINI.position.y + MINI.size.y + 6.0,
+    MINI.size.x,
+    34.0,
+);
 /// Pixels a cell takes on the minimap.
 const MINI_CELL: f32 = 4.0;
 /// The hand bar, over the log at the right.
@@ -40,6 +47,18 @@ const BACKING: Color = Color::from_rgba8(10, 10, 10, 216);
 const WOUND_LIGHT: Color = Color::from_rgba8(220, 170, 70, 255);
 const WOUND_SERIOUS: Color = Color::from_rgba8(200, 50, 40, 255);
 const WHOLE: Color = Color::from_rgba8(110, 130, 120, 255);
+
+/// Drawing and hit testing both require the minimap to be visible as well.
+pub(crate) fn country_button_shown(game: &Game) -> bool {
+    game.playing
+        && game.world.first_field_surface()
+        && !game.choosing_tile()
+        && game.world.death().is_none()
+        && !game.world.player().health.is_down()
+        && !game.world.road_waits()
+        && !game.context_open()
+        && game.sister_portrait().is_none()
+}
 
 /// A cell of the hand bar: main hand, off hand, then the belt's two.
 fn hand_cell(n: usize) -> Rect2 {
@@ -334,17 +353,29 @@ impl IControl for HudUi {
             }
         }
 
+        // Stack the country button, target and burial caption below the map.
+        let mut below = MINI.end().y;
+        if self.mini && country_button_shown(&game) {
+            let mut page = front::Page::overlay(self.to_gd().upcast());
+            page.button(
+                COUNTRY_BUTTON,
+                &dungeon_core::country::words().exit_field,
+                16,
+                COUNTRY_BUTTON.contains_point(self.base().get_local_mouse_position()),
+            );
+            below = COUNTRY_BUTTON.end().y;
+        }
+
         // ---- the marked target -------------------------------------------
-        // Under the minimap, clear of the figures round the looter.
         let shown = !game.inventory_visible() && game.sister_portrait().is_none();
         if let Some(target) = game
             .live_target()
             .filter(|_| shown && world.death().is_none())
         {
-            let corner = MINI.end();
-            let area = front::rect(corner.x - TARGET_W, corner.y + 6.0, TARGET_W, TARGET_H);
+            let area = front::rect(MINI.end().x - TARGET_W, below + 6.0, TARGET_W, TARGET_H);
             let mut page = front::Page::overlay(self.to_gd().upcast());
             crate::melee_ui::target(&mut page, world, &world.coming(), target, area);
+            below = area.end().y;
         }
 
         // ---- the work in hand -------------------------------------------
@@ -408,7 +439,7 @@ impl IControl for HudUi {
                 } else {
                     28.
                 };
-                let area = front::rect(MINI.position.x, MINI.end().y + 3., MINI.size.x, tall);
+                let area = front::rect(MINI.position.x, below + 3., MINI.size.x, tall);
                 c.draw_rect(area, BACKING);
                 page.outline(area, front::LINE);
                 if lines > 1 {

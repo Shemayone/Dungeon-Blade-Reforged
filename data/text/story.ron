@@ -17,7 +17,7 @@
 // camp would name it.
 (
     beats: {
-        "proclamation": "A rain-spoiled proclamation is nailed to the signpost. You read it, and copy what matters into your journal.",
+        "proclamation": "A rain-spoiled proclamation is nailed to a tree stump beside the trail. You read it and copy what matters into your journal.",
         "veiled_buyer": "The buyer in the red tent has sent a guard in a red sash to find you. He knows your name.",
         "second_errand": "The boy in the red sash is waiting by your tent. The buyer has another thing she wants, and has asked for you again.",
         "third_errand": "The red tent's flap is tied open tonight. She wants you, and she wants something that cannot be dug up.",
@@ -286,7 +286,7 @@
     // while the field's hand of the lich stands.
     spread: (
         woke: "A cold breath comes up out of the ground, and with it a sound like many people turning over in their sleep. Down in the maze, the dead of {district} have woken, and none of them lie quiet now.",
-        away: "The diggers at the signpost have news of {field}: while you were gone, the dead of {districts} woke. Nothing down there lies still that did before.",
+        away: "The diggers at the trailhead have news of {field}. While you were gone, the dead of {districts} woke. Nothing down there lies still that did before.",
         stopped: "With {hand} down, the maze goes still around you. Nothing more will wake here while it lies.",
     ),
 
