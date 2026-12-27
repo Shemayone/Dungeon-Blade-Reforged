@@ -52,6 +52,7 @@ const WHOLE: Color = Color::from_rgba8(110, 130, 120, 255);
 pub(crate) fn country_button_shown(game: &Game) -> bool {
     game.playing
         && game.world.first_field_surface()
+        && !game.choosing_tile()
         && game.world.death().is_none()
         && !game.world.player().health.is_down()
         && !game.world.road_waits()

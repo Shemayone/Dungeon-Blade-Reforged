@@ -366,6 +366,10 @@ impl World {
         Plot::connects(a, b, self.camp_plot(a), self.camp_plot(b))
     }
     pub(crate) fn reserved_entrance(&self, p: GridPos) -> bool {
+        // The first trailhead no longer has a solid sign to keep it clear.
+        if Some(p) == self.camp.trailhead && self.region().is_some_and(|r| r.here == 0) {
+            return true;
+        }
         Some(p.level) == self.camp.level
             && (data().camp.plot(p.x, p.y).is_some()
                 || self

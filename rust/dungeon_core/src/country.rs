@@ -793,16 +793,6 @@ impl World {
             say(events, "The trail begins at the signpost.");
             return false;
         }
-        if first
-            && (self.in_pit()
-                || self.player().health.is_down()
-                || self.panic_left > 0
-                || self.mistform()
-                || self.arcane().dizzy_until() > self.turn())
-        {
-            say(events, &words().not_here);
-            return false;
-        }
         if let Some(topic) = self.goods_question() {
             events.push(Event::Dialogue(topic));
             return false;
@@ -1139,6 +1129,9 @@ impl World {
                 } else {
                     // Back among the mounds they were digging an hour ago.
                     self.beasts_arrive(events);
+                    if n == 0 {
+                        self.company_closes_up();
+                    }
                     say(events, &self.field_arrival(walked));
                     events.push(Event::Travelled { to_camp: false });
                     self.refresh_sight();
@@ -1394,6 +1387,10 @@ mod tests {
         w.player_mut().pos = at;
         w.refresh_sight();
         assert!(w.on_first_cairns() && !w.by_signpost() && at.distance(trail) > 10);
+        assert!(w.is_passable(trail) && !w.creature_can_enter(trail));
+        let hand = w.new_hand("Orr".into(), crate::hire::Trade::Porter, 0);
+        w.hire.hands[hand].lot = crate::hire::Lot::Out;
+        assert!(w.muster_hand(hand) && w.hand_within(hand, 5));
         let before = (w.turn(), w.camp.visit, w.carried_items());
         let mut replay = crate::save::Replay::new(&w);
         replay.actions.push(Action::LeaveCairns);
@@ -1406,6 +1403,8 @@ mod tests {
         same.perform(Action::ComeIn);
         assert!(same.on_first_cairns());
         assert_eq!(same.player().pos, trail);
+        assert!(same.hand_within(hand, 5));
+        assert_eq!(same.hire.hands[hand].trips, 0);
         assert_eq!(same.mounds(), w.mounds());
         assert_eq!(same.camp.visit, before.1);
         walk(&mut w, m.camp());
@@ -1418,6 +1417,7 @@ mod tests {
 
     #[test]
     fn leaving_the_cairns_respects_danger_depth_and_other_fields() {
+        use crate::spells::{Aim, Power, Spell};
         let mut w = start(7);
         let trail = w.trailhead().unwrap();
         let denied = |w: &mut World| {
@@ -1430,6 +1430,14 @@ mod tests {
         w.fight_on = true;
         denied(&mut w);
         w.fight_on = false;
+        for (spell, power) in [
+            (Spell::GraspOfTheGrave, Power::Reversed),
+            (Spell::BorrowedEyes, Power::Normal),
+        ] {
+            let mut bound = w.clone();
+            bound.necro_cast(spell, Aim::new(trail), power, &mut Vec::new());
+            denied(&mut bound);
+        }
         w.player_mut().pos = crate::GridPos::new(crate::field::CRYPTS, trail.x, trail.y);
         denied(&mut w);
         w.player_mut().pos = trail;

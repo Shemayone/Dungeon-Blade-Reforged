@@ -1741,6 +1741,11 @@ impl Game {
         self.running
     }
 
+    /// An aimed action or a shovel takes the next click on the ground.
+    pub(crate) fn choosing_tile(&self) -> bool {
+        self.aim.is_some() || self.choosing_dig
+    }
+
     /// How the looter goes about, for the icons.
     pub(crate) fn stride(&self) -> dungeon_core::status::Stride {
         use dungeon_core::status::Stride;
