@@ -161,6 +161,8 @@ pub enum Action {
     Potion(crate::potions::PotionAct),
     /// Answer a named adventurer on the first cairn field.
     AnswerWalker(usize, crate::field_talk::Answer),
+    /// Leave the first field for its own hex on the country map.
+    LeaveCairns,
 }
 
 /// Costs in hundredths of a turn.
@@ -548,6 +550,7 @@ impl World {
             Action::BargainWith(who, offer) => self.bargain_with(who, offer, events),
             Action::AnswerWalker(route, answer) => self.answer_walker(route, answer, events),
             Action::Cross(_)
+            | Action::LeaveCairns
             | Action::ComeIn
             | Action::AnswerRoad(_)
             | Action::Bivouac
@@ -1060,7 +1063,10 @@ impl World {
             }
             (InteractionTarget::Structure(s), Interaction::Travel) => {
                 let st = self.structure(s);
-                if st.kind == StructureKind::Signpost && self.player().pos.is_adjacent(st.pos) {
+                if !st.gone
+                    && st.kind == StructureKind::Signpost
+                    && self.player().pos.is_adjacent(st.pos)
+                {
                     self.travel(events)
                 } else {
                     events.push(Event::Message("The trail begins at the signpost.".into()));

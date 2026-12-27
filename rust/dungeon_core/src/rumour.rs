@@ -201,10 +201,9 @@ impl World {
         if tier == RumourTier::TavernTalk {
             let pos = self.mounds[m].0;
             let from = self.camp.trailhead.unwrap_or(GridPos::new(0, 0, 0));
-            format!(
-                "the mound {} of the signpost",
-                compass(pos.x - from.x, pos.y - from.y)
-            )
+            crate::country::words()
+                .bearing
+                .replace("{direction}", compass(pos.x - from.x, pos.y - from.y))
         } else {
             self.mound_place(m)
         }

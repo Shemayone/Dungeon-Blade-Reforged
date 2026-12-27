@@ -1235,16 +1235,13 @@ pub(crate) mod tests {
         w.perform(Action::ComeIn);
         assert!(w.abroad().is_none() && w.in_the_wild().is_none());
         assert_eq!(w.hexagon(), Some(field));
-        assert!(
-            !w.on_open_land(w.player().pos),
-            "the signpost is the field's"
-        );
+        assert!(w.on_first_cairns() && !w.on_open_land(w.player().pos));
         // Its surroundings are known, the mounds are not.
         assert!(w.is_remembered(GridPos::new(SURFACE, ground::WIDTH / 2, ground::RIM + 3)));
         let (far, _) = *w.mounds().last().unwrap();
         assert!(!w.is_remembered(far));
         let mounds = w.mounds().to_vec();
-        // Nobody opens the map from among the mounds without the signpost.
+        // The middle uses LeaveCairns, never the open-ground shortcut.
         assert!(to_map(&mut w, &mut shelf).is_err());
         let next = m
             .beside(field)
@@ -1261,6 +1258,7 @@ pub(crate) mod tests {
         assert!(w.in_the_wild().is_none() && landed_by(&w, field, doorstep(field)));
         assert_eq!(w.mounds(), mounds, "as it was left");
         assert!(w.on_open_land(w.player().pos));
+        assert!(w.first_field_surface() && !w.on_first_cairns());
         // Another field is not to be had before they have been home: the
         // map says so when they ask to go in.
         let other = m.field(1);

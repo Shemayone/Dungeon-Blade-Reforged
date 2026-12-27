@@ -67,6 +67,9 @@
     look: "Walk this ground",
     enter_village: "Go into [village]",
     to_map: "Back to the map of the country",
+    exit_field: "Country map    <",
+    mound: "the mound {steps} paces {direction} of the trailhead",
+    bearing: "the mound {direction} of the trailhead",
     // Said on the way back to the map, when there is a way.
     back: "You make for the middle of it and take the map out again. {duration} on foot.",
     from_above: "Not from down here. Come up into the open first.",

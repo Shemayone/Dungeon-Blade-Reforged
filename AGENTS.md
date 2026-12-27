@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.83** follows 0.8, 0.81 and 0.82. The workspace version is 0.83.0 and the menu shows "Version 0.83" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 93.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1551 passing core library tests (12 ignored), the integration tests in `rust/dungeon_core/tests`, 72 front-end tests, 116 scripted Godot runs, 259 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 1555 passing core library tests (12 ignored), the integration tests in `rust/dungeon_core/tests`, 72 front-end tests, 116 scripted Godot runs, 259 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -292,6 +292,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `trainer.rs` | Ratings raised by people for silver (`data/trainers.ron`, `data/text/trainers.ron`). A `Teacher` is somebody with talk of their own (`Who`) or a trader with the common page (`Stall`); `talk_roots` and `conversations::visit` add the question, `Topic::Lessons` is the page and `Action::Learn` the lesson. A list of lessons can wait for a condition of the talk, for a number of visits or for the maze. `Training` holds what a legend and the maze have opened and travels with the looter. To add a trainer, add a row and its lines under the same id: a test asks for both. |
 | `rumour.rs` | What the camp says, true and false, and the old hands |
 | `region.rs` | The twelve fields, rings, moving between fields. How far a field is comes from `country.rs`. |
+| First field exit | `World::first_field_surface` includes the moor around the first field. Among the mounds `Action::LeaveCairns` in `country.rs` starts the trip on the current hex. Two tests cover returning to the field, replay, time, arriving home and rejection in combat, below ground, at camp or on another field. The rim still uses `wild::to_map` and charges for the walk to the middle. `clear_first_cairn_signs` in `region.rs` unlinks the surface post and six old boards after generation, loading and field changes. Tests in `region.rs` and `save.rs` cover an old field on the shelf, a saved game, a replay and the unaffected camp and later field. |
 | `country.rs` | The country as hexagons, and walking over it. While `World::country.at` is some the looter stands by the camp's gate for the levels' sake, `at_camp()` is false, and only `Cross`, `ComeIn`, `AnswerRoad` and `Bivouac` are taken. What belongs to coming home or reaching a field happens on `ComeIn` (or `move_field`), through `arrive_at_camp` and `arrive_in_field` in `camp.rs`. `World::travel` walks a whole trail at once for the rules' own tests, the campaign and most scripted runs. Tests walk out and home, find a field, answer every trouble every way and count meetings. |
 | `flora.rs` | What grows low on the open ground: undergrowth, crops, deer paths and the log ways of the marsh, each a function of the place and the seed. Nothing of it is saved |
 | `ground.rs` | What the ground of a hexagon looks like. All hexagons lie on one sheet of tiles: the middle of (q, r) is at (360q, 360r), 180 lower in odd columns, each 480 wide and 360 tall, and `hex_at` gives every tile to exactly one. Everything is a function of the place on that sheet and the seed of the region, never of the hexagon, so rivers, woods and plots run on over every edge. The land comes from `data/country_ground.png` and `country_ways.ron`, which `tools/art/country.py` writes from what it paints. A map is 508 by 388 tiles, with a rim of the neighbours' ground. Tests check the split into hexagons and the agreement along an edge; the example `country_ground <folder> <seed> <hexagon or all>` draws them and lists faults. |
@@ -316,7 +317,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `village.rs` | Ashlode, the village on the road. `raise` builds it on its hexagon from the map and plans of `data/village.ron`; `letter` gives what stands on a tile. `scheduled` says where each villager is at a turn (`villagers()` moves whoever would share a tile), and `rounds` does the same for the geese, hens and dog. Traders there are `Trader::Farrier` and `Trader::Alewife` (`of_village()`), at hand only while they are at work; the rest are speakers in `talk` (`Who::of_village()`). `village_deal` does the smith's and the alehouse's own services (`Deal::Village`). `World::village` keeps who was met and the day of the last bargain. The words are in `data/text/village.ron`. |
 | `road.rs` | Weather at dawn, trail troubles and the night. `clock`, `time_of_day` and `duration` supply the HUD, menus and travel text. Tests check all twelve period boundaries in `data/road.ron`, dawn rollover and duration rounding. |
 | `legacy.rs` | The fallen, the next looter, retirement, the forgiving mode |
-| `hints.rs` | The diggers' boards and first-time hints |
+| `hints.rs` | First-time hints. The six old advice bits remain reserved. Tests reconstruct legacy boards and check removal without changing hint history. |
 | `save.rs` | Saving, loading, the migration chain, field files, bones |
 | `data.rs`, `text.rs`, `names.rs` | Reading `data/` and `data/text`; looter names |
 | `survey.rs` | Ignored tests that print what cairns and barrows hold and what the road brings, for whoever balances them. |
@@ -361,7 +362,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `audio.rs` | Effects through a pool of positional players, ambient beds with crossfade, the torch, heartbeat and chant loops, `sound_id` for every `Sound`. Test `every_sound_is_heard` |
 | `midi.rs` | The MIDI sequencer; `Cue`s for places, stings and endings |
 | `stonework.rs` | Floors, walls, water and ways of the maze and the deep in the new art style, from `heroic/masonry` (`tools/art/stonework.py`). Chooses only by what is remembered. With the old art on, `Art::tile` draws the old strips. |
-| `hud_ui.rs` | The status strip including the occupied cairn's disturbance, hand bar, minimap (every kind of outdoor ground needs a colour there, the camp's too), dread edges and work bar. `crypt.rs` draws gold corners on noticed walls. |
+| `hud_ui.rs` | The status strip including the occupied cairn's disturbance, hand bar, minimap (every kind of outdoor ground needs a colour there, the camp's too), dread edges and work bar. `COUNTRY_BUTTON` sits under the minimap on the first field. The button, the player's context menu and `<` call `back_to_country` in `game.rs`. The label and trailhead directions are in `data/text/country.ron`. `crypt.rs` draws gold corners on noticed walls. |
 | `craft_ui.rs` | The card beside a piece of jewelry or grave art under the pointer, in the pack and at a counter. |
 | `context_ui.rs` | The right-click window: title, numbered lines, and a note for the chosen one. `game.rs` fills it in `item_menu` and `tile_menu`; `context_pick` carries a line out, and an action that needs a tile goes to aiming by `start_aim`. |
 | `status_ui.rs` | The state icons beside the bars, the card under the pointer and the whole list on A. The first row stays over the pack. Tests cover the layout and compare the sheet with `Status::ALL`. |
@@ -507,6 +508,8 @@ The `leads` scenario plays For Vergevil from Varashi's question to the feast: th
 The `cup` scenario plays The elven cup from the first cup to the search: the pour that does not work, Radnar's lesson, the skin, the third skin and what it finds. `cup_line("")` reads the stage.
 
 The `blade` scenario has Hild look at a piece of the Dungeon Blade, takes her to the forge, puts it together, and then makes both things of it that it can become. `blade_line("")` reads how the sword stands.
+
+The `country` scenario clicks the return button at a sealed cairn. `surroundings` checks the absence of signs, the keyboard and context menu, re-entry and crossing the edge. `hints_line("sealed")` checks one-time advice at a real entrance in `hints`. `tutorial` follows the guide back from a mound. `sunk` leaves an unmarked grave with `<`. `summons` uses `qa_trail_home` to walk the whole return trail.
 
 The `wanderers` scenario follows a probing rod to a trial pit, hands over a named find, helps a pair for beads, follows them below when the door gives way and checks their fires at night. `wanderers_line` takes `at TURN` of the day, `to probe`, `to dig`, `to open`, `to explore`, `under` and `still`. Use `rich` to add a comb and mirror and `goods` to read back the pack.
 
@@ -706,4 +709,4 @@ The Linux opening runs under Xvfb with Openbox. Wait for `wmctrl -m` before star
 | An ending, the world after | `ending.rs`, `After` |
 | The fallen, the next looter | `legacy.rs`, `World::next_looter`, `ActorKind::RisenLooter` |
 | A forgiving world | `World.forgiving`, `World::wake_spared` |
-| The diggers' boards, hints | `StructureKind::DiggersTip`, `hints.rs`, `World.hints` |
+| First-time hints and legacy boards | `hints.rs`, `World.hints`, `StructureKind::DiggersTip` |

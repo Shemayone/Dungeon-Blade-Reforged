@@ -2935,7 +2935,7 @@ func _run_bushcraft() -> void:
 	await _finish()
 
 
-# A burial field in its hexagon: its signpost, its surroundings, off it over
+# A burial field in its hexagon: its trailhead, its surroundings, off it over
 # the edge and back onto it, and up to the map from the moor round it.
 func _run_surroundings() -> void:
 	await _key(KEY_ENTER)
@@ -2951,13 +2951,28 @@ func _run_surroundings() -> void:
 	print("field: ", line, " / ", field)
 	if line.begins_with("ground -1") or not field.contains("level 508x388"):
 		return _fail("the field lies in its hexagon: " + line + " / " + field)
-	await _shot("surroundings_signpost")
-	await _key(KEY_LESS)
-	if game.region_line("").contains("map open"):
-		return _fail("among the mounds the way out is the signpost")
+	if not game.hints_line("").contains("boards 0 ") or game.do_in_reach("Take the trail"):
+		return _fail("neither travel post nor boards remain on the first field")
+	await _shot("surroundings_trailhead")
 	await _key(KEY_M)
 	await _shot("surroundings_map")
 	await _key(KEY_M)
+	await _key(KEY_LESS)
+	if not game.region_line("").contains("map open") or not game.country_line().contains("abroad true"):
+		return _fail("the shortcut returns to the country map from among the mounds")
+	await _key(KEY_TAB)
+	await _key(KEY_ENTER)
+	if game.region_line("").contains("map open") or game.wild_line("") != line:
+		return _fail("the same field can be entered again at its trailhead")
+	await get_tree().create_timer(0.3).timeout
+	await _click(640, 360, MOUSE_BUTTON_RIGHT)
+	await _choose("Back to the map of the country")
+	if not game.region_line("").contains("map open") or not game.country_line().contains("abroad true"):
+		return _fail("the looter's context menu also goes to the country map")
+	await _key(KEY_TAB)
+	await _key(KEY_ENTER)
+	if game.region_line("").contains("map open") or game.wild_line("") != line:
+		return _fail("repeated visits keep the same field")
 	var home := line.get_slice(" at ", 0)
 	game.wild_line("north")
 	await get_tree().create_timer(0.3).timeout
@@ -3164,13 +3179,7 @@ func _run_sunk() -> void:
 	if line.contains(" unmarked 0") or not line.ends_with("found 1"):
 		return _fail("a grave with no mound is noticed: " + line)
 	await _shot("sunk_unmarked")
-	game.restock_line("post")
-	await _key(KEY_X)
-	await _key(KEY_1)
-	await _key(KEY_UP)
-	await _key(KEY_ENTER)
-	await get_tree().create_timer(0.15).timeout
-	await _stand_still()
+	await _up_to_the_map()
 	var floors := [2, 3, 3, 3, 4]
 	for n in 5:
 		game.wayside_line("tomb %d" % (n + 4))
@@ -3348,13 +3357,16 @@ func _run_country() -> void:
 	await _shot("country_the_field")
 	if game.region_line("").contains("map open") or not game.silver_line().contains("camp false"):
 		return _fail("the looter goes in among the mounds: " + game.country_line())
-	# Its signpost opens the same map, with the camp chosen.
-	game.restock_line("post")
-	await _key(KEY_X)
-	await _key(KEY_1)
+	# Leave from a mound, without walking back to the trailhead.
+	var arrival := _here()
+	game.hints_line("sealed")
+	if _here() == arrival:
+		return _fail("reach a sealed cairn away from the trail")
+	await _shot("country_button")
+	await _click(1158, 187)
 	await _shot("country_homeward")
-	if not game.region_line("").contains("map open"):
-		return _fail("the field's signpost opens the map: " + game.region_line(""))
+	if not game.region_line("").contains("map open") or not game.country_line().contains("abroad true"):
+		return _fail("the field button returns to the country map: " + game.region_line(""))
 	await _walk_there()
 	await _shot("country_home")
 	if not game.silver_line().contains("camp true"):
@@ -6737,7 +6749,7 @@ func _run_summons() -> void:
 		return _fail("leave for the first field")
 	if not game.hand_item("burial mask", 1) or game.story_line("").contains("open 1"):
 		return _fail("a mask in the field should wait for homecoming")
-	if not game.do_in_reach("Take the trail") or not game.story_line("").contains("errands 0 open 1"):
+	if not game.qa_trail_home() or not game.story_line("").contains("errands 0 open 1"):
 		return _fail("a returning party with a mask should meet the buyer early")
 	await _wait_for_guard(true)
 	await _shot("summons")
@@ -6958,7 +6970,7 @@ func _run_tutorial() -> void:
 	await _key(KEY_X)
 	await _shot("country-map")
 	await _walk_there()
-	if not game.dialogue_line().contains("chalk boards"):
+	if not game.dialogue_line().contains("Country map"):
 		return _fail("the guide comes to the moor")
 	await _shot("moor")
 	await _key(KEY_ESCAPE)
@@ -6971,7 +6983,6 @@ func _run_tutorial() -> void:
 	await _shot("moor-map")
 	await _key(KEY_ESCAPE)
 	_alone()
-	var post := _here()
 	var mouth: Vector2i = game.mound_near("plundered")
 	for i in 400:
 		if game.screen_line() == "dialogue" or not game.walk_toward(mouth.x, mouth.y):
@@ -6995,8 +7006,11 @@ func _run_tutorial() -> void:
 	if not game.dialogue_line().contains("Peat smoke"):
 		return _fail("the guide remembers the way out")
 	await _key(KEY_ESCAPE)
-	await _walk_to(post, 400)
-	if not game.do_in_reach("Take the trail") or not game.dialogue_line().contains("did I go too fast"):
+	await _key(KEY_LESS)
+	if not game.country_line().contains("abroad true"):
+		return _fail("the guide can return straight from the opened mound")
+	await _walk_there()
+	if not game.dialogue_line().contains("did I go too fast"):
 		return _fail("the guide says farewell in camp")
 	await _shot("home")
 	await _key(KEY_ESCAPE)
@@ -7102,23 +7116,23 @@ func _run_hints() -> void:
 	await _shot("h1b_after_click")
 	var line: String = game.hints_line("")
 	print("begun: ", line)
-	if not line.begins_with("shown 0 boards 6 hints true"):
-		return _fail("quick start begins a region game with six boards: " + line)
+	if not line.begins_with("shown 0 boards 0 hints true"):
+		return _fail("quick start keeps hints without field signs: " + line)
 	line = game.hints_line("out")
 	print("out: ", line)
 	if not line.ends_with("surface true"):
 		return _fail("out on the first field: " + line)
 	await _shot("h2_first_field")
-	line = game.hints_line("board 0")
-	print("by the first board: ", line)
-	if line.begins_with("shown 0 "):
-		return _fail("standing by the first board shows its tip: " + line)
+	line = game.hints_line("sealed")
+	if line.begins_with("shown 0 ") or not game.log_markup().contains("A sealed way in"):
+		return _fail("standing by a sealed cairn shows its tip: " + line)
 	if not game.log_markup().contains("e8d48a"):
 		return _fail("the tip is in the log, in chalk")
-	await _shot("h3_the_first_board")
-	line = game.hints_line("read 2")
-	print("read the third: ", line)
-	await _shot("h4_reading_a_board")
+	await _shot("h3_sealed_hint")
+	await _key(KEY_KP_5)
+	if game.log_markup().count("A sealed way in") != 1:
+		return _fail("a first-time hint is given only once")
+	await _shot("h4_once_only")
 	# Without hints, nothing more is said.
 	game.options_line("open")
 	game.options_line("select 7")

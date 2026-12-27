@@ -957,6 +957,7 @@ fn decode_world_from(bytes: &[u8], dir: Option<&Path>) -> Result<World, SaveErro
         world.redeem_points();
     }
     world.odrun_breath();
+    world.clear_first_cairn_signs();
     Ok(world)
 }
 
@@ -1337,6 +1338,7 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
         replay.start.sort_layers();
         replay.start.looks.own = crate::look::Look::of(replay.start.background());
     }
+    replay.start.clear_first_cairn_signs();
     Ok(replay)
 }
 
@@ -2416,6 +2418,53 @@ mod tests {
         forget(&dir).unwrap();
         assert!(shelf.sizes().is_empty());
         assert_eq!(peek(&dir), Err(SaveError::Missing));
+    }
+
+    #[test]
+    fn old_first_field_signs_are_unlinked_in_both_a_save_and_its_replay() {
+        use crate::StructureKind;
+        let bg = Background::Thief;
+        let mut w = World::new_region_game(7, "Ansa", bg.character(), Some(bg), &mut |_| {});
+        w.lay_old_signs();
+        // Fields made before the surrounding moor was added have no hex.
+        w.setting = Default::default();
+        w.hints.shown = 0b1010_0101;
+        let trail = w.camp.trailhead.unwrap();
+        let signs: Vec<_> = w
+            .structures()
+            .filter_map(|(id, s)| {
+                (!s.gone
+                    && s.pos.level == trail.level
+                    && matches!(
+                        s.kind,
+                        StructureKind::Signpost | StructureKind::DiggersTip(_)
+                    ))
+                .then_some((id, s.pos))
+            })
+            .collect();
+        assert_eq!(signs.len(), crate::hints::TIPS + 1);
+        let chest = w.spawn_structure(StructureKind::Chest, trail.offset(1, 0));
+        let header = Header::of(&w);
+        let game = decode_world(&encode(&header, &w).unwrap()).unwrap();
+        let replay = decode_replay(&encode(&header, &Replay::new(&w)).unwrap()).unwrap();
+        for loaded in [&game, &replay.start] {
+            assert_eq!(loaded.hints, w.hints);
+            assert_eq!(loaded.camp.trailhead, Some(trail));
+            assert_eq!(loaded.structure(chest), w.structure(chest));
+            assert!(!loaded.by_signpost());
+            for &(id, at) in &signs {
+                assert!(loaded.structure(id).gone);
+                assert!(!loaded.levels[at.level]
+                    .cell(at.x, at.y)
+                    .unwrap()
+                    .structures
+                    .contains(&id));
+            }
+        }
+        let mut practice = World::new_practice(7, "Ansa", bg.character(), Some(bg));
+        practice.region = Some(crate::region::Region::new(7));
+        let saved = encode(&Header::of(&practice), &practice).unwrap();
+        assert!(decode_world(&saved).unwrap() == practice);
     }
 
     #[test]

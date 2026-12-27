@@ -387,6 +387,9 @@ pub struct CountryText {
     pub enter_village: String,
     pub from_above: String,
     pub to_map: String,
+    pub exit_field: String,
+    pub mound: String,
+    pub bearing: String,
     pub back: String,
     pub camp_made: String,
     pub camp_broken: String,
@@ -432,7 +435,7 @@ impl CountryText {
                 return Err("data/text/country.ron: a line is empty".into());
             }
         }
-        if t.cairns.is_empty() || map_needs(&t) {
+        if t.cairns.is_empty() || t.exit_field.trim().is_empty() || map_needs(&t) {
             return Err("data/text/country.ron: the open country wants a line".into());
         }
         Ok(t)
@@ -729,11 +732,23 @@ impl World {
         }
     }
 
+    /// Keep the map button visible even out on the rim of this hex.
+    pub fn first_field_surface(&self) -> bool {
+        self.player().pos.level == crate::field::SURFACE && self.starter_field()
+    }
+
+    /// Among the mounds, use the country departure rules. The surrounding
+    /// open ground has its own walk back to the middle of the hex.
+    pub fn on_first_cairns(&self) -> bool {
+        self.first_field_surface() && !self.on_open_land(self.player().pos)
+    }
+
     /// Whether an action is one of the country's own.
     pub(crate) fn is_country(action: Action) -> bool {
         matches!(
             action,
             Action::Cross(_)
+                | Action::LeaveCairns
                 | Action::ComeIn
                 | Action::AnswerRoad(_)
                 | Action::Bivouac
@@ -753,6 +768,13 @@ impl World {
         }
         match action {
             Action::Cross(to) => self.cross(to, events),
+            Action::LeaveCairns => {
+                if !self.on_first_cairns() {
+                    events.push(Event::Blocked);
+                } else if self.set_out(events) {
+                    self.refresh_sight();
+                }
+            }
             Action::ComeIn => self.come_in(events),
             Action::Bivouac if self.country.at.is_some() => self.bivouac(events),
             Action::Forage if self.country.at.is_some() => self.forage(events),
@@ -764,10 +786,21 @@ impl World {
         }
     }
 
-    /// From a signpost out into the country. False if they stay.
+    /// From the first field or a signpost out into the country.
     fn set_out(&mut self, events: &mut Vec<Event>) -> bool {
-        if self.region.is_none() || self.camp.gate.is_none() || !self.by_signpost() {
+        let first = self.on_first_cairns();
+        if self.region.is_none() || self.camp.gate.is_none() || !(first || self.by_signpost()) {
             say(events, "The trail begins at the signpost.");
+            return false;
+        }
+        if first
+            && (self.in_pit()
+                || self.player().health.is_down()
+                || self.panic_left > 0
+                || self.mistform()
+                || self.arcane().dizzy_until() > self.turn())
+        {
+            say(events, &words().not_here);
             return false;
         }
         if let Some(topic) = self.goods_question() {
@@ -1340,6 +1373,71 @@ mod tests {
         assert!(w.at_camp());
         assert_eq!(w.camp.visit, visit + 1);
         assert_eq!(w.turn() - turn, 1440);
+    }
+
+    #[test]
+    fn the_first_cairns_open_the_map_from_a_mound_and_keep_the_same_trip() {
+        let mut w = start(7);
+        let m = map();
+        let trail = w.trailhead().unwrap();
+        let mound = w
+            .mounds()
+            .iter()
+            .map(|(p, _)| *p)
+            .max_by_key(|p| p.distance(trail))
+            .unwrap();
+        let at = crate::Dir8::ALL
+            .into_iter()
+            .map(|d| mound.offset(d.delta().0, d.delta().1))
+            .find(|p| w.is_passable(*p) && w.actor_at(*p).is_none())
+            .unwrap();
+        w.player_mut().pos = at;
+        w.refresh_sight();
+        assert!(w.on_first_cairns() && !w.by_signpost() && at.distance(trail) > 10);
+        let before = (w.turn(), w.camp.visit, w.carried_items());
+        let mut replay = crate::save::Replay::new(&w);
+        replay.actions.push(Action::LeaveCairns);
+        w.perform(Action::LeaveCairns);
+        assert!(w == replay.run());
+        assert_eq!(w.abroad(), Some(m.field(0)));
+        assert!(!w.at_camp() && !w.on_first_cairns() && !w.country.from_camp);
+        assert_eq!((w.turn(), w.camp.visit, w.carried_items()), before);
+        let mut same: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
+        same.perform(Action::ComeIn);
+        assert!(same.on_first_cairns());
+        assert_eq!(same.player().pos, trail);
+        assert_eq!(same.mounds(), w.mounds());
+        assert_eq!(same.camp.visit, before.1);
+        walk(&mut w, m.camp());
+        assert_eq!(w.camp.visit, before.1);
+        w.perform(Action::ComeIn);
+        assert!(w.at_camp());
+        assert_eq!(w.camp.visit, before.1 + 1);
+        assert_eq!(w.turn(), before.0 + m.from_camp(m.field(0)).unwrap());
+    }
+
+    #[test]
+    fn leaving_the_cairns_respects_danger_depth_and_other_fields() {
+        let mut w = start(7);
+        let trail = w.trailhead().unwrap();
+        let denied = |w: &mut World| {
+            let before = (w.turn(), w.player().pos, w.camp.visit);
+            let result = w.perform(Action::LeaveCairns);
+            assert!(result.contains(&Event::Blocked) || !said(&result).is_empty());
+            assert_eq!(w.abroad(), None);
+            assert_eq!((w.turn(), w.player().pos, w.camp.visit), before);
+        };
+        w.fight_on = true;
+        denied(&mut w);
+        w.fight_on = false;
+        w.player_mut().pos = crate::GridPos::new(crate::field::CRYPTS, trail.x, trail.y);
+        denied(&mut w);
+        w.player_mut().pos = trail;
+        w.region.as_mut().unwrap().here = 1;
+        denied(&mut w);
+        let mut camp = in_camp(7);
+        assert!(camp.by_signpost());
+        denied(&mut camp);
     }
 
     #[test]

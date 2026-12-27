@@ -842,7 +842,7 @@ impl Bot {
     }
 
     fn by_post(&mut self, w: &mut World) -> bool {
-        if w.by_signpost() {
+        if w.on_first_cairns() || w.by_signpost() {
             return true;
         }
         let level = w.player().pos.level;

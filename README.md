@@ -128,7 +128,7 @@ Even a plundered cairn can hide a loose stone, a plastered niche or a secret doo
 
 Noise, looting and damage raise **Cairn disturbance**. Each cairn remembers its score. Every ten turns inside, a bone-walker may claw up from the floor or a ghost may appear. The higher the score, the greater the risk. In tier 1 and 2 crypts, each ghost has a 98% chance to be a poltergeist and a 2% chance to be a mourning shade. Poltergeists hurl loose goods, stones and bones. Each throw raises Dread. Break their line of sight or wait for them to fade. Pick up any thrown treasure at your feet.
 
-Ask the alehouse keeper, passing burglars or a peaceful crew about other expeditions. Use **U** to check their latest stories. A crew preparing for the maze names its destination. Watch for [their lantern at the signpost](docs/play/rival-expedition.png) on the way out. You can follow them across the moor and down the stairs, stop them to talk or fight, or get to the room first to spoil their dig. A hasty retreat can leave coins and tools behind.
+Ask the alehouse keeper, passing burglars or a peaceful crew about other expeditions. Use **U** to check their latest stories. A crew preparing for the maze names its destination. Watch for [their lantern at the trailhead](docs/play/rival-expedition.png) on the way out. You can follow them across the moor and down the stairs, stop them to talk or fight, or get to the room first to spoil their dig. A hasty retreat can leave coins and tools behind.
 
 [**Bogwalkers**](docs/play/bogwalker.png) wander among the outer mounds. They move slowly enough to outpace on foot. More rise in rain or fog and as robbers disturb the graves.
 
@@ -140,7 +140,9 @@ Stand by the entrance or point at it to read the burial type below the minimap. 
 
 A stone coffin with a single silver coin and no bones can be a [decoy](docs/play/burial-decoy.png). Examine it again for a direction. Stand near the indicated floor or wall and press **E** to search. If you uncover the [true coffin](docs/play/burial-coffin.png), pry it open. A crowbar saves time.
 
-Open the map with **M** and zoom in with **+**. Look for the same cairns and standing stones you passed on foot. An empty doorway marks an open passage, a slab marks a closed one, a broken post marks a robbed mound and a cross marks a collapse.
+Open the local map with **M** and zoom in with **+**. Look for the same cairns and standing stones you passed on foot. An empty doorway marks an open passage, a slab marks a closed one, a broken post marks a robbed mound and a cross marks a collapse.
+
+**Heading home?** Anywhere on the surface of the first cairn field, click **Country map** below the minimap or press `<`. You can also right-click your character and choose **Back to the map of the country**. Lose any pursuers and lighten your pack if you can’t move. The map opens with camp selected. Press **Enter** to start the walk home. On later fields, use the signpost at the trailhead.
 
 ![The explored moor with several burial hills and their entrances](docs/play/moor.webp)
 
@@ -235,11 +237,11 @@ Every key can be changed under **Options**. These are the defaults.
 | 5 or . | Wait a turn |
 | 1, 2 | Use or draw what hangs at the belt |
 | S / J / V | Sneak / run / pace (careful, usual, hasty) |
-| < or > | Take the stair you stand on |
+| `>` / `<` | Descend / climb stairs. On the first field’s surface or the open moor, `<` returns to the country map |
 | N | Mount, get down, or whistle for a horse or mule that stands off |
-| M | The map of the level (in camp, of the country); click to walk there |
+| M | Open the local map and click to walk. In camp, open the country map |
 | G | On the map of the country: look for herbs on the hexagon you stand on |
-| Enter, < | On the map of the country: go down onto the ground of the hexagon you stand on, and back to the map |
+| Enter | On the country map, travel to the selected hexagon or enter the one you stand on |
 | Tab, F, H, G | Choose a target, strike or shoot, heavy blow, guard |
 | 3, 4 | The two moves of the weapon in your hand |
 | Y | Yield to a gang |

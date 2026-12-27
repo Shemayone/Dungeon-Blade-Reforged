@@ -545,7 +545,7 @@ impl World {
             let sets_out = !self.stable.beasts.is_empty()
                 && self.abroad().is_none()
                 && !self.stable.afoot
-                && (self.at_camp() || self.by_signpost());
+                && (self.at_camp() || self.on_first_cairns() || self.by_signpost());
             sets_out.then(|| self.next_mount())?
         })
     }

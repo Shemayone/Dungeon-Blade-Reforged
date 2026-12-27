@@ -1,9 +1,9 @@
-//! A first expedition that teaches by doing (part 14e): the old diggers'
-//! six chalked boards along the way into the first field, and a word the
-//! first time something happens. Each shows once per world, as
+//! A word the first time something happens on an expedition (part 14e).
+//! Each shows once per world, as
 //! [`Event::Hint`]; the front end shows hints only when they are on.
 //! Words in `data/text/hints.ron`.
 
+#[cfg(test)]
 use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -11,10 +11,13 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 use crate::entity::StructureKind;
-use crate::geom::{Dir8, GridPos};
+use crate::geom::Dir8;
+#[cfg(test)]
+use crate::geom::GridPos;
 use crate::world::{Event, World};
 
-/// How many boards the diggers set.
+/// The first six bits in older saves record the diggers' boards.
+/// Keep these offsets so a hint already seen stays seen.
 pub const TIPS: usize = 6;
 
 /// The first times worth a word, in the order of `firsts` ids.
@@ -259,12 +262,13 @@ impl World {
             .unwrap_or_default()
     }
 
-    /// Sets the diggers' boards along the way from the signpost to the
-    /// nearest mound mouth: the first field of a new region only.
-    pub(crate) fn lay_tips(&mut self) {
+    /// Rebuild the old arrangement for save and replay fixtures.
+    #[cfg(test)]
+    pub(crate) fn lay_old_signs(&mut self) {
         let Some(start) = self.camp.trailhead else {
             return;
         };
+        self.spawn_structure(StructureKind::Signpost, start);
         let Some(path) = self.way_to_a_mound(start) else {
             return;
         };
@@ -296,6 +300,7 @@ impl World {
     /// The walk on the surface from `start` to a cell beside a mound's
     /// mouth: the nearest mound at least `FAR` steps off, so that the
     /// boards stand apart, or the farthest there is.
+    #[cfg(test)]
     fn way_to_a_mound(&self, start: GridPos) -> Option<Vec<GridPos>> {
         const FAR: usize = 24;
         let mouths: Vec<GridPos> = self.mounds().iter().map(|(m, _)| *m).collect();
@@ -357,7 +362,7 @@ impl World {
         let here = self.player().pos;
         let boards: Vec<u8> = self
             .structures()
-            .filter(|(_, s)| s.pos.level == here.level && s.pos.distance(here) <= 1)
+            .filter(|(_, s)| !s.gone && s.pos.level == here.level && s.pos.distance(here) <= 1)
             .filter_map(|(_, s)| match s.kind {
                 StructureKind::DiggersTip(n) => Some(n),
                 _ => None,
@@ -464,20 +469,36 @@ mod tests {
     }
 
     #[test]
-    fn the_first_field_has_six_boards_from_the_signpost_to_a_mound() {
+    fn the_old_six_boards_and_post_are_absent_on_the_first_field() {
         for seed in [3, 7, 11, 19] {
             boards_in(seed);
         }
     }
 
     fn boards_in(seed: u64) {
-        let w = World::new_region_game(
+        let mut w = World::new_region_game(
             seed,
             "Ansa",
             crate::background::Background::Thief.character(),
             Some(crate::background::Background::Thief),
             &mut |_| {},
         );
+        let standing = |w: &World| {
+            w.structures()
+                .filter(|(_, s)| {
+                    !s.gone
+                        && s.pos.level == crate::field::SURFACE
+                        && matches!(
+                            s.kind,
+                            StructureKind::Signpost | StructureKind::DiggersTip(_)
+                        )
+                })
+                .count()
+        };
+        assert_eq!(standing(&w), 0);
+        assert!(!w.by_signpost());
+        w.lay_old_signs();
+        assert_eq!(standing(&w), TIPS + 1);
         let boards: Vec<_> = w
             .structures()
             .filter_map(|(_, s)| match s.kind {
@@ -501,6 +522,16 @@ mod tests {
                 assert!(a.distance(*b) >= 3, "seed {seed}: {boards:?}");
             }
         }
+        w.clear_first_cairn_signs();
+        assert_eq!(standing(&w), 0);
+        assert_eq!(w.camp.trailhead, Some(post));
+        assert!(w.is_passable(post));
+        w.player_mut().pos = boards[0].1;
+        let mut events = Vec::new();
+        w.hints_settle(&mut events);
+        assert!(!events
+            .iter()
+            .any(|e| matches!(e, Event::Hint(t) if t == w.tip(0))));
     }
 
     #[test]
@@ -512,6 +543,7 @@ mod tests {
             Some(crate::background::Background::Thief),
             &mut |_| {},
         );
+        w.lay_old_signs();
         let (_, board) = w
             .structures()
             .find(|(_, s)| s.kind == StructureKind::DiggersTip(0))
@@ -533,6 +565,9 @@ mod tests {
         assert!(!again
             .iter()
             .any(|e| matches!(e, Event::Hint(t) if t == w.tip(0))));
+        // Removing the boards keeps both the old bit and the first-time words.
+        w.clear_first_cairn_signs();
+        assert_ne!(w.hints_shown() & 1, 0);
         // A wound, the first time.
         w.player_mut().health.wounds.push(crate::wound::Wound {
             location: crate::wound::Location::Legs,

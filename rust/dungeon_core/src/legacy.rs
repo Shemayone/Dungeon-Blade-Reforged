@@ -1484,7 +1484,7 @@ mod tests {
             .expect("a field to walk to");
         let post = w
             .structures()
-            .find(|(_, s)| s.kind == StructureKind::Signpost)
+            .find(|(_, s)| !s.gone && s.kind == StructureKind::Signpost)
             .map(|(_, s)| s.pos)
             .unwrap();
         stand_by(&mut w, post);

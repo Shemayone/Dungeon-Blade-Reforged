@@ -5,7 +5,7 @@
 //
 // Slots: {gang} a gang's name, {leader} its leader, {n} a count in
 // words, {mound} a place such as "the mound 40 paces north of the
-// signpost".
+// trailhead".
 (
     news: (
         occupied: [

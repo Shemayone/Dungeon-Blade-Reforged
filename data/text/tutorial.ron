@@ -34,9 +34,9 @@
         ),
         Moor: (
             title: "A way home",
-            speech: "This post is the way home. Turn round and look at it now, because that’s how you’ll see it later. Follow the chalk boards to a mound and look for an open doorway. Be back before dark.",
+            speech: "Look for a mound with an open doorway. And see the Country map button under the little map? Here on the first field you can take the road home from any mound. I’d leave before dark.",
             controls: (
-                ("M", "See explored ground. Click a known tile to walk there."),
+                ("M", "Open the local map. Click a known tile to walk there."),
                 ("{K}", "Leave a chalk mark to help you retrace your steps."),
                 ("{S}", "Toggle sneaking. Quieter steps take more time."),
                 ("Numpad 5", "Wait a turn. Creatures get time to move too."),
@@ -49,7 +49,7 @@
                 ("{L}", "Light a torch or put it out. A flame draws attention."),
                 ("{X}", "Inspect the entrance or use a tool in reach."),
                 ("Step in", "Walk into an open entrance to descend."),
-                ("<  or  >", "Take the stair under your feet, up or down."),
+                ("<  or  >", "Use > to descend the stairs and < to climb back up."),
             ),
         ),
         Crypt: (
@@ -84,12 +84,12 @@
         ),
         Return: (
             title: "Back to daylight",
-            speech: "Peat smoke, so somebody at [camp] has supper on. Make for the signpost while you can still carry your haul. If something follows, lose it first. It can use a trail as well as we can.",
+            speech: "Peat smoke, so somebody at [camp] has supper on. Lose anything at your heels before we set out. Click Country map or right-click your character and choose Back to the map of the country.",
             controls: (
                 ("{L}", "Put out your torch to save fuel."),
-                ("M", "Find the start of the trail on your map."),
+                ("<", "Open the country map on the surface of the first field."),
                 ("{I}", "Drop heavy items if the load pins you down."),
-                ("{X}", "The field signpost opens the map with the camp chosen. Enter walks there."),
+                ("Enter", "Walk to camp on the country map. Camp is already selected."),
             ),
         ),
         Home: (

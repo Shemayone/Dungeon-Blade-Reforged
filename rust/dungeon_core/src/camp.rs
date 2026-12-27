@@ -1055,6 +1055,11 @@ impl World {
         &self.camp
     }
 
+    /// Where the trail enters the field, even when there is no sign.
+    pub fn trailhead(&self) -> Option<GridPos> {
+        self.camp.trailhead
+    }
+
     pub fn at_camp(&self) -> bool {
         // Out in the country the looter is only set down by the gate.
         self.camp.level == Some(self.player().pos.level) && self.abroad().is_none()
