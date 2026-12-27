@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 93;
+pub const VERSION: u32 = 94;
 /// Clothes go on in layers from here on, and a looter has a look (`look.rs`).
 /// The slots themselves say in what form they were written (`clothes::slots`).
 const LAYERS: u32 = 92;
@@ -136,7 +136,14 @@ const MIGRATIONS: &[Migration] = &[
     before_the_diggers_on_the_moor,
     before_the_layers,
     before_the_potions,
+    before_the_country_lesson,
 ];
+
+// The country lesson and the action that records it were appended to
+// their enums. The existing lessons and replay actions keep their numbers.
+fn before_the_country_lesson(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // What the looter knows of potions is appended. No vessel was made before.
 fn before_the_potions(body: &[u8]) -> Result<Vec<u8>, String> {
@@ -1352,7 +1359,7 @@ fn build_the_village(world: &mut World) {
 
 // Keep the original answer available when matching a replay to a save.
 fn read_replay(bytes: &[u8], version: u32) -> Result<Replay, SaveError> {
-    match version {
+    let mut replay = match version {
         43 => {
             return Err(SaveError::Corrupt(
                 "this replay walks the old camp layout".into(),
@@ -1386,11 +1393,10 @@ fn read_replay(bytes: &[u8], version: u32) -> Result<Replay, SaveError> {
             if version < 53 {
                 replay.start.restore_voice();
             }
-            return Ok(replay);
+            replay
         }
-        _ => {}
-    }
-    let (_, mut replay) = decode::<Replay>(bytes)?;
+        _ => decode::<Replay>(bytes)?.1,
+    };
     replay.start.odrun_breath();
     Ok(replay)
 }
@@ -1828,6 +1834,37 @@ mod tests {
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 85, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_93_keeps_the_guided_trip_and_the_breath_given_to_odrun() {
+        use crate::dialogue::Topic;
+        use crate::tutorial::{Choice, Lesson};
+
+        let (mut old, _) = played(7, 0);
+        old.region = Some(crate::region::Region::new(7));
+        old.start_at_camp(30);
+        old.perform(Action::AnswerGuide(Choice::Accept));
+        let full = old.player().stamina_max();
+        old.qa_odrun("home").unwrap();
+        assert!(old.player().stamina_max() < full);
+
+        let mut w = decode_world(&old_visit(&old, 93, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.latest_lesson(), Some(Topic::Lesson(Lesson::Basics)));
+        let actions = [Action::Wait];
+        let replay = decode_replay(&old_visit(&old, 93, Some(&actions))).unwrap();
+        assert_eq!(replay.start, old);
+        assert_eq!(replay.actions, actions);
+
+        let mut next = Replay::new(&w);
+        next.actions.push(Action::AnswerGuide(Choice::StudyMap));
+        w.perform(next.actions[0]);
+        assert_eq!(w.latest_lesson(), Some(Topic::Lesson(Lesson::Country)));
+        let bytes = encode(&Header::of(&w), &w).unwrap();
+        assert_eq!(decode_world(&bytes).unwrap(), w);
+        let bytes = encode(&Header::of(&next.start), &next).unwrap();
+        assert_eq!(decode_replay(&bytes).unwrap().run(), w);
     }
 
     #[test]
