@@ -13,6 +13,7 @@ mod beasts;
 mod camp_ground;
 mod camp_life;
 mod camp_ui;
+mod cart_ui;
 mod chunk;
 mod codex_ui;
 mod context_ui;

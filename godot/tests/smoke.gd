@@ -1271,6 +1271,8 @@ func _run_continue() -> void:
 		return
 	await _shot("c1_menu_continue")
 	await _key(KEY_ENTER)
+	if game.screen_line() == "dialogue":
+		return _fail("Continue must go straight back to the saved looter")
 	await _shot("c2_continued")
 	var want := FileAccess.get_file_as_string(out_dir.path_join("save_state.txt"))
 	var got: String = game.state_line()
@@ -1285,6 +1287,8 @@ func _run_continue() -> void:
 	await _key(KEY_ESCAPE)
 	await _shot("c3_menu_again")
 	await _key(KEY_ENTER)
+	if game.screen_line() == "dialogue":
+		return _fail("the ride must not play again after the menu")
 	if game.state_line() != moved:
 		push_error("after the menu: '%s', wanted '%s'" % [game.state_line(), moved])
 		get_tree().quit(1)
@@ -6712,6 +6716,13 @@ func _wait_for_guide(capture := false) -> void:
 		return _fail("the guide must walk up before speaking, for free and without spending turns")
 
 func _decline_guide() -> void:
+	var arrival: String = game.state_line()
+	var money := _silver("purse")
+	if not game.dialogue_line().contains("Page(Cart(Camp))"):
+		return _fail("the cart ride comes first on a new adventure")
+	await _key(KEY_ESCAPE)
+	if game.screen_line() == "dialogue" or game.state_line() != arrival or _silver("purse") != money:
+		return _fail("skipping the ride is free and does not decide the guide offer")
 	await _wait_for_guide()
 	if not game.dialogue_line().contains("AnswerGuide(Refuse)"):
 		return _fail("missing tutorial invitation")
@@ -6940,6 +6951,23 @@ func _run_night() -> void:
 func _run_tutorial() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
+	var arrival: String = game.state_line()
+	var purse := _silver("purse")
+	if not game.dialogue_line().contains("Page(Cart(Camp))") or game.guide_pixel().x >= 0:
+		return _fail("the other passengers are still on the cart")
+	await _shot("cart-ride")
+	await _click(432, 564)
+	for step in ["Pack", "Country", "Crossing", "Cairns", "Below", "Arrival"]:
+		if not game.dialogue_line().contains("Page(Cart(%s))" % step):
+			return _fail("the cart leads to %s: %s" % [step, game.dialogue_line()])
+		await _shot("cart-to-" + step.to_lower())
+		await _key(KEY_ENTER)
+	if not game.dialogue_line().contains("Country map") or not game.dialogue_line().contains("Leave"):
+		return _fail("the last lesson explains the road home")
+	await _shot("cart-arrival")
+	await _key(KEY_ENTER)
+	if game.screen_line() == "dialogue" or game.state_line() != arrival or _silver("purse") != purse:
+		return _fail("stepping down from the cart costs no time or silver")
 	await _wait_for_guide(true)
 	if not game.dialogue_line().contains("AnswerGuide(Accept)") or not game.dialogue_line().contains("10 silver"):
 		return _fail("the sorcerer finds the new looter and quotes the fee")
@@ -6967,7 +6995,24 @@ func _run_tutorial() -> void:
 	await _key(KEY_ESCAPE)
 	await _shot("companions")
 	await _to_signpost()
+	var at_gate := _turn()
 	await _key(KEY_X)
+	if not game.region_line("").contains("map open") or not game.dialogue_line().contains("Each hex"):
+		return _fail("the second lesson opens above the real country map")
+	await _shot("country-lesson")
+	await _click(430, 437)
+	if game.screen_line() == "dialogue" or not game.region_line("").contains("map open") or game.region_line("").contains("walking true") or _turn() != at_gate:
+		return _fail("closing the lesson leaves the route open without starting the walk")
+	await _key(KEY_F4)
+	if not game.dialogue_line().contains("Each hex"):
+		return _fail("F4 reviews the lesson over the open country map")
+	await _key(KEY_ESCAPE)
+	if not game.region_line("").contains("map open") or _turn() != at_gate:
+		return _fail("review leaves the map open at the same time")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_X)
+	if not game.region_line("").contains("map open") or game.screen_line() == "dialogue":
+		return _fail("the second lesson does not interrupt the next departure")
 	await _shot("country-map")
 	await _walk_there()
 	if not game.dialogue_line().contains("Country map"):
@@ -7027,12 +7072,22 @@ func _run_tutorial() -> void:
 	game.options_line("select 43") # Review guide lessons
 	game.options_line("key Enter")
 	game.options_line("key F5")
+	game.options_line("select 46") # Open the map
+	game.options_line("key Enter")
+	game.options_line("key F6")
 	game.options_line("key Escape")
 	await _key(KEY_ENTER)
 	await _key(KEY_F5)
 	if not game.dialogue_line().contains("did I go too fast"):
 		return _fail("the rebound guide key opens the saved lessons")
 	await _shot("rebound-guide")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_F6)
+	if not game.region_line("").contains("map open"):
+		return _fail("the rebound map key previews the country in camp")
+	await _key(KEY_F5)
+	if not game.dialogue_line().contains("did I go too fast"):
+		return _fail("the rebound review key works on the country map")
 	game.options_line("reset")
 	await _finish()
 
@@ -7114,6 +7169,18 @@ func _run_hints() -> void:
 		await get_tree().process_frame
 	await _decline_guide()
 	await _shot("h1b_after_click")
+	var free: String = game.state_line()
+	await _key(KEY_F4)
+	for chapter in ["Camp", "Country", "Cairns"]:
+		if not game.dialogue_line().contains("Page(Cart(%s))" % chapter):
+			return _fail("a looter going alone can review " + chapter)
+	await _shot("h1c_cart_review")
+	await _key(KEY_3)
+	if not game.dialogue_line().contains("Page(Cart(Below))"):
+		return _fail("a looter can jump to the cairn lesson")
+	await _click(1165, 26)
+	if game.screen_line() == "dialogue" or game.state_line() != free:
+		return _fail("clicking Close returns to camp without spending a turn")
 	var line: String = game.hints_line("")
 	print("begun: ", line)
 	if not line.begins_with("shown 0 boards 0 hints true"):

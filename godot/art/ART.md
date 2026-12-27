@@ -25,8 +25,20 @@ python3 tools/art/build.py
 ```
 
 The build is deterministic, so a rebuild that changes nothing leaves git
-clean. All strips are laid out left to right, one frame after another,
+clean. Unless noted, strips are laid out left to right, one frame after another,
 like the GameMaker exports. Use nearest filtering (the project default).
+
+## The cart to the Grubstake
+
+`heroic/cart.png` is the dawn panorama for the first journey and its three
+lessons. Six 400×120 frames run **top to bottom** at 6 fps. The carter takes
+Noll, the hooded player, Radnar and Wren between the stones and the tents.
+The draft horse walks, the wheels roll, the road passes under them and
+the pennants and smoke move above camp. Both art styles share the strip.
+
+`ONLY=cart python3 tools/art/build.py --extra` rebuilds it from
+`tools/art/cart.py`. Run `python3 tools/art/test_cart.py` to check the
+stored frames, their order, and the walk and wheel cycles.
 
 ## The Grubstake
 

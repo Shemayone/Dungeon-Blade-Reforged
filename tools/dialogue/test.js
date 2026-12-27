@@ -99,6 +99,27 @@ test("ordinary dialogue keeps map keys, skill names, journal IDs and key binding
     assert.equal(parse(write(trainer), "varashi.ron").fields.find(f => f.path[0] === "hire").value, hire.value);
 });
 
+test("the cart shows each exchange together and keeps reply destinations and bound keys", () => {
+    const b = load("cart");
+    const page = (book, key) => book.groups.find(g => g.key === "pages/" + key).fields;
+    const replies = (book, key) => page(book, key).filter(f => f.path[2] === "replies");
+    assert.deepEqual(replies(b, "Ride").map(f => f.to), ["Camp", "Index", null]);
+    assert.deepEqual(replies(b, "Index").map(f => f.to), ["Camp", "Country", "Cairns"]);
+    const question = replies(b, "Ride")[0];
+    question.value = "How does\nthe camp work?";
+    assert.throws(() => write(b, names), /one line/);
+    question.value = 'What does "the fence" mean, [guide]?';
+    const tip = page(b, "Camp").find(f => f.path[2] === "tip");
+    tip.value = "Press X near the fence.";
+    assert.throws(() => write(b, names), /slots.*\{X\}/);
+    tip.value = "Press {X} near the fence.";
+    const saved = write(b, names);
+    assert.equal(saved, b.source.replace(question.text, JSON.stringify(question.value))
+        .replace(tip.text, JSON.stringify(tip.value)));
+    assert.equal(replies(parse(saved, b.name), "Ride")[0].to, "Camp");
+    assert.throws(() => parse(saved.replace("Some(Camp)", "Some(Nowhere)"), b.name), /destination/);
+});
+
 // ---- conversations with branches ---------------------------------------------
 
 const Tree = require("./tree.js");

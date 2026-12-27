@@ -40,6 +40,8 @@ Choose a file, then a speaker or section. These lines have a fixed place in the 
 
 `meetings.ron` has the first words with each speaker: up to 400 characters a line and 70 for the reply, which has one row. The game’s window grows with the line, also at the largest text size. Passing burglars and crews use `{greet}` and `{named}`, which come from `temperaments.ron`. `raids.ron` and `restock.ron` tell of rival crews: `{gang}`, `{leader}`, `{place}` and `{mound}` are filled in, and chalk marks stay under 40 characters. `leads.ron` has the clues of the quests and the greetings here, and its talk under **Branches**.
 
+`cart.ron` holds the prologue. Start with **Ride** or choose **Index** to review the three lessons. Each page previews the speaker, the tip and the looter’s replies together. Use the arrow beside a reply to follow it. **End** closes the conversation in the game. You can edit the words while the destinations stay fixed. Keep `{looter}`, `{field}` and the keys in braces. The preview shows default keys and the game uses the player’s bindings.
+
 The editor replaces only what you change. Comments, order, line endings and every other line of a file stay as they were.
 
 ## Checks for contributors

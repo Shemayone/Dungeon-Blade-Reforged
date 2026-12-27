@@ -7514,15 +7514,24 @@ impl Game {
             self.world.start_at_camp(silver);
             self.enter_play();
             self.save_now();
-            self.log(&format!(
-                "{name}, {what}, wakes in the looters' camp at dawn with {silver} silver."
-            ));
+            if self.world.region().is_some() {
+                self.log(&dungeon_core::cart::arrival_log(name, &what, silver));
+            } else {
+                self.log(&format!(
+                    "{name}, {what}, wakes in the looters' camp at dawn with {silver} silver."
+                ));
+            }
             if self.settings.hints {
                 self.log("Leave through the south flap. Follow the road north for the red alehouse or south for the trail. Click a tent to walk inside.");
             }
         }
         self.log("Nothing here moves unless you do. Move with the numpad or arrow keys.");
         self.refresh_ui();
+        // Only a newly created regional looter rides in. The arrival save
+        // is already safe, so continuing goes directly to the camp.
+        if let Some(topic) = self.world.first_cart() {
+            self.open_dialogue(topic, None);
+        }
     }
 
     /// An empty written page inside a panel.
@@ -8634,11 +8643,7 @@ impl Game {
             return;
         }
         match key {
-            Key::F4 => {
-                if let Some(topic) = self.world.latest_lesson() {
-                    self.open_dialogue(topic, None);
-                }
-            }
+            Key::F4 => self.review_lessons(),
             Key::I => self.set_inventory_visible(!self.inventory_visible()),
             Key::C => {
                 let show = self.sheet_panel.as_ref().is_some_and(|s| !s.is_visible());
@@ -9204,6 +9209,12 @@ impl Game {
         }
     }
 
+    fn review_lessons(&mut self) {
+        if let Some(topic) = self.world.review_lessons() {
+            self.open_dialogue(topic, None);
+        }
+    }
+
     fn open_dialogue(
         &mut self,
         topic: dungeon_core::dialogue::Topic,
@@ -9229,7 +9240,8 @@ impl Game {
             log.set_visible(false);
         }
         if let Some(ui) = &mut self.dialogue {
-            ui.bind_mut().show(page, roll);
+            let cart = matches!(topic, dungeon_core::dialogue::Topic::Cart(_));
+            ui.bind_mut().show(page, roll, cart);
             ui.set_visible(true);
         }
     }
@@ -10128,6 +10140,11 @@ impl Game {
             map.set_visible(true);
         }
         self.audio.play("ui_open");
+        if self.world.guide_map_lesson_due() {
+            self.act(Action::AnswerGuide(
+                dungeon_core::tutorial::Choice::StudyMap,
+            ));
+        }
     }
 
     fn close_region(&mut self) {
@@ -10167,6 +10184,7 @@ impl Game {
             Key::M if !echo && abroad => map.bind_mut().whole_map(),
             Key::ESCAPE | Key::F10 if !echo && abroad => self.open_menu(String::new()),
             Key::M | Key::ESCAPE if !echo => self.close_region(),
+            _ if !echo && self.settings.translate(key) == Some(Key::F4) => self.review_lessons(),
             _ => {}
         }
     }

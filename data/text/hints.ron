@@ -25,7 +25,7 @@
             ("{J}", "Run, or stop running"),
             ("{V}", "Pace: careful, usual, hasty"),
             ("< or >", "Take stairs down with > and up with <. On the first field’s surface or the open moor, < opens the country map."),
-            ("M", "Local map. Click to walk. In camp, M opens the country map. On the first field, click Country map or right-click your character."),
+            ("{M}", "Local map. Click to walk. In camp, {M} opens the country map. On the first field, click Country map or right-click your character."),
             ("{N}", "Get up on a horse or a mule, get down, or whistle for those that stand far off"),
         ]),
         (title: "Fighting", rows: [
@@ -44,7 +44,7 @@
             ("{U}", "The journal"),
             ("{A}", "Your condition: every icon beside the bars"),
             ("F2", "The encyclopedia"),
-            ("{F4}", "Your guide's lessons again"),
+            ("{F4}", "Review the three lessons from the cart, or your guide’s latest field lesson."),
             ("Esc or F10", "The menu"),
             ("+ and -", "Zoom"),
         ]),

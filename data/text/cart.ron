@@ -1,0 +1,95 @@
+// The last stretch of the cart ride. The first reply leads through all
+// three lessons. A reply with None ends the conversation without a fee.
+(
+    ride: "Prologue   ·   Dawn on [trail]",
+    camp: "I   ·   Finding your way around camp",
+    country: "II   ·   The country map",
+    cairns: "III   ·   Opening a cairn",
+    arrival: "At the gates of [camp]",
+    log: "{looter}, {background}, arrives at [camp] by cart at dawn with {silver} silver.",
+    review: "On the cart   ·   Three lessons",
+    leave: "Esc   Close",
+    controls: "↑ ↓   Choose      Enter   Answer      1–3   Reply",
+    pages: {
+        Ride: (
+            speech: "Feet up, {looter}. That’s [cairn_noll]’s shovel sliding about under the bench. Up front is [cairn_wren]. Fast asleep again. I’m [guide]. See the smoke beyond the bog? That’s [camp]. First time out here?",
+            tip: "You share the last cart to [camp] with three other adventurers.",
+            replies: [
+                ("First time. How does the camp work?", Some(Camp)),
+                ("I’ve a few questions before we get there.", Some(Index)),
+                ("I’ll watch the road. Wake me when we arrive.", None),
+            ],
+        ),
+        Camp: (
+            speech: "That blue stripe on the canvas is yours. The bed’s free. North of it, the red alehouse. South, the gate. The fence buys what you dig up and keeps silver safe for you. He’d have bought the wheels off this cart if we’d stood still long enough.",
+            tip: "Leave your tent through the south flap. Use {X} beside a trader or click them.",
+            replies: [
+                ("What do I need for my first dig?", Some(Pack)),
+                ("Where do we go from camp?", Some(Country)),
+                ("Let me ask about something else.", Some(Index)),
+            ],
+        ),
+        Pack: (
+            speech: "I packed a second shovel once. Walked half a day with it and left it in a ditch to make room for a cup. Take a torch, a bandage and something to eat. If you mean to shift stone, get a pick. The clerk can find you a porter.",
+            tip: "{I}   Check your pack and its weight. Right-click a supply to see how to use it.",
+            replies: [
+                ("[guide], where does the road lead?", Some(Country)),
+                ("Go over the camp again.", Some(Camp)),
+                ("I had another question.", Some(Index)),
+            ],
+        ),
+        Country: (
+            speech: "[village] lies south down [trail]. Those low humps west of camp are {field}, the nearest graves on [region]. The old diggers sell directions to the farther fields. Let’s see how you fare on the short walk first.",
+            tip: "{M}   View the country in camp. At the south signpost use {X} to set out.",
+            replies: [
+                ("How do I follow a route?", Some(Crossing)),
+                ("What’s under those humps?", Some(Cairns)),
+                ("I had another question.", Some(Index)),
+            ],
+        ),
+        Crossing: (
+            speech: "I was awake. He’s forgotten the important bit. Count the daylight for the walk back, too. Every hex takes time. Woods slow you down, and after dark you’re twice as likely to meet company. Some of it still wears its burial clothes.",
+            tip: "Tab   Pick a known destination. Enter   Walk the route, then press again to go in.",
+            replies: [
+                ("What should I look for at {field}?", Some(Cairns)),
+                ("Show me the route again.", Some(Country)),
+                ("I had another question.", Some(Index)),
+            ],
+        ),
+        Cairns: (
+            speech: "Start with an open doorway. Someone’s had the easy pieces, but I’ve found a ring in a crack they stepped over. Pry a capstone up with a crowbar or break it with a pick. For a buried door, you’ll want that shovel.",
+            tip: "{L}   Light a torch before going in. Use > to descend and < to climb back out.",
+            replies: [
+                ("How do I get the silver out alive?", Some(Below)),
+                ("There’s the gate. We’re nearly in.", Some(Arrival)),
+                ("I had another question.", Some(Index)),
+            ],
+        ),
+        Below: (
+            speech: "I listen first. Then I look for dust someone’s swept away, or a thread where no spider would tie one. Take the small, dear things. You’ll want both hands free if the lid starts lifting on its own.",
+            tip: "{Q}   Listen      {E}   Search for traps and hidden doors      {X}   Inspect or open",
+            replies: [
+                ("And when it’s time to come home?", Some(Arrival)),
+                ("Which cairn would you start with?", Some(Cairns)),
+                ("I had another question.", Some(Index)),
+            ],
+        ),
+        Arrival: (
+            speech: "Up on the surface at {field}, choose Country map and you’ll see the way home. Here’s our stop. Mind the wheel, {looter}. I’ll come by your tent in a moment. I’d like to see which of my advice you’ve decided to ignore.",
+            tip: "Country map or <   Leave the first field. Enter   Follow the route back to camp.",
+            replies: [
+                ("Step down from the cart.", None),
+                ("One last question before we part.", Some(Index)),
+            ],
+        ),
+        Index: (
+            speech: "We’ve time for a question or two. The horse stops for a drink at every puddle, and she knows them all by name. What would you like to know?",
+            tip: "{F4}   Review these lessons when travelling alone, or your field lessons with a guide.",
+            replies: [
+                ("I.   Finding my way around camp", Some(Camp)),
+                ("II.  Travelling on the country map", Some(Country)),
+                ("III. Exploring the cairns", Some(Cairns)),
+            ],
+        ),
+    },
+)
