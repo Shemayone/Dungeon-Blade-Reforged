@@ -298,12 +298,16 @@ impl CreationUi {
             let area = portrait_rect(i);
             let chosen = self.background == b;
             let hot = self.hover == Some(Hit::Background(b));
-            let slug = b.map_or_else(|| "wanderer".into(), crate::art::background_slug);
-            self.art.portrait(
-                &mut p.c,
-                &slug,
-                rect(area.position.x + 9., area.position.y, 78., 78.),
-            );
+            let look = if chosen { self.look } else { Look::of(b) };
+            let figure = figure::in_kit(&look, b);
+            let image = if crate::art::old_art() {
+                rect(area.position.x + 9., area.position.y, 78., 78.)
+            } else {
+                // One screen pixel to an ink pixel. The shoulders meet the caption.
+                p.portrait_ground(rect(area.position.x, area.position.y, 96., 60.), 26.);
+                rect(area.position.x + 24., area.position.y + 12., 48., 48.)
+            };
+            self.art.portrait(&mut p.c, &figure, image);
             if !chosen && !hot {
                 p.c.draw_rect(area, Color::from_rgba(0., 0., 0., 0.24));
             }
@@ -376,7 +380,11 @@ impl CreationUi {
         );
         p.c.draw_set_transform(Vector2::ZERO);
         let face = rect(FIGURE.position.x + 12., FIGURE.position.y + 12., 96., 96.);
-        p.c.draw_rect(face, RAISED);
+        if crate::art::old_art() {
+            p.c.draw_rect(face, RAISED);
+        } else {
+            p.portrait_ground(face, 44.);
+        }
         self.art.portrait(&mut p.c, &figure, face);
         p.outline(face, GOLD);
 

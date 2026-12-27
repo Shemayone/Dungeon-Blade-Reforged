@@ -2075,7 +2075,7 @@ mod every_kind_has_a_picture {
     }
 
     #[test]
-    fn camp_traders_have_both_portrait_sizes() {
+    fn camp_traders_have_pixel_portraits_in_both_styles() {
         use dungeon_core::Trader;
         for trader in Trader::ALL {
             // The patron has story portraits. The other two live in the village.
@@ -2084,7 +2084,7 @@ mod every_kind_has_a_picture {
             }
             let face = format!("portraits/{}", trader.person().id);
             assert_eq!(size(&face), Some((48, 48)), "{face}");
-            assert_eq!(size(&format!("heroic/{face}")), Some((96, 96)), "{face}");
+            assert_eq!(size(&format!("heroic/{face}")), Some((48, 48)), "{face}");
         }
     }
 

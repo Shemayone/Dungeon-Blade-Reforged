@@ -78,8 +78,7 @@ def eyes(f, y=42, x=48, iris="iris", apart=8.4, lid="skin", brow="hair", old=Fal
         for i in range(1, n - 1):
             f.dot(x0 + i, y + h - 1, HEX[lid][3], "eye")
         f.stroke([(ex - 4.4, y - 4), (ex, y - 5), (ex + 4.4, y - 4)], -.22, .45, "head")
-        if heavy:
-            f.limb("brow%d" % s, [(ex - s * 5, y - 6.4 - tilt * 2, 1.2 * heavy), (ex, y - 8, 1.4 * heavy), (ex + s * 6.4, y - 6.2 + tilt, .7 * heavy)], brow, (), bias=.06, line=1)
+        f.limb("brow%d" % s, [(ex - s * 5, y - 6.4 - tilt * 2, 1.2 * heavy), (ex, y - 8, 1.4 * heavy), (ex + s * 6.4, y - 6.2 + tilt, .7 * heavy)], brow, (), bias=.06, line=1)
 
 
 def nose(f, y=52, x=48, long=11, wide=1., crook=0., red=0.):

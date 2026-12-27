@@ -47,6 +47,13 @@ pub struct Page {
 }
 
 impl Page {
+    /// Claret behind the speaker, also used on the background picker.
+    pub fn portrait_ground(&mut self, frame: Rect2, radius: f32) {
+        self.c.draw_rect(frame, Color::from_rgba8(63, 18, 38, 255));
+        self.c
+            .draw_circle(frame.center(), radius, Color::from_rgba8(128, 40, 59, 255));
+    }
+
     pub fn new(control: Gd<Control>) -> Self {
         let view = control.get_viewport_rect().size / control.get_global_transform().scale();
         let mut page = Self::overlay(control);

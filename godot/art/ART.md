@@ -370,11 +370,12 @@ are 48×48 on transparent backgrounds. Run `ONLY=camp_portraits python3 tools/ar
 to draw them from the face patterns in `portraits.py` and the clothing and details in
 `camp_portraits.py`. Retired looters and passing burglars use the background miniatures.
 
-The New style has [eleven 96×96 faces](../../docs/play/camp-portraits-heroic.png)
-in `heroic/portraits/<person id>.png`. They share the modeller and lighting of
-`village_portraits.py`. Run `python3 tools/art/heroic_portraits.py` on its own
-with NumPy and Pillow. Add `--preview faces.png` for a proof sheet in the
-dialogue colours without writing game files. Old keeps the original faces.
+The New style has [eleven 48×48 faces](../../docs/play/camp-portraits-heroic.png)
+in `heroic/portraits/<person id>.png`. Eyes, clothes and outlines are drawn
+directly on the pixel grid. Dialogue shows them at four times their size.
+Run `python3 tools/art/heroic_portraits.py` on its own with Pillow. Add
+`--preview faces.png` for a proof sheet in the dialogue colours without writing
+game files. Old keeps the original faces.
 
 The nineteen pictures of what is met out in the country, `portraits/road_*.png`, are 96×96 night
 and dusk pieces from `tools/art/road_portraits.py` (`ONLY=road_portraits`): footpads, a way
@@ -687,7 +688,23 @@ in half a minute or those whose names begin with the words after it.
 - The icons of these clothes are cut from the same models (`items_worn.py`), in
   the ramp `wool`, which the game puts into the color of the piece.
 
-## Player: `player/`
+### Portraits of the looter
+
+[The ten starting looks](../../docs/play/player-portraits-heroic.png) use
+`heroic/looter/portraits.png`, an atlas eight cells across. Each 48×48 cell
+holds one of 68 layers, in the order of `tools/art/portrait_layers.txt`.
+`python3 tools/art/player_portraits.py` draws the six builds, ten faces, hair,
+beards and marks and calls `portrait_kit.py` for the 29 pieces of clothing and
+headgear. Add `--preview atlas.png` to write the atlas elsewhere.
+
+`figure.rs` uses the looter's appearance and worn gear to assemble the portrait.
+It follows the same rules as the walking figure for hair under a hat, cloth
+colours and bronze. The brows take the hair colour even on a shaven head.
+The picker and pack show a 48-pixel face, the appearance page shows it at 2×
+and dialogue at 4×. [The selected background](../../docs/play/player-portrait-picker.png)
+follows changes to the look.
+
+## Player (Old): `player/`
 
 The figures of the old art style, and the portraits that stand for a background
 on the creation screen in both. One set per starting background in
