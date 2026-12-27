@@ -10,7 +10,6 @@ use crate::front::{rect, Page, FAINT, GOLD, INK, LIGHT, LINE, PAGE, SELECTED};
 use crate::game::Game;
 
 const JADE: Color = Color::from_rgba8(143, 220, 195, 255);
-const CLARET: Color = Color::from_rgba8(63, 18, 38, 255);
 const RED: Color = Color::from_rgba8(242, 138, 108, 255);
 
 #[derive(GodotClass)]
@@ -87,8 +86,7 @@ fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
     };
     let frame = area.grow(8.);
     let mid = frame.center();
-    p.c.draw_rect(frame, CLARET);
-    p.c.draw_circle(mid, 89., Color::from_rgba8(128, 40, 59, 255));
+    p.portrait_ground(frame, 89.);
     if !looter.is_empty() {
         game.art.portrait(&mut p.c, &looter, area);
     } else if let Some(texture) = game.art.sheet(&face) {

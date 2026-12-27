@@ -58,6 +58,16 @@ pub const WYRM_TILES: i32 = 3;
 /// How far down a figure its hips are.
 const HIPS: f32 = 40. / 64.;
 
+/// Only the standing figure and its clothes stop at the saddle. The
+/// bottom of a shield, bow or lantern can hang well below the belt.
+fn seated_height(layer: &str) -> f32 {
+    if layer.starts_with("held_") || layer.starts_with("off_") {
+        1.
+    } else {
+        HIPS
+    }
+}
+
 /// The frames of a creature strip, in order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pose {
@@ -90,6 +100,9 @@ fn item_slug(item: &Item) -> String {
         (ItemKind::WoodenMug, _) if item.fuel == 0 => "empty_mug".into(),
         (ItemKind::Caltrops, _) if item.is_scattered() => "caltrops_scattered".into(),
         (ItemKind::WatchCandle, _) if item.lit => "watch_candle_lit".into(),
+        (kind @ (ItemKind::OilLamp | ItemKind::GraveLamp), _) if !item.lit => {
+            format!("{}_unlit", slug(kind.name()))
+        }
         (ItemKind::PotionFlask, _) if item.fuel != 0 => match item.contents() {
             None => "potion_flask_empty".into(),
             Some(c) if c.draughts < 3 => format!("potion_flask_{}", c.draughts),
@@ -122,6 +135,32 @@ pub fn kit_frame(kind: ItemKind) -> Option<u32> {
         TwoHandedAxe => 15,
         Pickaxe => 16,
         Shovel => 17,
+        ShortSword => 18,
+        LongSword => 19,
+        TwoHandedSword => 20,
+        GreatSword => 21,
+        Falchion => 22,
+        Estoc => 23,
+        DungeonBlade => 24,
+        HungryBlade => 25,
+        SpeakingBlade => 26,
+        Spear => 27,
+        OldStandfast => 28,
+        Javelin => 29,
+        Pike => 30,
+        Halberd => 31,
+        ProbingPole => 32,
+        Quarterstaff => 33,
+        Crowbar => 34,
+        Bow => 35,
+        LongBow => 36,
+        HornBow => 37,
+        Sling => 38,
+        Mace => 39,
+        TwoHandedMace => 40,
+        WarHammer => 41,
+        Handaxe => 42,
+        Flail => 43,
         _ => return None,
     })
 }
@@ -902,14 +941,15 @@ impl Art {
                 continue;
             };
             let side = texture.get_height() as f32;
+            let height = seated_height(layer);
             let src = Rect2::new(
                 Vector2::new(frame as f32 * side, 0.),
-                Vector2::new(side, side * HIPS),
+                Vector2::new(side, side * height),
             );
             let wide = if mirrored { -TILE } else { TILE };
             c.draw_texture_rect_region(
                 &texture,
-                Rect2::new(at, Vector2::new(wide, TILE * HIPS)),
+                Rect2::new(at, Vector2::new(wide, TILE * height)),
                 src,
             );
         }
@@ -1652,19 +1692,24 @@ impl Art {
                     self.camp_clutter(c, other, frame, at, world)
                 }
                 other => {
-                    let n = match other {
-                        Prop::PalisadeH => 0,
-                        Prop::PalisadeV => 1,
-                        Prop::PalisadeCorner => 2,
-                        Prop::Anvil => 3,
-                        Prop::Barrel => 4,
-                        Prop::Crates => 5,
-                        Prop::Sacks => 6,
-                        Prop::Bench => 9,
-                        Prop::Well => 10,
-                        _ => 11,
+                    // camp_timber.py draws only the posts and furniture.
+                    // The original strip still supplies the rest and the old style.
+                    let (original, timber) = match other {
+                        Prop::PalisadeH => (0, Some(0)),
+                        Prop::PalisadeV => (1, Some(1)),
+                        Prop::PalisadeCorner => (2, Some(2)),
+                        Prop::Anvil => (3, None),
+                        Prop::Barrel => (4, None),
+                        Prop::Crates => (5, None),
+                        Prop::Sacks => (6, None),
+                        Prop::Bench => (9, Some(3)),
+                        Prop::Well => (10, Some(4)),
+                        Prop::HitchingPost => (11, Some(5)),
+                        _ => return Some(false),
                     };
-                    self.blit_sheet(c, "camp/props", n, at, false)
+                    (!old_art()
+                        && timber.is_some_and(|n| self.blit_sheet(c, "timber", n, at, false)))
+                        || self.blit_sheet(c, "camp/props", original, at, false)
                 }
             },
             StructureKind::Signpost => self.blit_sheet(c, "surface/features", 11, at, false),
@@ -2023,6 +2068,61 @@ mod every_kind_has_a_picture {
         Some((at(16)?, at(20)?))
     }
 
+    #[test]
+    fn camp_timber_has_six_full_size_frames_and_the_old_props_stay_intact() {
+        assert_eq!(size("heroic/timber"), Some((6 * 64, 64)));
+        assert_eq!(size("camp/props"), Some((12 * 32, 32)));
+    }
+
+    #[test]
+    fn camp_traders_have_pixel_portraits_in_both_styles() {
+        use dungeon_core::Trader;
+        for trader in Trader::ALL {
+            // The patron has story portraits. The other two live in the village.
+            if matches!(trader, Trader::Patron | Trader::Farrier | Trader::Alewife) {
+                continue;
+            }
+            let face = format!("portraits/{}", trader.person().id);
+            assert_eq!(size(&face), Some((48, 48)), "{face}");
+            assert_eq!(size(&format!("heroic/{face}")), Some((48, 48)), "{face}");
+        }
+    }
+
+    #[test]
+    fn riding_keeps_the_whole_item_in_either_hand() {
+        for layer in ["held_longbow", "off_shield", "off_lamp", "held_lamp_unlit"] {
+            assert_eq!(super::seated_height(layer), 1.);
+        }
+        for layer in ["wanderer_bare", "~looter", "armour_mail", "helm_cap"] {
+            assert_eq!(super::seated_height(layer), 40. / 64.);
+        }
+    }
+
+    #[test]
+    fn both_hands_show_whether_a_lamp_burns() {
+        use dungeon_core::ItemKind::{GraveLamp, OilLamp};
+        for kind in [OilLamp, GraveLamp] {
+            for (lit, expected) in [(true, "lamp"), (false, "lamp_unlit")] {
+                assert_eq!(crate::game::held_sheet(kind, lit), Some(expected));
+                let mut item = super::Item::blank(kind);
+                item.lit = lit;
+                let name = slug(kind.name());
+                let picture = super::item_slug(&item);
+                assert_eq!(picture, if lit { name } else { format!("{name}_unlit") });
+                assert_eq!(size(&format!("items/{picture}")), Some((64, 32)));
+                assert_eq!(size(&format!("items/{picture}_inv")), Some((16, 16)));
+                for hand in ["held", "off"] {
+                    let name = format!("player/{hand}_{expected}");
+                    assert_eq!(size(&format!("{name}_a")), Some((384, 64)));
+                    for style in ["", "heroic/"] {
+                        assert_eq!(size(&format!("{style}{name}_d")), Some((384, 64)));
+                        assert_eq!(size(&format!("{style}{name}_act")), Some((128, 64)));
+                    }
+                }
+            }
+        }
+    }
+
     /// What is held has the frames it had in the old style. The figures that
     /// hold it are laid together (`figure.rs`).
     #[test]
@@ -2061,6 +2161,36 @@ mod every_kind_has_a_picture {
             );
         }
         assert!(found >= 61, "only {found} drawn");
+    }
+
+    #[test]
+    fn compact_kit_covers_long_weapons_in_sheet_order() {
+        let (_, kinds) = include_str!("../../../tools/art/pack_gear.py")
+            .split_once("KINDS = (")
+            .unwrap();
+        let names: Vec<_> = kinds
+            .split_once(')')
+            .unwrap()
+            .0
+            .split(',')
+            .map(|s| s.trim().trim_matches('\''))
+            .filter(|s| !s.is_empty())
+            .collect();
+        let mut mapped = vec![None; names.len()];
+        for &kind in ItemKind::ALL {
+            let frame = super::kit_frame(kind);
+            let (w, h) = kind.grid_size();
+            let main = dungeon_core::EquipSlot::MainHand;
+            if h >= 2 * w && kind.equip_slots().contains(&main) {
+                assert!(frame.is_some(), "no compact icon for {kind:?}");
+            }
+            if let Some(i) = frame {
+                assert_eq!(names[i as usize], slug(kind.name()));
+                assert!(mapped[i as usize].replace(kind).is_none());
+            }
+        }
+        assert!(mapped.iter().all(Option::is_some));
+        assert_eq!(size("ui/kit"), Some((names.len() as u32 * 32, 128)));
     }
 
     #[test]

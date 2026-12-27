@@ -42,8 +42,9 @@ pub(crate) fn chasm(
         let below = world.levels[foot.level].tile(foot.x, foot.y);
         if let Tile::Span { plank } = below {
             way(art, world, c, foot, plank, at);
-        } else {
-            crate::stonework::draw(art, world, c, foot, (below, false), None, at);
+        } else if !crate::stonework::draw(art, world, c, foot, (below, false), None, at) {
+            // The old style uses the same floor strips here as on the ledge.
+            art.tile(c, below, false, None, at);
         }
         let dark = gloom(foot.level - pos.level);
         c.draw_rect(side, Color::from_rgba(0.02, 0.015, 0.03, dark));

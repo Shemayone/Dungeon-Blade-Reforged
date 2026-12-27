@@ -11585,7 +11585,11 @@ pub(crate) fn dress(world: &World) -> (String, Vec<String>) {
         match it.kind {
             K::Shield => layers.push("off_shield".to_string()),
             K::Torch if it.lit => layers.push("off_torch".to_string()),
-            K::OilLamp | K::GraveLamp => layers.push("off_lamp".to_string()),
+            K::OilLamp | K::GraveLamp => {
+                if let Some(lamp) = held_sheet(it.kind, it.lit) {
+                    layers.push(format!("off_{lamp}"));
+                }
+            }
             _ => {}
         }
     }
@@ -11701,7 +11705,8 @@ pub(crate) fn held_sheet(kind: dungeon_core::ItemKind, lit: bool) -> Option<&'st
         K::Flail => "flail",
         K::Quarterstaff => "staff",
         K::Torch if lit => "torch",
-        K::OilLamp | K::GraveLamp => "lamp",
+        K::OilLamp | K::GraveLamp if lit => "lamp",
+        K::OilLamp | K::GraveLamp => "lamp_unlit",
         _ => return None,
     })
 }

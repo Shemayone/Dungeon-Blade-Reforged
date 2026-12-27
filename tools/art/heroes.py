@@ -298,7 +298,13 @@ def held(f, kind):
     if KIT.strike:
         x, y = fist_at() if f.striking else BLOW
         a = {"spear": .05, "pole": .05, "dagger": .15, "bow": 0, "torch": -.5, "lamp": 0, "pike": .05, "javelin": .05,
-             "staff": .3, "estoc": .1, "hornbow": 0, "longbow": 0, "crossbow": 0, "heavybow": 0, "handbow": 0, "sling": .6}.get(kind, .95)
+             "staff": .3, "estoc": .1, "hornbow": 0, "longbow": 0, "crossbow": 0, "heavybow": 0, "handbow": 0,
+             "sling": .8, "flail": 1.22}.get(kind, .95)
+        # With the fist extended only thirteen pixels remain to the outline.
+        # Bring long edges down steeper and thrusts nearer the viewer.
+        if not f.striking:   # a separate layer, already at the leaned fist
+            a = {"blade": 1.08, "greatsword": 1.1, "longsword": 1.08, "speaking": 1.07,
+                 "hungry": 1.07, "maul": 1.26, "pick": 1.4}.get(kind, a)
         ux, uy = math.cos(a), math.sin(a)
     else:
         (x, y), (ux, uy) = FIST, (0, -1)
@@ -366,7 +372,7 @@ def held(f, kind):
         bar(4.2, 3.6, "iron", -1)
         hilt(5, "iron", None)
     elif kind == "estoc":
-        f.blade(*p(5, .1), *p(5 + 29 * n, .1), 1.15, 9, "steel")
+        f.blade(*p(5, .1), *p(5 + (8.5 if KIT.strike else 24.5), .1), 1.15, 9, "steel")
         bar(4.2, 4.4, "iron", 0, .8)
         f.limb("hilt", [q(2, 0, .8), q(-6, 0, .8)], "black")
         f.lump("pommel", *p(-7.2, .1), 1.6, 1.6, "steel")
@@ -377,26 +383,27 @@ def held(f, kind):
     elif kind == "spear":
         haft(20 if n == 1 else 6, 28)
         t = 19 if n == 1 else 5
-        f.blade(*p(t), *p(t + 11.6), 2.1, 7.5)
+        length = 8.6 if KIT.strike and not f.striking else 11.6
+        f.blade(*p(t), *p(t + length), 2.1, 7.5)
         f.limb("sock", [q(t + .6, 0, 1.1), q(t - 2.4, 0, 1)], "gold", bias=0)
         for s in (15, 13) if n == 1 else (1.6,):
             for k, v in enumerate((-1, 0, 1)):
                 f.dot(*map(round, p(s, v)), HEX["red"][3 + k])
     elif kind == "pike":
         haft(27 if n == 1 else 12, 28, .8)
-        t = 26 if n == 1 else 11
+        t = 24 if n == 1 else 8
         f.limb("sock", [q(t - 7, 0, 1), q(t, 0, 1)], "iron", bias=.1)
         f.blade(*p(t), *p(t + 5.6), 1.3, 3)
     elif kind == "javelin":
         haft(12 if n == 1 else 4, 13, .6)
         t = 12 if n == 1 else 4
         f.limb("sock", [q(t, 0, .6), q(t + 7, 0, .5)], "iron", bias=.14)
-        f.blade(*p(t + 6), *p(t + 11), 1.5, 3)
+        f.blade(*p(t + 6), *p(t + (9.5 if KIT.strike else 11)), 1.5, 3)
         for s in (4, -4):
             f.stroke([p(s, -1), p(s, 1)], .2, .5, "haft")
     elif kind == "staff":
-        haft(26 if n == 1 else 17, 28 if n == 1 else 18, .95)
-        for t in ((23, 26.4), (-24.6, -27.6)) if n == 1 else ((13, 17), (-14, -18)):
+        haft(26 if n == 1 else 15, 28 if n == 1 else 18, .95)
+        for t in ((23, 26.4), (-24.6, -27.6)) if n == 1 else ((11, 13), (-14, -18)):
             f.limb("sock", [q(t[0], 0, 1.15), q(t[1], 0, 1.15)], "iron", bias=.12)
     elif kind == "halberd":
         t = 0 if n == 1 else -9
@@ -428,7 +435,10 @@ def held(f, kind):
     elif kind in ("crossbow", "heavybow", "handbow"):
         size = {"handbow": .62, "crossbow": 1, "heavybow": 1.25}[kind]
         back = {"handbow": 4, "crossbow": 11, "heavybow": 12}[kind]
-        nose = 13 * size
+        # Rest the larger bows further back across the fist when loosed.
+        nose = 12 if kind == "heavybow" else 13 * size
+        if KIT.strike:
+            nose = min(nose, 8.4)
         w = {"handbow": 1.1, "crossbow": 1.5, "heavybow": 2}[kind]
         f.limb("stock", [q(-back, 1.6, w * 1.3), q(-back + 5, .4, w), q(nose, -.6, w * .8)], "leather", bias=.08)
         # The bow lies across the nose, seen a little from above.
@@ -458,7 +468,7 @@ def held(f, kind):
             f.lump("stone", x + .2, y + 14.4, 1.5, 1.4, "bone", bias=.0)
     elif kind == "pole":
         haft(27 if n == 1 else 15, 28, .8)
-        t = 27 if n == 1 else 13
+        t = 27 if n == 1 else 10
         f.limb("sock", [q(t, 0, 1.1), q(t - 3, 0, 1.1)], "iron", bias=.1)
         f.blade(*p(t), *p(t + 3.4), .9, 3)
         for s in (8, 14, 20):
@@ -489,7 +499,7 @@ def held(f, kind):
         f.limb("cap", [q(18.8 + t, .3, 1.2), q(25.2 + t, .3, 1.2)], "gold", (), bias=-.02, line=1)
     elif kind == "pick":
         t = 0 if n == 1 else -7
-        haft(24 + t, 26, .85)
+        haft(24 + t, 24 if KIT.strike and not f.striking else 26, .85)
         f.limb("head", [q(18.6 + t, -10, .3), q(22 + t, -6, 1.1), q(24 + t, 0, 1.6), q(22 + t, 6.4, 1.2), q(18.2 + t, 11, .3)], "steel", bias=.0)
         f.limb("cap", [q(21.6 + t, 0, 1.5), q(25.2 + t, 0, 1.5)], "iron", (), bias=.14, line=1)
     elif kind == "shovel":
@@ -505,7 +515,7 @@ def held(f, kind):
         f.stroke([p(-6, -.4), p(13, -.4)], .24, .35, "haft")
     elif kind in ("bow", "hornbow", "longbow"):
         # How tall it stands against the plain bow, and what it is made of.
-        g = {"hornbow": .68, "longbow": 1.24}.get(kind, 1)
+        g = {"hornbow": .68, "longbow": 1.07 if KIT.strike else 1.24}.get(kind, 1)
         ramp = "fur" if kind == "hornbow" else "leather"
         if KIT.strike:                                           # drawn, an arrow on the string
             f.limb("string", [(x - 5, y - 17 * g, .35), (x - 9, y, .35)], "bone", bias=.25)
@@ -527,26 +537,25 @@ def held(f, kind):
         f.limb("wad", [q(7.4, 0, 1.6), q(10.4, 0, 2.1)], "fur", bias=.05)
         fx, fy = p(11)
         f.art(round(fx) - 5, round(fy) - 11, FIRE, FIRES, "fire", True)
-    elif kind == "lamp":
-        lantern(f, x + .2, y + 3)
+    elif kind in ("lamp", "lamp_unlit"):
+        lantern(f, x + .2, y + 3, lit=kind == "lamp")
     else:
         raise ValueError(kind)
 
 
-def lantern(f, x, y):
+def lantern(f, x, y, lit=True):
     """An oil lamp hung on its ring."""
     f.limb("ring", [(x - 1.6, y + 1.6, .5), (x, y - .4, .5), (x + 1.6, y + 1.6, .5)], "iron", bias=.2)
-    f.art(round(x) - 3, round(y) + 2, """
+    # A cold pane with a diagonal reflection when the wick is out.
+    pane = "kRSYSRk\nkSYWYSk\nkSWWWSk\nkRYWYRk" if lit else "k23532k\nk25321k\nk33212k\nk22122k"
+    f.art(round(x) - 3, round(y) + 2, f"""
 ..bcd..
 .bccde.
 kkkkkkk
-kRSYSRk
-kSYWYSk
-kSWWWSk
-kRYWYRk
+{pane}
 kkkkkkk
 .bbccd.
-""", {**FIRES, **GOLD, "k": HEX["iron"][1]}, "lamp")
+""", {**keys("steel"), **FIRES, **GOLD, "k": HEX["iron"][1]}, "lamp")
 
 
 def barbarian():

@@ -10,6 +10,14 @@ from build import ART, CREATURE_MODULES, ROOT
 from creatures import frames_for
 from pixel import strip
 from players import NAMES, build as player_sheets
+import dog
+import wildlife
+import wildlife_more
+
+
+PLOT_MODULES = ("below", "gate", "wyrm_sheet", "odrun", "vergevil")
+ANIMALS = ((wildlife.ALL, wildlife.dead), (wildlife_more.ALL, wildlife_more.dead),
+           (dog.ALL, lambda name: dog.asleep()))
 
 
 class BestiaryTest(unittest.TestCase):
@@ -63,12 +71,24 @@ class BestiaryTest(unittest.TestCase):
 
     def test_people_of_the_plotlines(self):
         # Drawn whole by their own modules, with what stands round them.
-        for module in ("below", "gate", "wyrm_sheet"):
+        for module in PLOT_MODULES:
             sheets = importlib.import_module(module).build()
             for path, art in sheets.items():
                 with self.subTest(path=path), Image.open(ART / path) as stored:
                     self.assertEqual(stored.size, art.size)
                     self.assertEqual(stored.convert("RGBA").tobytes(), art.tobytes())
+
+    def test_animals(self):
+        for animals, fallen in ANIMALS:
+            for name in animals:
+                path = ART / "creatures" / f"{name}.png"
+                with self.subTest(name=name), Image.open(path) as stored:
+                    sheet = wildlife.sheet(name, animals, fallen)
+                    self.assertEqual(stored.size, (320, 64))
+                    self.assertEqual(stored.convert("RGBA").tobytes(), sheet.tobytes())
+                    frames = [sheet.crop((x, 0, x + 64, 64)) for x in range(0, 320, 64)]
+                    self.assertTrue(all(frame.getbbox() for frame in frames))
+                    self.assertEqual(len({frame.tobytes() for frame in frames}), 5)
 
     def test_strips(self):
         sources = {}
@@ -93,8 +113,9 @@ class BestiaryTest(unittest.TestCase):
                 with self.subTest(path=path), Image.open(ART / path) as sheet:
                     self.assertEqual(sheet.size, (count * 64, 64))
                     self.assertEqual(sheet.convert("RGBA").tobytes(), players[path].tobytes())
-        own = {path.split("/")[1][:-4] for module in ("below", "gate", "wyrm_sheet")
+        own = {path.split("/")[1][:-4] for module in PLOT_MODULES
                for path in importlib.import_module(module).build() if path.startswith("creatures/")}
+        own.update(name for animals, _ in ANIMALS for name in animals)
         missing = slugs - sources.keys() - own - {"risen_looter"}
         self.assertFalse(missing, f"Missing figures: {missing}")
 

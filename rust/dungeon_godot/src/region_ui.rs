@@ -619,13 +619,7 @@ impl RegionUi {
             let place_sheet = sheet("country/landmarks");
             let house_sheet = sheet("country/houses");
             let home_sheet = sheet("country/homes");
-            let town = data.after == Some("last_of_the_line");
-            let camp = match (town, data.fenced) {
-                (true, _) => TOWN,
-                (_, true) => FENCED,
-                _ => 0,
-            };
-            let camp = (m.camp(), camp, true);
+            let camp = (m.camp(), camp_mark(data.after, data.fenced), true);
             let village = (m.village(), VILLAGE, true);
             let fields = data.spots.iter().filter(|s| s.known);
             let lone = data
@@ -1123,8 +1117,7 @@ impl RegionUi {
         }
         let camp = self.pick == country::map().camp();
         let mark = if camp {
-            let town = data.after == Some("last_of_the_line");
-            Some(if town { TOWN } else { 0 })
+            Some(camp_mark(data.after, data.fenced))
         } else if self.pick == country::map().village() {
             Some(VILLAGE)
         } else {
@@ -1246,13 +1239,18 @@ impl RegionUi {
     }
 }
 
+/// The same camp on the map and in the enlarged view beside it.
+fn camp_mark(after: Option<&str>, fenced: bool) -> usize {
+    match (after, fenced) {
+        (Some("last_of_the_line"), _) => TOWN,
+        (_, true) => FENCED,
+        _ => 0,
+    }
+}
+
 fn frame_of(mark: usize) -> Rect2 {
-    let (across, down) = if mark < TOMBS {
-        (mark % MARKS_ACROSS, mark / MARKS_ACROSS)
-    } else {
-        let mark = mark % TOMBS;
-        (mark % MARKS_ACROSS, mark / MARKS_ACROSS)
-    };
+    let mark = mark % TOMBS;
+    let (across, down) = (mark % MARKS_ACROSS, mark / MARKS_ACROSS);
     Rect2::new(Vector2::new(across as f32, down as f32) * MARK, MARK)
 }
 
@@ -1406,6 +1404,35 @@ fn rose(p: &mut Page, at: Vector2) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_camp_keeps_its_palisade_until_it_becomes_a_town() {
+        assert_eq!(camp_mark(None, false), 0);
+        assert_eq!(camp_mark(None, true), FENCED);
+        assert_eq!(camp_mark(Some("quiet_moor"), true), FENCED);
+        assert_eq!(camp_mark(Some("last_of_the_line"), true), TOWN);
+        assert_eq!(camp_mark(Some("last_of_the_line"), false), TOWN);
+    }
+
+    #[test]
+    fn every_country_mark_fits_its_sheet() {
+        let art = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/art/country");
+        for (name, first, count) in [
+            ("marks", 0, FENCED + 1),
+            ("tombs", TOMBS, Tomb::ALL.len()),
+            ("landmarks", LANDMARKS, Landmark::ALL.len()),
+            ("houses", HOUSES, Delve::ALL.len()),
+            ("homes", HOMES, Home::ALL.len()),
+        ] {
+            let png = std::fs::read(art.join(format!("{name}.png"))).unwrap();
+            let side = |i: usize| u32::from_be_bytes(png[i..i + 4].try_into().unwrap()) as f32;
+            let sheet = Rect2::new(Vector2::ZERO, Vector2::new(side(16), side(20)));
+            for i in 0..count {
+                let frame = frame_of(first + i);
+                assert!(sheet.encloses(frame), "{name} frame {i} outside {sheet:?}");
+            }
+        }
+    }
 
     #[test]
     fn every_hexagon_is_found_under_its_own_middle_and_fits_the_picture() {
