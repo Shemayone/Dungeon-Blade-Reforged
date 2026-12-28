@@ -84,6 +84,7 @@ struct Rules {
     from: (i32, i32),
     spacing: usize,
     pace: u64,
+    departure_interval: u32,
 }
 
 static RULES: LazyLock<Rules> = LazyLock::new(|| {
@@ -96,6 +97,7 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| {
             places.sort_unstable();
             if places != (0..STARTER_NAMES.len()).collect::<Vec<_>>()
                 || r.pace == 0
+                || r.departure_interval == 0
                 || r.spacing == 0
                 || !(1..=r.bond_limit).contains(&r.trusted)
             {
@@ -880,6 +882,10 @@ impl World {
         if self.region().is_none() || self.camp.gate.is_none() {
             return;
         }
+        let visit = self.restocks.saturating_sub(1);
+        if !visit.is_multiple_of(RULES.departure_interval) {
+            return;
+        }
         let mut candidates = self
             .rivals
             .iter()
@@ -895,7 +901,7 @@ impl World {
         if candidates.is_empty() {
             return;
         }
-        let offset = self.restocks.saturating_sub(1) as usize % candidates.len();
+        let offset = (visit / RULES.departure_interval) as usize % candidates.len();
         candidates.rotate_left(offset);
         let r = candidates[0];
         self.crews.leaving = Some((r, self.turn()));
@@ -1087,6 +1093,27 @@ mod tests {
         let g = w.spawn_gang(GridPos::new(1, 10, 2), 3).unwrap();
         assert_eq!(w.crew_slot(g), Some(r));
         (w, r, g)
+    }
+
+    #[test]
+    fn shared_departures_rotate_crews_with_time_to_resupply() {
+        let b = Background::Thief;
+        let mut w = World::new_region_game(7, "Ansa", b.character(), Some(b), &mut |_| {});
+        w.new_rival().unwrap();
+        w.new_rival().unwrap();
+        let mut events = Vec::new();
+        let interval = RULES.departure_interval;
+        for visit in 1..=2 * interval + 1 {
+            w.restocks = visit;
+            w.muster_at_camp(&mut events);
+            let expected = match visit {
+                1 => Some(0),
+                n if n == interval + 1 => Some(1),
+                n if n == 2 * interval + 1 => Some(0),
+                _ => None,
+            };
+            assert_eq!(w.crews.leaving.map(|(r, _)| r), expected);
+        }
     }
 
     #[test]

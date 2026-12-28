@@ -1,6 +1,6 @@
 # Rival crews
 
-Start in a region, take the trail and come home once. Open **U** to check the field's crews. Look for a party heading for the gate and follow the same leader on the next visit. The field needs a reachable burial and enough room for the party. A crew committed to a maze keeps that destination.
+Start in a region, take the trail and come home once. Open **U** to check the field's crews. Look for a party heading for the gate and follow the same leader on the next visit. The field needs a reachable burial and enough room for the party. Crews rotate on alternate returns to the field's camp, starting with the first. A crew committed to a maze keeps that destination.
 
 | Study | Question | What to try |
 | --- | --- | --- |

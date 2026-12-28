@@ -46,6 +46,17 @@ The camp's departing crew gets a second check at the trail. They need enough mem
 
 ## Repeatable checks
 
+The campaign comparison uses the unmodified release test in [campaign.rs](../../rust/dungeon_core/tests/campaign.rs). It sends a Warrior and a Knight on 25 trips apiece across the same six seeds. The death ceiling is 75 in 300. The near-ring haul must have a median of 150–400 silver and the median cost must stay at or below 60.
+
+| Shared departures | Deaths in 300 | Median haul | Median cost |
+| --- | ---: | ---: | ---: |
+| [Before this change](https://github.com/Shemayone/Dungeon-Blade-Reforged/actions/runs/52298945907) | 61 | 160 | 26 |
+| [Every trip with a fresh mood roll](https://github.com/Shemayone/Dungeon-Blade-Reforged/actions/runs/52313383683) | 79 | 164 | 26 |
+| Every trip with a camp truce | 73 | 148 | 26 |
+| Alternate returns with a camp truce | 71 | 181 | 26 |
+
+These are whole-campaign results. A different early encounter changes later routes and rolls. The truce fixes the risk of a sudden attack on departure. Rotating the crews on alternate returns leaves a trip between shared departures for a solo dig. The first return still introduces a crew. The timing is set by `departure_interval` in [crews.ron](../../data/crews.ron).
+
 Run `cargo test -p dungeon_core --lib procession::tests`. The little fixture puts a wall of pillars across the moor and a shut door before a coffin. It traces **every member** down and up, checks their last position at the trail, compares the events after reloading mid-dig and counts a partial haul once. Separate tests check a locked door, hidden burial, missing stair, occupied landing, an early withdrawal and a rout.
 
 The seed 7 test checks the ten available places and a real generated target on level one. It drives just the crew's peaceful actions to isolate pathfinding from combat and other diggers. The smaller fixture uses the ordinary turn scheduler. Neither check estimates the odds of a crew surviving a contested dig.

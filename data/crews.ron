@@ -16,4 +16,6 @@
     from: (100, 82),
     spacing: 3,
     pace: 2,
+    // Let another trip pass while the crew provisions and sorts its finds.
+    departure_interval: 2,
 )
