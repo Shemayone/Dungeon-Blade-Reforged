@@ -16,6 +16,6 @@ Each study connects outside references to a decision in this game, gives repeata
 
 [On the camp road](../play/crew-camp.png) · [Meeting the same leader](../play/crew-leader.png) · [The terms](../play/crew-terms.png)
 
-These captures come from the Godot `wanderers` scenario. The script advances the clock, positions the player and sets a friendly mood to make the offer reproducible. It takes the trail, uses the numbered conversation and checks that the signed party moves. The Rust simulations cover the rest of the route, interruptions, the lift, dividing the goods, a later encounter and save recovery.
+These captures come from the Godot `wanderers` scenario. The script advances the clock, positions the player and hails the departing party with its actual standing. It takes the trail, uses the numbered conversation and checks that the signed party moves. The Rust simulations cover the rest of the route, interruptions, the lift, dividing the goods, a later encounter and save recovery.
 
 Run the five studies' core tests with `cargo test -p dungeon_core --lib -- crews::tests procession::tests territory::tests compact::tests`. For compatibility run `cargo test -p dungeon_core --test saves` and `cargo test -p dungeon_core --lib version_94`.

@@ -447,6 +447,24 @@ impl World {
         (self.regard(g) + self.crew_regard(g)).clamp(-REPUTE_MAX, REPUTE_MAX)
     }
 
+    /// A crew leaving by the same gate knows the looter. An old score
+    /// or a bad reputation can still provoke an ordinary encounter.
+    pub(crate) fn share_the_trail(&mut self, g: usize) {
+        use crate::faction::{Mood, Standing};
+        if self.crew_regard(g) < 0 || self.crew_reaction(g) < 0 {
+            return;
+        }
+        let friend = self.crew_regard(g) >= i32::from(RULES.trusted);
+        let gang = &mut self.gangs[g];
+        gang.standing = if friend {
+            Standing::Friends
+        } else {
+            Standing::Truce
+        };
+        gang.mood = Some(if friend { Mood::Friendly } else { Mood::Wary });
+        gang.read = true;
+    }
+
     pub(crate) fn crew_greeting(&self, g: usize, line: &str) -> String {
         match self
             .crew_member(g, self.gangs[g].leader)
@@ -994,7 +1012,6 @@ impl World {
         let id = self.gangs[g].leader;
         let mut events = Vec::new();
         if step == "greet" {
-            self.set_gang_mood(g, crate::Mood::Friendly);
             self.hail(id, &mut events);
         }
         let at = self.actor(id).pos;

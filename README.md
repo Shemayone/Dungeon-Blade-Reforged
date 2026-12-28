@@ -157,7 +157,7 @@ Noise, looting and damage raise **Cairn disturbance**. Each cairn remembers its 
 
 Ask the alehouse keeper, passing burglars or a peaceful crew about other expeditions. Use **U** to check their latest stories. A crew preparing for the maze names its destination. Watch for [their lantern at the trailhead](docs/play/rival-expedition.png) on the way out. You can follow them across the moor and down the stairs, stop them to talk or fight, or get to the room first to spoil their dig. A hasty retreat can leave coins and tools behind.
 
-After your first trip home, look for a [crew leaving camp](docs/play/crew-camp.png). The journal (**U**) lists who carries the lantern, who fell and what the survivors remember. Helping a digger can pay off later if they take charge. Breaking a truce can leave you facing a grudge on the next trip.
+After your first trip home, look for a [crew leaving camp](docs/play/crew-camp.png). The journal (**U**) lists who carries the lantern, who fell and what the survivors remember. Diggers taking the same trail start at peace unless their leader holds a grudge or thinks poorly of you. Helping a digger can pay off later if they take charge.
 
 At peace with a crew, choose [**Talk about this dig**](docs/play/crew-terms.png). Walk through their cairn freely. If they see you trying to open a grave, heed the warning or expect a fight. You can buy the claim, try to talk them out of it or agree to work together. Take **40%** of the ordinary finds or bargain once for **60%** and risk getting **25%**. Follow them to the same lid and stand beside it. The work goes faster together, but a trap can still catch you. Your share waits at the grave. Pick it up before leaving.
 

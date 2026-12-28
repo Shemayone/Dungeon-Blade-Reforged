@@ -329,6 +329,7 @@ impl World {
             .collect();
         let g = self.form_looters(&members, Some(r)).expect("a full crew");
         self.gangs[g].goal = Some(goal);
+        self.share_the_trail(g);
         let trip = Outing {
             rival: r,
             gang: g,
@@ -710,6 +711,49 @@ mod tests {
         assert!(!w.start_procession(r, &mut events));
         w.gangs[g].standing = Standing::Friends;
         g
+    }
+
+    #[test]
+    fn camp_road_truce_allows_passage_but_a_betrayal_survives_the_return() {
+        use crate::faction::Approach;
+        let (mut w, _, tomb) = pitch();
+        let mut events = Vec::new();
+        assert!(w.start_procession(0, &mut events));
+        let g = w.crews.march.0.unwrap().gang;
+        let id = w.gangs[g].leader;
+        assert_eq!(w.standing(g), Standing::Truce);
+        assert!(w.hail(id, &mut events));
+        let offers = w.parley_offers();
+        assert!(!offers.iter().any(|o| o.approach == Approach::Pay));
+        assert!(offers
+            .iter()
+            .any(|o| o.approach == Approach::Compact(g, tomb)));
+        let coins = w.purse();
+        w.player_parley(Approach::Leave, &mut events);
+        assert_eq!(w.purse(), coins);
+        assert_eq!(w.standing(g), Standing::Truce);
+        w.gang_struck(id, &mut events);
+        assert_eq!(w.standing(g), Standing::Foes);
+        w.finish_procession(&mut events);
+        // Even a better reputation elsewhere cannot erase a personal grudge.
+        w.repute = 3;
+        assert!(w.start_procession(0, &mut events));
+        let second = w.crews.march.0.unwrap().gang;
+        assert_eq!(w.standing(second), Standing::Unmet);
+        assert!(w.crew_regard(second) < 0);
+    }
+
+    #[test]
+    fn a_rescued_leader_sets_out_as_a_friend() {
+        let (mut w, _, _) = pitch();
+        let mut events = Vec::new();
+        assert!(w.start_procession(0, &mut events));
+        let g = w.crews.march.0.unwrap().gang;
+        w.crew_rescued(g, w.gangs[g].leader, &mut events);
+        w.finish_procession(&mut events);
+        assert!(w.start_procession(0, &mut events));
+        let next = w.crews.march.0.unwrap().gang;
+        assert_eq!(w.standing(next), Standing::Friends);
     }
 
     #[test]

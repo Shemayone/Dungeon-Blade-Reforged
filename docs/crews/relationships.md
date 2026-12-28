@@ -22,7 +22,13 @@ I enumerated all 100 opening rolls at neutral general reputation. Each cell is a
 | 0 | 15 | 25 | 40 | 5 | 15 |
 | +2 | 0 | 20 | 40 | 5 | 35 |
 
-A grudge still allows a wary opening in 40 cases. A friend can still want money. This small experiment also exposes a cost. A strong grudge can remove the desperate opening that allows treatment. Test whether a player can repair that relationship through rescue, tolls or joint work. These are first meetings on later outings. An existing fight or truce keeps its standing.
+A grudge still allows a wary opening in 40 cases. A friend encountered independently can still want money. This small experiment also exposes a cost. A strong grudge can remove the desperate opening that allows treatment. Test whether a player can repair that relationship through rescue, tolls or joint work. The table applies when a party has to decide its mood. An existing fight or truce keeps its standing.
+
+## Leaving by the same gate
+
+The [first campaign run](https://github.com/Shemayone/Dungeon-Blade-Reforged/actions/runs/52313383683) recorded 79 deaths in 300 trips, over the established limit of 75. Twelve deaths named rival looters or their leader. The previous [campaign on main](https://github.com/Shemayone/Dungeon-Blade-Reforged/actions/runs/52298945907) recorded 61 deaths. The counts alone cannot isolate every cause. Tracing the meeting rules showed that even walking into a member while leaving the gate could trigger a hostile roll or a toll.
+
+Camp crews setting out alongside the player now begin at truce. A leader with at least two points of personal trust starts as a friend. A personal grudge or a negative combined reputation keeps the ordinary mood roll. Independent bands and maze expeditions still use their own meeting rules. A truce gives neither side the other's treasure. A witnessed violation or outright attack can still end the peace.
 
 ## Verification and player trial
 
