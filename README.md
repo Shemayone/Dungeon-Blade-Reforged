@@ -8,22 +8,28 @@ A remake of [Dungeon Blade](https://github.com/Shemayone/Dungeon-Blade-old-GML-p
 
 ## Playing
 
-**[What’s new in 0.84](tools/release/notes/v0.84.md)** — Ride to camp with Radnar, meet the adventurers working the first cairn field and find your way home from any mound.
+**[What’s new in 0.85](tools/release/notes/v0.85.md)** — Look for a second stair in the first cairn field. Below it lie narrow stone bridges and trapped vaults. The **New** art style adds [17 portraits](docs/play/country-portraits-heroic.png) to match your looter. Both styles share [20 redrawn outdoor props](docs/play/outdoor-props.png) around the Grubstake, the homesteads and Ashlode.
 
-Download the latest build from [Releases](https://github.com/Shemayone/Dungeon-Blade-Reforged/releases). Extract the whole ZIP and start `DungeonBlade.exe` on Windows or `./DungeonBlade.x86_64` on Linux. Keep the other files beside it. The archive includes `PLAYING.txt` with the first steps and save locations.
+Download 0.85 for [Windows](https://github.com/Shemayone/Dungeon-Blade-Reforged/releases/download/v0.85/DungeonBlade-v0.85-windows.zip) or [Linux](https://github.com/Shemayone/Dungeon-Blade-Reforged/releases/download/v0.85/DungeonBlade-v0.85-linux.zip). Extract the whole ZIP and start `DungeonBlade.exe` on Windows or `./DungeonBlade.x86_64` on Linux. Keep the other files beside it. The archive includes `PLAYING.txt` with the first steps and save locations.
 
 The Windows build is unsigned, so Windows may show an unknown publisher warning.
 
 The game starts fullscreen on first launch. Choose a window size under **Options** to keep it for later launches. When reporting a bug, include the version and short Git hash shown below the title.
 
-**Upgrading? Back up the entire save folder first.** Version 0.84 loads saves from format 48 onward. It writes format **94** to remember the new country map lesson. Older builds cannot read the updated save. **Continue** resumes your living looter without replaying the cart ride.
+**Upgrading?** Quit the game and copy the entire `Dungeon Blade` folder below to a safe place. Version 0.85 loads saves from format 48 onward and uses the same save format as 0.84 (**94**). Use your backup if you go back to 0.83 or earlier.
 
-The game saves as you play, when you open the menu and when you quit. You have one living looter at a time. Saves and settings share a folder.
+The game saves as you play, when you open the menu and when you quit. Each world has one living looter at a time. **Continue** resumes your looter without replaying the cart ride. Existing maps keep their layouts. The new stairs appear when the game generates a fresh first field.
 
-| Platform | Save folder |
+| Platform | Game data folder |
 | --- | --- |
 | Windows | `%APPDATA%\Godot\app_userdata\Dungeon Blade\` |
 | Linux | `~/.local/share/godot/app_userdata/Dungeon Blade/` |
+
+**Try a fresh world and keep your old one.** After a death, a new looter inherits the same world. To explore the new lower halls separately, follow these steps after making your backup.
+
+1. With the game closed, rename the `save` subfolder inside `Dungeon Blade` to an unused name such as `save-original`.
+2. Launch 0.85 and choose **New looter**. Click **Quick start** or make your own character and click **Begin**.
+3. To return to your original world, quit, rename the new `save` folder to `save-0.85` and rename `save-original` back to `save`. Keep the two folders separate.
 
 ## Starting a looter
 
@@ -137,7 +143,9 @@ Stand beside any face of a buried mound and press **W**, then a direction, or ri
 
 Even a plundered cairn can hide a loose stone, a plastered niche or a secret door. Walk within two tiles of a visible wall for one chance to spot it. Look for a direction in the log and [gold corners on the tile](docs/play/passing-glance.png). Step beside it and press **X** or click to open it. If you suspect you missed something, bring a light and press **E** to search. Behind a secret door, watch for a guard and check the coffin lid for traps.
 
-On the first field, a few cairns have a second stair. Follow it to older halls and side chambers. Search the floor before you approach a grave. Where a narrow stone bridge crosses a pit, **S** lets you sneak across without a balance check. Return by the same stair. Both floors share the cairn’s disturbance.
+**Lower cairns.** A few cairns on the first field have a second stair. Step onto it or press `>` beside it to descend into [older halls and side chambers](docs/play/first-field-lower-cairns.png). Light a torch with **L** and press **E** to search for floor traps before approaching a grave. Return up the same stair with `<`. Both floors share the cairn’s disturbance.
+
+At a [stone bridge over a pit](docs/play/lower-cairn-bridge.png), lighten your pack until you’re unburdened, then press **S** to sneak across without a balance check. Press **S** again to walk normally. If you fall, move towards a clear stretch of bridge or bank to climb out. Carrying a rope saves you a hard **Dodge** check.
 
 Noise, looting and damage raise **Cairn disturbance**. Each cairn remembers its score. Every ten turns inside, a bone-walker may claw up from the floor or a ghost may appear. The higher the score, the greater the risk. In tier 1 and 2 crypts, each ghost has a 98% chance to be a poltergeist and a 2% chance to be a mourning shade. Poltergeists hurl loose goods, stones and bones. Each throw raises Dread. Break their line of sight or wait for them to fade. Pick up any thrown treasure at your feet.
 
