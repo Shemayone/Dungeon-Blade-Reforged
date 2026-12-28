@@ -9,6 +9,7 @@ use serde::Deserialize;
 
 use crate::action::{Action, ItemDest};
 use crate::camp::Prop;
+use crate::carry::{Burden, PickupLoad};
 use crate::check;
 use crate::container::ContainerId;
 use crate::entity::{EquipSlot, ItemId, ItemKind, ItemLocation, OpenState, StructureKind};
@@ -36,6 +37,7 @@ pub struct MenuWords {
     turn: String,
     drop: String,
     examine: String,
+    load: LoadWords,
     light: String,
     light_note: String,
     snuff: String,
@@ -62,6 +64,31 @@ pub struct MenuWords {
     pub water: String,
     pub ground: String,
     pub nothing: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LoadWords {
+    line: String,
+    now: String,
+    take: String,
+    all: String,
+    bag: String,
+    sack: String,
+    belt: String,
+    equip: String,
+    drop: String,
+    partial: String,
+    intact: String,
+    estimate: String,
+    no_room: String,
+    easy: String,
+    slow: String,
+    haul: String,
+    pinned: String,
+    agility: String,
+    steady: String,
+    check: String,
 }
 
 static WORDS: LazyLock<MenuWords> = LazyLock::new(|| {
@@ -298,12 +325,195 @@ impl World {
         MenuLine::new(job, note, false, Action::Treat)
     }
 
+    /// Only the effect of this load on foot. Wounds, terrain and gait can
+    /// also change step time. Never promise that a bridge is safe to run on.
+    fn load_line(&self, when: &str, load: u32) -> String {
+        let t = &WORDS.load;
+        let band = self.burden_at(load);
+        let agility = match band.penalty() {
+            0 => String::new(),
+            penalty => t.agility.replace("{n}", &penalty.to_string()),
+        };
+        let pace = match band {
+            Burden::Unburdened => &t.easy,
+            Burden::Burdened => &t.slow,
+            Burden::Overloaded => &t.haul,
+            Burden::Pinned => &t.pinned,
+        }
+        .replace("{extra}", &(band.step_percent() - 100).to_string());
+        let crossing = if band == Burden::Pinned {
+            ""
+        } else if band.can_creep_stone() {
+            &t.steady
+        } else {
+            &t.check
+        };
+        let weight = |n: u32| (f64::from(n) / 10.).to_string();
+        t.line
+            .replace("{when}", when)
+            .replace("{weight}", &weight(load))
+            .replace("{limit}", &weight(self.carry_limit()))
+            .replace("{band}", band.name())
+            .replace("{pace}", &pace)
+            .replace("{agility}", &agility)
+            .replace("{bridge}", crossing)
+            .trim_end()
+            .to_owned()
+    }
+
+    pub fn current_load_note(&self) -> String {
+        self.load_line(&WORDS.load.now, self.carried_weight())
+    }
+
+    fn pickup_note(&self, when: &str, projection: PickupLoad) -> String {
+        let t = &WORDS.load;
+        let Some(weight) = projection.weight else {
+            return t.no_room.replace("{when}", when);
+        };
+        let mut when = when.to_string();
+        if projection.partial {
+            when = t.partial.replace("{when}", &when);
+        }
+        if projection.fragile {
+            when = t.intact.replace("{when}", &when);
+        }
+        if projection.may_identify {
+            when = t.estimate.replace("{when}", &when);
+        }
+        self.load_line(&when, weight)
+    }
+
+    /// The right-click menu only supplies items already offered by
+    /// interactions_at. The ground command takes the topmost item first.
+    pub fn ground_pickup_note(
+        &self,
+        target: InteractionTarget,
+        action: Interaction,
+    ) -> Option<String> {
+        let t = &WORDS.load;
+        match (target, action) {
+            (InteractionTarget::Item(id), Interaction::Take)
+                if matches!(self.item(id).location, ItemLocation::Ground(_))
+                    && self.item_in_reach(id) =>
+            {
+                if self.item(id).kind == ItemKind::BurialCup {
+                    return Some(crate::elven::line("full").into());
+                }
+                Some(self.pickup_note(
+                    &t.take,
+                    self.pickup_load(&[id], &self.carried_storages(), None, false),
+                ))
+            }
+            (InteractionTarget::ItemsAt(pos), Interaction::TakeAll) => {
+                let cell = self.levels.get(pos.level)?.cell(pos.x, pos.y)?;
+                let ids: Vec<_> = cell.items.iter().rev().copied().collect();
+                if !self.item_in_reach(*ids.first()?) {
+                    return None;
+                }
+                Some(self.pickup_note(
+                    &t.all,
+                    self.pickup_load(&ids, &self.carried_storages(), None, true),
+                ))
+            }
+            _ => None,
+        }
+    }
+
+    /// The pack's Take all command transfers the open grid in order, or
+    /// the ground from the bottom up, into the bag alone.
+    pub fn pack_pickups(&self, storage: Option<ContainerId>) -> Vec<ItemId> {
+        match storage {
+            Some(c) => self
+                .container(c)
+                .items()
+                .into_iter()
+                .map(|(i, _, _)| i)
+                .collect(),
+            None => {
+                let here = self.player().pos;
+                self.current_level()
+                    .cell(here.x, here.y)
+                    .map(|cell| cell.items.clone())
+                    .unwrap_or_default()
+            }
+        }
+    }
+
+    /// An urn in hand counts towards the load, even though automatic
+    /// pickups never try to fill it. This also covers nested containers.
+    fn carrying_container(&self, c: ContainerId) -> bool {
+        c == self.belt()
+            || self
+                .carried_items()
+                .into_iter()
+                .any(|id| self.is_inside_own_storage(id, c))
+    }
+
+    pub fn pack_all_note(&self, storage: Option<ContainerId>) -> Option<String> {
+        let bag = self.player_bag()?;
+        if storage.is_some_and(|c| !self.storage_in_reach(c) || self.carrying_container(c)) {
+            return None;
+        }
+        let ids = self.pack_pickups(storage);
+        if ids.is_empty() || (storage.is_none() && !self.item_in_reach(ids[0])) {
+            return None;
+        }
+        Some(self.pickup_note(&WORDS.load.all, self.pickup_load(&ids, &[bag], None, false)))
+    }
+
+    /// Placement and removal are useful forecasts. Reordering the pack
+    /// adds no weight. Do not guess where a displaced piece will end up.
+    pub fn move_load_note(&self, id: ItemId, dest: ItemDest) -> Option<String> {
+        let item = self.item(id);
+        if item.kind == ItemKind::BurialCup || !self.item_in_reach(id) {
+            return None;
+        }
+        let t = &WORDS.load;
+        let carried = match item.location {
+            ItemLocation::Equipped(_) => true,
+            ItemLocation::Container(c) => self.carrying_container(c),
+            _ => false,
+        };
+        match dest {
+            ItemDest::Ground if carried => {
+                Some(self.load_line(&t.drop, self.carried_weight() - self.loaded_weight(id)))
+            }
+            ItemDest::Container(c, at) if !carried && self.carried_storages().contains(&c) => {
+                let when = if c == self.belt() {
+                    &t.belt
+                } else if Some(c) == self.player_bag() {
+                    &t.bag
+                } else {
+                    &t.sack
+                };
+                Some(self.pickup_note(when, self.pickup_load(&[id], &[c], at, false)))
+            }
+            ItemDest::Equip(slot)
+                if !carried
+                    && item.kind.equip_slots().contains(&slot)
+                    && self.player().equipment[slot.index()].is_none() =>
+            {
+                Some(self.load_line(&t.equip, self.carried_weight() + self.loaded_weight(id)))
+            }
+            _ => None,
+        }
+    }
+
     /// Where a thing in reach can be put.
     fn places_for(&self, id: ItemId, beside: Option<ContainerId>, lines: &mut Vec<MenuLine>) {
         let t = &*WORDS;
         let item = self.item(id);
         let at = item.location;
         let mut put = |label: String, note: &str, live: bool, dest: ItemDest| {
+            let mut note = note.to_owned();
+            if live {
+                if let Some(load) = self.move_load_note(id, dest) {
+                    if !note.is_empty() {
+                        note.push(' ');
+                    }
+                    note.push_str(&load);
+                }
+            }
             lines.push(MenuLine::new(label, note, live, Action::MoveItem(id, dest)));
         };
         for &slot in item.kind.equip_slots() {
@@ -607,6 +817,125 @@ mod tests {
         let had = w.bandages().len();
         w.perform(ready.act);
         assert!(w.bandages().len() < had);
+    }
+
+    #[test]
+    fn a_closed_chest_gives_nothing_away_and_a_visible_item_matches_the_pack() {
+        let mut w = field();
+        let chest = w.spawn_structure(StructureKind::Chest, w.player().pos.offset(1, 0));
+        let c = w.structure(chest).container.unwrap();
+        let id = w
+            .spawn_item(ItemKind::Axe, ItemLocation::Container(c))
+            .unwrap();
+        let dest = ItemDest::Container(w.player_bag().unwrap(), None);
+        assert!(w.pack_all_note(Some(c)).is_none());
+        assert!(w.move_load_note(id, dest).is_none());
+        w.structures[chest.0 as usize].state = OpenState::Open;
+        let before = w.time();
+        let preview = w.move_load_note(id, dest).unwrap();
+        let put = line(&w.item_menu(id, Some(c)), Action::MoveItem(id, dest));
+        assert_eq!(put.note, preview);
+        assert!(put.live && put.note.contains("stone bridge"));
+        assert_eq!(
+            w.pack_all_note(Some(c)).unwrap(),
+            preview.replace("In bag", "Take all")
+        );
+        assert_eq!(w.time(), before);
+        w.perform(put.act);
+        assert_eq!(preview.replace("In bag", "Now"), w.current_load_note());
+        assert!(w.move_load_note(id, dest).is_none(), "already carried");
+        assert!(w.pack_all_note(Some(c)).is_none());
+    }
+
+    #[test]
+    fn an_urn_and_its_contents_are_counted_once() {
+        let mut w = field();
+        let here = w.player().pos;
+        let urn = w
+            .spawn_item(ItemKind::Urn, ItemLocation::Ground(here))
+            .unwrap();
+        let inside = w.item(urn).container.unwrap();
+        let item = w
+            .spawn_item(ItemKind::Axe, ItemLocation::Container(inside))
+            .unwrap();
+        let equip = ItemDest::Equip(EquipSlot::OffHand);
+        let note = w.move_load_note(urn, equip).unwrap();
+        w.perform(Action::MoveItem(urn, equip));
+        assert_eq!(note.replace("Equipped", "Now"), w.current_load_note());
+        assert!(w.pack_all_note(Some(inside)).is_none());
+        assert!(w
+            .move_load_note(item, ItemDest::Container(w.player_bag().unwrap(), None))
+            .is_none());
+    }
+
+    #[test]
+    fn taking_a_fragile_pile_is_conditional_but_packing_one_item_is_not() {
+        let mut w = field();
+        let here = w.player().pos;
+        let id = w
+            .spawn_item(ItemKind::Amphora, ItemLocation::Ground(here))
+            .unwrap();
+        w.spawn_item(ItemKind::Ring, ItemLocation::Ground(here))
+            .unwrap();
+        let all = w
+            .ground_pickup_note(InteractionTarget::ItemsAt(here), Interaction::TakeAll)
+            .unwrap();
+        assert!(all.contains("if intact"));
+        let one = w
+            .ground_pickup_note(InteractionTarget::Item(id), Interaction::Take)
+            .unwrap();
+        assert!(!one.contains("if intact"));
+        assert!(!w.pack_all_note(None).unwrap().contains("if intact"));
+        assert!(w
+            .ground_pickup_note(InteractionTarget::Item(id), Interaction::Examine)
+            .is_none());
+        assert!(w.take(id).1);
+        assert_eq!(one.replace("Take", "Now"), w.current_load_note());
+    }
+
+    #[test]
+    fn a_lore_roll_between_transfers_can_change_how_many_cells_the_gems_need() {
+        let mut w = field();
+        let chest = w.spawn_structure(StructureKind::Chest, w.player().pos.offset(1, 0));
+        w.structures[chest.0 as usize].state = OpenState::Open;
+        let c = w.structure(chest).container.unwrap();
+        let mut stone = || {
+            w.put(
+                crate::Find {
+                    gem: Some(crate::entity::GemKind::Amber),
+                    ..crate::Find::plain(ItemKind::Gem)
+                },
+                ItemLocation::Container(c),
+            )
+            .unwrap()
+        };
+        let (a, b) = (stone(), stone());
+        w.spawn_item(ItemKind::Axe, ItemLocation::Container(c))
+            .unwrap();
+        assert!(w.stacks_with(a, b));
+        let before = postcard::to_allocvec(&w).unwrap();
+        assert!(w.pack_all_note(Some(c)).unwrap().contains("est."));
+        assert_eq!(postcard::to_allocvec(&w).unwrap(), before);
+        w.items[a.0 as usize].identified = true;
+        assert!(!w.stacks_with(a, b));
+        w.items[b.0 as usize].studied = true;
+        assert!(!w.pack_all_note(Some(c)).unwrap().contains("est."));
+    }
+
+    #[test]
+    fn load_words_follow_the_rules_up_to_a_standstill() {
+        let w = field();
+        let limit = w.carry_limit();
+        let at = |load| w.load_line("Now", load);
+        assert!(at(limit).contains("without a roll"));
+        assert!(!at(limit).contains("Agility"));
+        assert!(at(limit + 1).contains("Roll to sneak"));
+        assert!(at(limit + 1).contains("+50%"));
+        assert!(at(limit + 1).contains("Agility rolls -2"));
+        assert!(at(2 * limit).contains("+100%, costs stamina"));
+        assert!(at(2 * limit).contains("Agility rolls -4"));
+        assert!(at(2 * limit + 1).contains("cannot step"));
+        assert!(!at(2 * limit + 1).contains("bridge"));
     }
 
     #[test]

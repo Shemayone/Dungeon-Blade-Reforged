@@ -78,6 +78,8 @@ struct Round {
 struct Rules {
     every: usize,
     first_limit: usize,
+    lead_after: usize,
+    lead_paces: u32,
     trail: Vec<(i32, i32)>,
     barrow: Vec<(i32, i32)>,
     hours: (u64, u64),
@@ -118,6 +120,8 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| {
                 || r.every == 0
                 || r.first_limit > crate::burglars::STARTER_NAMES.len()
                 || r.first_limit < 3
+                || r.lead_after == 0
+                || r.lead_paces == 0
                 || r.openers > (r.first_limit - 3) / 2
                 || r.pits == 0
                 || r.probe == 0
@@ -182,7 +186,17 @@ struct Looks {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct DeeperWords {
+    ask: String,
+    near: String,
+    probe: String,
+    word: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Words {
+    deeper: DeeperWords,
     work: HashMap<Activity, Work>,
     dig: DigWords,
     open: String,
@@ -1228,6 +1242,74 @@ impl World {
         WORDS.work.get(&w.activity).map(|_| WORDS.out.as_str())
     }
 
+    /// Ask about the field only after exploring several different upper
+    /// crypts. Seeing the mounds on the surface does not count. Old saves
+    /// may have the camp at level 2 instead of a lower floor.
+    fn deeper_mouth(&self, speaker: &CampWalker) -> Option<GridPos> {
+        if speaker.pos.level != SURFACE
+            || !self.starter_field()
+            || !self.is_lower_cairn_level(CRYPTS + 1)
+        {
+            return None;
+        }
+        first_field_member(speaker.route)?;
+        let upper = &self.levels[CRYPTS];
+        let lower = &self.levels[CRYPTS + 1];
+        if self
+            .mounds()
+            .iter()
+            .filter(|(p, _)| upper.is_remembered(p.x, p.y))
+            .take(RULES.lead_after)
+            .count()
+            < RULES.lead_after
+        {
+            return None;
+        }
+        // Consult paired stairs, not the maze rumour table. Never reveal
+        // tiles, move a marker, roll dice or change a worker's plans.
+        crate::validate::ways_down(self)
+            .into_iter()
+            .filter_map(|(x, y)| {
+                let zone = upper.zone(x, y);
+                let mound = usize::from(zone.checked_sub(1)?);
+                let mouth = self.mounds().get(mound)?.0;
+                (lower.tile(x, y) == Tile::StairsUp
+                    && lower.zone(x, y) == zone
+                    && !upper.is_remembered(x, y)
+                    && !lower.is_remembered(x, y)
+                    && !self.keeper_sealed(mound))
+                .then_some(mouth)
+            })
+            .min_by_key(|mouth| mouth.distance(speaker.pos))
+    }
+
+    pub(crate) fn deeper_question(&self, speaker: &CampWalker) -> Option<&'static str> {
+        self.deeper_mouth(speaker)
+            .map(|_| WORDS.deeper.ask.as_str())
+    }
+
+    pub(crate) fn deeper_answer(&self, speaker: &CampWalker) -> Option<String> {
+        let mouth = self.deeper_mouth(speaker)?;
+        let from = speaker.pos;
+        let distance = from.distance(mouth);
+        let step = RULES.lead_paces;
+        let t = &WORDS.deeper;
+        if distance <= step {
+            return Some(t.near.clone());
+        }
+        let way = crate::camp::compass(mouth.x - from.x, mouth.y - from.y);
+        let paces = ((distance + step / 2) / step) * step;
+        let text = if matches!(speaker.activity, Activity::Probe | Activity::Dig) {
+            &t.probe
+        } else {
+            &t.word
+        };
+        Some(
+            text.replace("{way}", way)
+                .replace("{paces}", &paces.to_string()),
+        )
+    }
+
     /// What the looter can ask somebody about the work in hand.
     pub(crate) fn work_question(&self, w: &CampWalker) -> Option<&'static str> {
         WORDS.work.get(&w.activity).map(|work| work.ask.as_str())
@@ -1396,6 +1478,13 @@ impl World {
     /// and "still" kills whatever lives under it. Tells who is in sight
     /// and what they have dug.
     pub fn qa_wanderers(&mut self, what: &str) -> String {
+        // Simulate the remembered upper landings without revealing any
+        // lower stairs. The scripted run then uses the real dialogue.
+        if what == "landings" && self.starter_field() {
+            for &(mouth, _) in self.mounds.iter().take(RULES.lead_after) {
+                self.levels[CRYPTS].remember_at(mouth.x, mouth.y);
+            }
+        }
         let before = self.turn();
         let mut events = Vec::new();
         if let Some(t) = what.strip_prefix("at ").and_then(|t| t.parse::<u64>().ok()) {
@@ -1794,6 +1883,111 @@ mod tests {
         let other = w.plan(lane, Trade::Dig, ground, 0);
         assert!(other.legs.iter().all(|l| l.does != Activity::Probe));
         assert_eq!(other.pits[0].from + RULES.probe, pit.from);
+    }
+
+    #[test]
+    fn a_named_digger_gives_a_true_optional_lead_without_revealing_the_map() {
+        use crate::conversations::{Speaker, Subject};
+        use crate::dialogue::Topic;
+        let mut w = field();
+        w.qa_wanderers("to probe");
+        let speaker = w
+            .walkers()
+            .into_iter()
+            .find(|a| a.activity == Activity::Probe && w.player().pos.is_adjacent(a.pos))
+            .expect("a named digger by the player");
+        let who = Speaker::Walker(speaker.pos);
+        let topic = Subject::DeeperCairn(speaker.route);
+        for i in 0..RULES.lead_after {
+            assert!(w.deeper_question(&speaker).is_none());
+            assert!(w.visit(who, &topic).is_none());
+            let p = w.mounds[i].0;
+            w.levels[CRYPTS].remember_at(p.x, p.y);
+        }
+        let before = postcard::to_allocvec(&w).unwrap();
+        let page = w.visit(who, &Subject::More).unwrap();
+        let ask = page
+            .replies
+            .iter()
+            .find(|r| r.words == WORDS.deeper.ask)
+            .unwrap();
+        assert_eq!(ask.next, Next::Page(Topic::Visit(who, topic.clone())));
+        assert!(page
+            .replies
+            .iter()
+            .any(|r| matches!(r.next, Next::Page(Topic::Visit(_, Subject::Work)))));
+        let answer = w.visit(who, &topic).unwrap();
+        let target = w.deeper_mouth(&speaker).unwrap();
+        let from = speaker.pos;
+        let d = from.distance(target);
+        assert!(answer.line.contains("second stair") && !answer.line.contains('{'));
+        if d > RULES.lead_paces {
+            assert!(answer
+                .line
+                .contains(crate::camp::compass(target.x - from.x, target.y - from.y)));
+            let stated = answer
+                .line
+                .split_whitespace()
+                .find_map(|s| s.parse::<u32>().ok())
+                .unwrap();
+            assert!(stated.abs_diff(d) <= RULES.lead_paces / 2);
+        }
+        assert_eq!(w.visit(who, &topic).unwrap().line, answer.line);
+        assert!(w
+            .visit(who, &Subject::DeeperCairn(speaker.route + 1))
+            .is_none());
+        assert!(w
+            .visit(Speaker::Trader(crate::Trader::Keeper), &topic)
+            .is_none());
+        assert_eq!(postcard::to_allocvec(&w).unwrap(), before);
+
+        let mut near = speaker;
+        near.pos = target;
+        assert_eq!(
+            w.deeper_answer(&near).as_deref(),
+            Some(WORDS.deeper.near.as_str())
+        );
+        let m = w.mounds().iter().position(|&(p, _)| p == target).unwrap();
+        let slot = w.here_slot();
+        w.story.keepers.sealed.push((slot, m as u16));
+        assert_ne!(w.deeper_mouth(&speaker), Some(target));
+        w.story.keepers.sealed.pop();
+        let mut known = Vec::new();
+        for (x, y) in crate::validate::ways_down(&w) {
+            let zone = w.levels[CRYPTS].zone(x, y);
+            let level = if known.is_empty() { CRYPTS + 1 } else { CRYPTS };
+            w.levels[level].remember_at(x, y);
+            known.push(w.mounds[usize::from(zone - 1)].0);
+            assert!(!w.deeper_mouth(&speaker).is_some_and(|p| known.contains(&p)));
+        }
+        assert!(known.contains(&target));
+        assert!(w.visit(who, &topic).is_none());
+        assert!(w.deeper_question(&speaker).is_none());
+    }
+
+    #[test]
+    fn lower_cairn_directions_belong_only_to_the_new_first_moor() {
+        let mut w = field();
+        w.qa_wanderers("to probe");
+        w.qa_wanderers("landings");
+        let mut speaker = w
+            .walkers()
+            .into_iter()
+            .find(|a| a.activity == Activity::Probe)
+            .unwrap();
+        assert!(w.deeper_question(&speaker).is_some());
+        let route = speaker.route;
+        speaker.route = 0;
+        assert!(w.deeper_question(&speaker).is_none());
+        speaker.route = route;
+        speaker.pos.level = CRYPTS;
+        assert!(w.deeper_question(&speaker).is_none());
+        speaker.pos.level = SURFACE;
+        w.region.as_mut().unwrap().here = 1;
+        assert!(w.deeper_question(&speaker).is_none());
+        w.region.as_mut().unwrap().here = 0;
+        w.camp.level = Some(2);
+        assert!(w.deeper_question(&speaker).is_none());
     }
 
     #[test]

@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.85** follows 0.8, 0.81, 0.82, 0.83 and 0.84. The workspace version is 0.85.0 and the menu shows "Version 0.85" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 94.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1568 passing core library tests (12 ignored), the integration tests in `rust/dungeon_core/tests`, 74 front-end tests, 116 scripted Godot runs, 259 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 1586 passing core library tests (12 ignored), the integration tests in `rust/dungeon_core/tests`, 76 front-end tests, 116 scripted Godot runs, 259 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -618,6 +618,18 @@ Use `ONLY=remains` for the open graves with and without their dead, the pit grav
 **Prologue films.** `MenuUi` plays `godot/front/dunmere.ogv` on startup and offers both films under Prologue. The audience is 480×360 at 8 fps for 81 seconds. Its editable score is `music/midi/mus_dunmere.mid`. The animated tale in `godot/front/hollowmoor.ogv` is 1280×720 at 12 fps for 77 seconds. Keep the text at full resolution. The choices use `prologue` in `data/text/hints.ron`. Both films carry Vorbis sound on Voices. Verify a new Theora encode with `ffmpeg -v error -xerror -i <file> -f null -` and check playback in Godot. FFmpeg 7.1 produced clean interframes for the tale. The local 8.1 build needed independent frames (`-g 1`) for the audience.
 
 ## 12. The path a feature takes
+
+### First expedition studies and tests
+
+The five [expedition studies](docs/expeditions/README.md) include source comparisons, design choices, screenshots and player trials to run. `docs/expeditions/first-fields.csv` records 64 regions from 0.85. The sampler is in `diggers.md`. The changes use save format 94.
+
+- `hints.rs` appends LastBreath and LoadedBridge to the existing hint bits. Tests cover grabs, pits, visibility, load changes, repeated hints and the saved mask. `fight.rs` checks guarded steps with zero and one stamina and Sidestep. Keep `data/text/hints.ron`, `tutorial.ron` and `codex.ron` consistent with actual movement.
+- `wanderers.rs` and `conversations.rs` provide a read-only DeeperCairn reply. `data/field_walkers.ron` sets the number of remembered upper mouths and rounding distance. `data/text/wanderers.ron` supplies the directions. Tests cover targeting, distance, stale speakers, old maps and exclusions. The `wanderers` run uses `qa_wanderers("landings")` and selects the real reply.
+- `data/lower_cairns.ron` and `lower_cairns.rs` use + for empty bends and w for existing wings on earthen detours. Tests walk both routes, block the hall, check vault access, and compare the old rooms and random streams.
+- `carry.rs`, `world.rs`, `drop.rs` and `menu.rs` project pickups onto carried grids. Text in `data/text/menu.ron` feeds the pack and ground menus. Tests cover placement, stacks, burden, gem identification, fragile goods and carried containers. The `pack` run checks `qa_pack_load` against the drawn line in `inventory_ui.rs`.
+- `legacy.rs` builds Aftermath from fatal events. `pages.rs` draws it with the death words in `data/text/hints.ron`. `save::Header::can_continue`, `menu_ui.rs` and `game.rs` distinguish a pending rescue. Tests cover report evidence, location, inheritance and reloading. The `death`, `heir` and `options` runs inspect the report and rescue paths.
+
+### Implementation order
 
 1. The rule in a core module, its numbers in a `data/*.ron` row read through `data.rs`, its words in `data/text`.
 2. An `Action`, an `Interaction` in `interactions_at`, or a `Deal` at a trader; `perform` returns `Event`s for what happened.

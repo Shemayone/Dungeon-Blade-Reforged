@@ -342,7 +342,7 @@ impl MenuUi {
     }
 
     fn entries(&self) -> &'static [(Entry, &'static str)] {
-        if self.saved.as_ref().is_some_and(|h| h.dead_of.is_none()) {
+        if self.saved.as_ref().is_some_and(Header::can_continue) {
             &ENTRIES
         } else {
             &ENTRIES[1..]

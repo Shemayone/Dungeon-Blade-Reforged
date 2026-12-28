@@ -33,6 +33,24 @@ static func run(test: Node) -> void:
 	await test._shot("02_what_for")
 	await test._key(KEY_ESCAPE)
 
+	# A deeper lead is optional. Asking does not reveal the map or take
+	# the place of the ordinary question about work.
+	if not game.do_in_reach("Talk to") or game.reply_index("deeper cairns") >= 0:
+		return test._fail("Too soon for directions. " + game.dialogue_line())
+	await test._key(KEY_ESCAPE)
+	game.wanderers_line("landings")
+	if not game.do_in_reach("Talk to"):
+		return test._fail("The worker has moved away.")
+	var lead: int = game.reply_index("deeper cairns")
+	if lead < 0:
+		return test._fail("No deeper lead. " + game.dialogue_line())
+	game.choose_reply(lead)
+	await test.get_tree().process_frame
+	if not game.dialogue_line().contains("second stair"):
+		return test._fail("No directions to a stair. " + game.dialogue_line())
+	await test._shot("02a_deeper_cairn")
+	await test._key(KEY_ESCAPE)
+
 	# The digger sees a rich pack and calls out. Only the named piece goes.
 	game.wanderers_line("rich")
 	await test._key(KEY_KP_5)

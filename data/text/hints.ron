@@ -4,8 +4,8 @@
 // The old diggers' advice. Keep the six tip indices stable for older saves.
 //
 // `firsts` show the first time a thing happens, by id: dark, sealed,
-// fight, load, trap, wound, night, bridge, engine, glass. Plain words, no rules numbers the
-// looter cannot see.
+// fight, load, trap, wound, night, bridge, engine, glass, last_breath,
+// loaded_bridge. Plain words, no rules numbers the looter cannot see.
 //
 // {L} and the like name a key by the letter it has when nothing is
 // rebound; the game shows the key the player bound in its place.
@@ -90,11 +90,25 @@
     ),
     // The page of a looter's end, and of the end when they are spared.
     death: (
-        title: "{name} is dead", left: "Left for whoever comes next",
-        go_on: "Press Enter, and the next looter wakes in the same camp.",
-        spared_title: "{name} goes down", spared_left: "Left where they fell",
-        spared_go_on: "Press Enter: the diggers carry them back, and they wake in camp at dawn.",
-        nothing: "nothing",
+        title: "{name} is dead", left: "Left with the fallen",
+        go_on: "Enter    Make the next looter",
+        spared_title: "{name} goes down", spared_left: "Left behind",
+        spared_go_on: "Enter    Wake in your tent at dawn",
+        nothing: "nothing", more: "and {count} more",
+        failed: "Last failed check · {skill} {total} against {target}",
+        struck: "A blow left a {severity} wound to the {part}.",
+        last_hit: "While you were down · Attack {total} against Defence {defence}",
+        finished: "You were already down when the last blow landed.",
+        bleeding: "You still had an undressed serious wound to the body.",
+        condition: "At the end · {stamina} stamina left · {dread} dread",
+        camp: "In camp", gate: "At the camp gate", field: "The barrow field", wild: "Open country",
+        level: "{place} · level {level}", mound: "{place} · beneath {mound}",
+        inherits: "The next looter starts at dawn with {points} points to spend, your maps and the camp chest. The fence holds {silver} silver.",
+        spared: "You keep your skills, maps and camp chest. The fence holds {silver} silver. You wake with one dressed serious wound.",
+        recover: "Go back for the gear before a gang gets there, or try another mound. On the marked level, open the map ({M}) and press Tab to cycle through marks.",
+        recover_camp: "Look near the spot in camp for your gear, or visit the outfitter for fresh supplies.",
+        empty: "There is no gear to recover. Rest in camp or set out for another mound.",
+        pending: "{name} awaits rescue at dawn (a forgiving world)",
     ),
     divide_controls: "Choose an answer     Number or click     Up / Down and Enter",
     prologue: (
@@ -147,13 +161,15 @@
     firsts: [
         (id: "dark", text: "It is fully dark here. Without a light you see nothing and the dread grows. Light something ({L}), or get back to the open sky."),
         (id: "sealed", text: "A sealed way in. A pickaxe or a crowbar in hand opens it, given time; walking into it sets you to work. Any key stops the work."),
-        (id: "fight", text: "A fight. Strike or shoot with {F}, put weight behind a blow with {H}, hold a guard with {G}. 3 and 4 are the moves of the weapon in your hand. Stamina pays for every blow: when it is gone, step back or run."),
+        (id: "fight", text: "A fight. Strike or shoot with {F}, hit hard with {H} or guard with {G}. Use 3 and 4 for weapon moves. Keep a point of stamina to back away under guard (Shift and a step)."),
         (id: "load", text: "You are carrying too much: slower, louder, and quicker to tire. Leave something, or bank it at camp. The pack ({I}) shows what weighs most."),
         (id: "trap", text: "A trap, found. It is marked on the ground and the map. Step round it, or use what is in reach ({X}) to try to take it apart."),
         (id: "wound", text: "Untreated wounds count against every check and some bleed. Bandage a light wound to halve the time left to heal. A serious wound needs treatment ({T}) before it can mend."),
         (id: "night", text: "Night is falling on the moor. The dead are abroad. On the first field, click Country map or press < to head home. On later fields, use the signpost by the trail."),
-        (id: "bridge", text: "A way over a drop, no wider than your foot. Creep over it ({S}) and you will not slip. At a walk the first step is a risk, at a run every step is, and nobody crosses planks with a heavy load."),
+        (id: "bridge", text: "A way over a drop. Sneak ({S}) while unburdened to cross without a balance roll. Walking risks the first step, running every step. A heavy load breaks planks."),
         (id: "engine", text: "Something here still moves as its builders meant it to. What it strikes on your next step is marked in red. Watch it go, and cross behind it."),
         (id: "glass", text: "A draught, and nothing on the glass to say what it is. A right click on it in the pack ({I}) lets you drink it, smell and taste it, or throw it. The same liquid is the same potion wherever you find it, and the witch in camp can put a name to it."),
+        (id: "last_breath", text: "One stamina left. Shift and a step backs you away under guard. Spend that point and you can't run on foot. Turning your back can give a foe a free blow."),
+        (id: "loaded_bridge", text: "With this load, even sneaking onto stone risks a slip on the first step. Planks will break. Lighten your pack ({I}) until unburdened, then sneak ({S})."),
     ],
 )

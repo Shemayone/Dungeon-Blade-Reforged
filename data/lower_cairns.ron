@@ -13,20 +13,28 @@
     guards: [(BoneWalker, 75), (Shambler, 25)],
 
     // L landing, H hall, . side chamber, V vault. Join cardinal neighbours.
-    // The entire plan turns and mirrors. The rooms turn independently.
+    // The earth track uses + for empty bends and w for existing side rooms.
+    // It joins the paved way again beyond H. Turns and mirrors apply to both.
     plans: [
         [".HV", " L "],
-        [" V ", ".H.", " L "],
+        ["+V ", "wH.", "+L "],
         [" .V", " H.", " L "],
         ["  V", ".H.", " L "],
         [". V ", ".H..", " L  "],
-        [" .V", "..H", "  L"],
+        [" wV", ".wH", " +L"],
         [" V ", ".. ", ".H.", " L "],
-        [" V ", " . ", ".H.", ".L "],
+        [" V ", "+. ", "wH.", "wL "],
         ["  V ", "  . ", ".H..", " L  "],
         [" .V ", "..H.", "  L "],
-        [".V.", ".H.", " L "],
+        [".Vw", ".Hw", " L+"],
     ],
+
+    // Open two sides when joining the passages. The turn holds no loot.
+    bend: Stamp(
+        id: "lower_bend", name: "earthen passage", role: Passage,
+        ground: Earth,
+        rows: ["###", "#,#", "###"],
+    ),
 
     // Standard crypt glyphs. Each room has an odd width and height with
     // masonry at the middle of every wall. Only linked faces are opened.

@@ -4,6 +4,8 @@
 //! smashed, coffins pried, niches gone through, a necklace taken off a
 //! statue.
 
+use std::collections::BTreeMap;
+
 use crate::action::cost;
 use crate::actor::{ActorId, ActorKind};
 use crate::check::{self, Difficulty, Modifier};
@@ -51,6 +53,12 @@ impl Burden {
         }
     }
 
+    /// A careful first step on stone needs no balance check at this load.
+    /// A blow on the bridge or a change of gait can still cost a fall.
+    pub fn can_creep_stone(self) -> bool {
+        self == Self::Unburdened
+    }
+
     /// What it takes off anything done with Agility.
     pub fn penalty(self) -> i32 {
         match self {
@@ -72,6 +80,15 @@ pub const PRY_COFFIN: i32 = 6;
 pub const COFFIN_TURNS: u32 = 10;
 /// Going through one burial niche.
 pub const NICHE_TURNS: u32 = 2;
+
+/// A packing estimate, before any breakage, identification or passing time.
+/// A stack that fits without adding any weight still counts as a pickup.
+pub(crate) struct PickupLoad {
+    pub weight: Option<u32>,
+    pub partial: bool,
+    pub fragile: bool,
+    pub may_identify: bool,
+}
 
 impl World {
     // ---- weight --------------------------------------------------------
@@ -152,10 +169,14 @@ impl World {
     }
 
     pub fn burden(&self) -> Burden {
-        let (load, limit) = (self.carried_weight(), self.carry_limit());
+        self.burden_at(self.carried_weight())
+    }
+
+    pub(crate) fn burden_at(&self, load: u32) -> Burden {
+        let limit = self.carry_limit();
         if load <= limit {
             Burden::Unburdened
-        } else if load * 4 <= limit * self.burdened_quarters() {
+        } else if u64::from(load) * 4 <= u64::from(limit) * u64::from(self.burdened_quarters()) {
             Burden::Burdened
         } else if load <= limit * 2 {
             Burden::Overloaded
@@ -213,6 +234,97 @@ impl World {
             .filter_map(|i| self.item(i).container)
             .chain([self.belt])
             .collect()
+    }
+
+    /// Project external goods into carried storage, in the order the command
+    /// uses. Copy only those grids. Counts on their cells can change several
+    /// times, even for an item that started out on the floor. A partial pour
+    /// stays put when the rest of the stack has to try the next storage.
+    pub(crate) fn pickup_load(
+        &self,
+        ids: &[ItemId],
+        destinations: &[ContainerId],
+        at: Option<(u32, u32)>,
+        armful: bool,
+    ) -> PickupLoad {
+        let mut grids: Vec<_> = destinations
+            .iter()
+            .map(|&c| (c, self.container(c).clone()))
+            .collect();
+        let mut counts = BTreeMap::new();
+        let mut load = self.carried_weight();
+        let mut moved = false;
+        let mut partial = false;
+        let mut fragile = false;
+        let mut gems = 0;
+        let mut may_identify = false;
+        for &id in ids {
+            let item = self.item(id);
+            fragile |= armful && item.kind.is_fragile();
+            // A successful Lore check between transfers can change which
+            // gems stack. Never roll it or disclose which stones match.
+            if item.kind == ItemKind::Gem {
+                gems += 1;
+                may_identify |= (armful || matches!(item.location, ItemLocation::Container(_)))
+                    && item.gem.is_some()
+                    && !item.identified
+                    && !item.studied;
+            }
+            if item.kind == ItemKind::BurialCup {
+                partial = true;
+                continue;
+            }
+            let mut left = item.count;
+            for (dest, grid) in &mut grids {
+                if !self.storage_accepts(id, *dest) {
+                    continue;
+                }
+                if item.kind.stack_limit() > 1 {
+                    for target in stack_targets(grid, at) {
+                        if !self.stacks_with(id, target) {
+                            continue;
+                        }
+                        let mut stack = self.item(target).clone();
+                        let count = counts.entry(target).or_insert(stack.count);
+                        let taken =
+                            left.min(self.cell_holds(item.kind, true).saturating_sub(*count));
+                        stack.count = *count;
+                        let before = stack.weight();
+                        *count += taken;
+                        stack.count = *count;
+                        load += stack.weight() - before;
+                        left -= taken;
+                        if left == 0 {
+                            break;
+                        }
+                    }
+                    if left == 0 {
+                        break;
+                    }
+                }
+                let (w, h) = self.item_size(id);
+                let fits = match at {
+                    Some((x, y)) => grid.place_at(id, x, y, w, h),
+                    None => grid.place_first_fit(id, w, h).is_some(),
+                };
+                if fits {
+                    let mut rest = item.clone();
+                    rest.count = left;
+                    load += self.loaded_weight(id) - item.weight() + rest.weight();
+                    counts.insert(id, left);
+                    left = 0;
+                    break;
+                }
+            }
+            moved |= left < item.count;
+            partial |= left > 0;
+        }
+        PickupLoad {
+            weight: moved.then_some(load),
+            partial,
+            fragile,
+            may_identify: may_identify && gems > 1,
+        }
     }
 
     // ---- turning and splitting -----------------------------------------
@@ -361,16 +473,7 @@ impl World {
         if self.item(id).kind.stack_limit() <= 1 {
             return false;
         }
-        let targets: Vec<ItemId> = match at {
-            Some((x, y)) => self.container(dest).get(x, y).into_iter().collect(),
-            None => self
-                .container(dest)
-                .items()
-                .into_iter()
-                .map(|(i, _, _)| i)
-                .collect(),
-        };
-        for target in targets {
+        for target in stack_targets(self.container(dest), at) {
             self.pour(id, target);
             if self.item(id).location == ItemLocation::Gone {
                 return true;
@@ -779,6 +882,14 @@ impl World {
     }
 }
 
+/// The same order for a real pour and for its preview.
+fn stack_targets(grid: &crate::container::Container, at: Option<(u32, u32)>) -> Vec<ItemId> {
+    match at {
+        Some((x, y)) => grid.get(x, y).into_iter().collect(),
+        None => grid.items().into_iter().map(|(i, _, _)| i).collect(),
+    }
+}
+
 /// A weight in tenths of a stone, written out: "4 stones", "2.5 stones".
 pub fn stones(tenths: u32) -> String {
     let unit = if tenths == 10 { "stone" } else { "stones" };
@@ -836,6 +947,83 @@ mod tests {
         let short = want - w.carried_weight();
         ballast(w, short);
         assert_eq!(w.burden(), burden);
+    }
+
+    #[test]
+    fn pickup_at_each_boundary_matches_actual_burden_and_footing() {
+        for (quarters, expected) in [
+            (4, Burden::Unburdened),
+            (6, Burden::Burdened),
+            (8, Burden::Overloaded),
+            (9, Burden::Pinned),
+        ] {
+            let mut w = hall(Background::Thief);
+            let item = w
+                .spawn_item(ItemKind::Axe, ItemLocation::Ground(w.player().pos))
+                .unwrap();
+            let goal = w.carry_limit() * quarters / 4;
+            let ballast_weight = goal - w.loaded_weight(item) - w.carried_weight();
+            ballast(&mut w, ballast_weight);
+            let before = w.carried_weight();
+            let preview = w.pickup_load(&[item], &w.carried_storages(), None, false);
+            assert_eq!(preview.weight, Some(goal));
+            assert_eq!(w.carried_weight(), before);
+            assert_eq!(w.burden_at(goal), expected);
+            assert_eq!(expected.can_creep_stone(), quarters == 4);
+            assert!(w.take(item).1);
+            assert_eq!(w.carried_weight(), goal);
+            assert_eq!(w.burden(), expected);
+        }
+    }
+
+    #[test]
+    fn pickup_predicts_per_stack_weights_and_partial_pours_without_moving_anything() {
+        let mut w = hall(Background::Thief);
+        let bag = bag(&w);
+        let here = ItemLocation::Ground(w.player().pos);
+        let coins = w
+            .spawn_item(ItemKind::Coins, ItemLocation::Container(bag))
+            .unwrap();
+        let id = w.spawn_item(ItemKind::Coins, here).unwrap();
+        w.items[coins.0 as usize].count = w.cell_holds(ItemKind::Coins, true) - 1;
+        w.items[id.0 as usize].count = 5;
+        let at = w
+            .container(bag)
+            .items()
+            .into_iter()
+            .find_map(|(i, x, y)| (i == coins).then_some((x, y)));
+        let before = w.carried_weight();
+        let preview = w.pickup_load(&[id], &[bag], at, false);
+        assert!(preview.partial);
+        // The last coin fills an already counted tenth of a stone.
+        assert_eq!(preview.weight, Some(before));
+        assert_eq!(w.item(id).count, 5);
+        assert!(w.move_to_container(id, bag, at));
+        assert_eq!(w.item(id).count, 4);
+        assert_eq!(preview.weight, Some(w.carried_weight()));
+        assert_eq!(w.pickup_load(&[id], &[bag], at, false).weight, None);
+    }
+
+    #[test]
+    fn taking_a_pile_accounts_for_stacks_created_by_earlier_items() {
+        let mut w = hall(Background::Thief);
+        let here = ItemLocation::Ground(w.player().pos);
+        let ids = [
+            ItemKind::Arrows,
+            ItemKind::Arrows,
+            ItemKind::Coins,
+            ItemKind::Coins,
+        ]
+        .map(|kind| w.spawn_item(kind, here).unwrap());
+        for i in ids {
+            w.items[i.0 as usize].count = 1;
+        }
+        let preview = w.pickup_load(&ids, &w.carried_storages(), None, true);
+        assert!(!preview.fragile && !preview.partial);
+        for i in ids {
+            assert!(w.take(i).1);
+        }
+        assert_eq!(preview.weight, Some(w.carried_weight()));
     }
 
     fn made(kind: ItemKind, make: Make) -> Find {

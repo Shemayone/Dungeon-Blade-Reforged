@@ -126,6 +126,22 @@ pub struct Legacy {
     pub fallen: Vec<Fallen>,
 }
 
+/// A reading of the final action and the existing save. Rendering it must
+/// never advance the clock, place a body or decide the fate of the gear.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Aftermath {
+    pub title: String,
+    pub cause: String,
+    pub when: String,
+    pub moment: String,
+    pub site: String,
+    pub left: &'static str,
+    pub gear: Vec<String>,
+    pub remains: String,
+    pub choice: &'static str,
+    pub go_on: &'static str,
+}
+
 fn say(events: &mut Vec<Event>, line: impl Into<String>) {
     events.push(Event::Message(line.into()));
 }
@@ -133,6 +149,139 @@ fn say(events: &mut Vec<Event>, line: impl Into<String>) {
 impl World {
     pub fn legacy(&self) -> &Legacy {
         &self.legacy
+    }
+
+    /// Only cite a roll or blow recorded before this death. An action can
+    /// also end in illness, bleeding or an accident without a combat roll.
+    fn last_moment(&self, events: &[Event]) -> String {
+        use crate::fight::Impact;
+        let t = &crate::hints::words().death;
+        let end = events
+            .iter()
+            .position(|e| matches!(e, Event::Died(_)))
+            .unwrap_or(0);
+        for (i, event) in events[..end].iter().enumerate().rev() {
+            match event {
+                Event::Strike(s) if s.defender.id == ActorId::PLAYER => match s.impact {
+                    Impact::Fell => {
+                        // record_attack places the roll immediately before the
+                        // strike, while unlogged strikes carry no such roll.
+                        if let Some(Event::Attack(roll)) = events[..i].last() {
+                            return t
+                                .last_hit
+                                .replace("{total}", &roll.total.to_string())
+                                .replace("{defence}", &roll.defence.to_string());
+                        }
+                        return t.finished.clone();
+                    }
+                    Impact::Wound(place, severity) => {
+                        return t
+                            .struck
+                            .replace("{severity}", severity.name())
+                            .replace("{part}", place.name());
+                    }
+                    _ => {}
+                },
+                Event::Check(roll) if !roll.success => {
+                    let name = roll.school.map_or_else(|| roll.skill.name(), |s| s.name());
+                    return t
+                        .failed
+                        .replace("{skill}", name)
+                        .replace("{total}", &roll.total.to_string())
+                        .replace("{target}", &roll.target.to_string());
+                }
+                _ => {}
+            }
+        }
+        let p = self.player();
+        if p.health.is_bleeding() {
+            return t.bleeding.clone();
+        }
+        t.condition
+            .replace("{stamina}", &p.stamina.to_string())
+            .replace("{dread}", &p.dread.to_string())
+    }
+
+    /// Name the place whose local map will hold the mark. On the country
+    /// map the diggers leave the pack at the gate. There is no local camp map.
+    fn recovery_site(&self) -> String {
+        let t = &crate::hints::words().death;
+        if self.abroad().is_some() {
+            return t.gate.clone();
+        }
+        if self.at_camp() {
+            return t.camp.clone();
+        }
+        let at = self.player().pos;
+        let mut place = if self.in_the_wild().is_some() {
+            t.wild.clone()
+        } else {
+            self.region()
+                .and_then(|r| r.slots.get(r.here))
+                .map_or_else(|| t.field.clone(), |slot| slot.name.clone())
+        };
+        if at.level != 0 {
+            place = t
+                .level
+                .replace("{place}", &place)
+                .replace("{level}", &at.level.to_string());
+            if self.is_crypt_level(at.level) {
+                if let Some(mound) = self.mound_over(at) {
+                    place = t
+                        .mound
+                        .replace("{place}", &place)
+                        .replace("{mound}", &mound);
+                }
+            }
+        }
+        place
+    }
+
+    pub fn aftermath(&self, events: &[Event]) -> Option<Aftermath> {
+        let death = self.death()?;
+        let t = &crate::hints::words().death;
+        let (title, left, remains, go_on) = if self.forgiving() {
+            (
+                &t.spared_title,
+                &t.spared_left,
+                t.spared.clone(),
+                &t.spared_go_on,
+            )
+        } else {
+            (
+                &t.title,
+                &t.left,
+                t.inherits
+                    .replace("{points}", &self.heir_points().to_string()),
+                &t.go_on,
+            )
+        };
+        let mut gear: Vec<_> = self
+            .carried_items()
+            .into_iter()
+            .map(|i| self.item(i).display_name())
+            .collect();
+        gear.sort();
+        gear.dedup();
+        let choice = if gear.is_empty() {
+            &t.empty
+        } else if self.at_camp() || self.abroad().is_some() {
+            &t.recover_camp
+        } else {
+            &t.recover
+        };
+        Some(Aftermath {
+            title: title.replace("{name}", &self.player().name),
+            cause: death.cause.clone(),
+            when: crate::road::clock(death.turn),
+            moment: self.last_moment(events),
+            site: self.recovery_site(),
+            left,
+            gear,
+            remains: remains.replace("{silver}", &crate::camp::silver(self.camp.banked)),
+            choice,
+            go_on,
+        })
     }
 
     /// The points a looter who comes after has to spend: the usual, and
@@ -964,6 +1113,80 @@ mod tests {
         let sword = w.spawn_item(ItemKind::Sword, ItemLocation::Equipped(EquipSlot::MainHand));
         w.die("Killed by a test".into(), &mut Vec::new());
         (w, fell, sword.expect("a sword"))
+    }
+
+    #[test]
+    fn aftermath_repeats_only_evidence_before_death_and_points_to_the_same_mark() {
+        use crate::check::{resolve, Difficulty};
+        use crate::rules::Skill;
+        let (mut w, at, _) = dead_under_the_barrow();
+        w.camp.banked = 125;
+        let before = w.clone();
+        let roll = |skill| {
+            Event::Check(resolve(
+                &w.player().character,
+                skill,
+                Difficulty::Hard,
+                vec![],
+                (1, 1),
+            ))
+        };
+        let events = [
+            roll(Skill::Dodge),
+            Event::Died("Killed by a test".into()),
+            roll(Skill::Brawn),
+        ];
+        let report = w.aftermath(&events).unwrap();
+        assert!(report.moment.contains("Dodge") && report.moment.contains("12"));
+        assert!(!report.moment.contains("Brawn"));
+        assert!(report.site.contains("level 1"));
+        assert!(report.gear.iter().any(|name| name.contains("sword")));
+        assert!(report.remains.contains("12.5 silver"));
+        assert!(report
+            .remains
+            .contains(&format!("{} points", w.heir_points())));
+        assert!(report.choice.contains("{M}") && report.choice.contains("another mound"));
+        assert_eq!(w, before, "reading the report leaves the world alone");
+        heir(&mut w);
+        assert!(w.marks().iter().any(|m| m.pos == at));
+        assert!(w.aftermath(&events).is_none());
+    }
+
+    #[test]
+    fn the_final_blow_uses_the_recorded_defence_even_after_the_fight() {
+        use crate::fight::{Blow, Impact};
+        let (w, _, _) = dead_under_the_barrow();
+        let roll = crate::combat::resolve_attack("strike".into(), vec![], 4, (6, 2));
+        let mut events = Vec::new();
+        w.record_attack(
+            ActorId(1),
+            ActorId::PLAYER,
+            Blow::Strike,
+            &roll,
+            &mut events,
+        )
+        .finish(&mut events, Impact::Fell);
+        events.push(Event::Died("a blow".into()));
+        let report = w.aftermath(&events).unwrap();
+        assert!(report.moment.contains("Attack 8 against Defence 4"));
+    }
+
+    #[test]
+    fn spared_report_offers_resupply_without_promising_a_successor_or_a_camp_map() {
+        let (mut w, _, _) = dead_under_the_barrow();
+        w.set_forgiving(true);
+        w.player_mut().pos = w.camp_bed.unwrap();
+        let report = w.aftermath(&[]).unwrap();
+        assert!(report.moment.contains("stamina"));
+        assert!(report.remains.contains("one dressed serious wound"));
+        assert!(!report.remains.contains("points"));
+        assert!(report.choice.contains("outfitter") && !report.choice.contains("{M}"));
+        assert!(report.go_on.contains("dawn"));
+        w.wake_spared();
+        w.qa_die("a second fall");
+        let empty = w.aftermath(&[]).unwrap();
+        assert!(empty.gear.is_empty());
+        assert!(empty.choice.contains("no gear"));
     }
 
     fn heir(w: &mut World) -> Vec<Event> {

@@ -2,6 +2,12 @@
 // (wanderers.rs). {name} and {trade} are theirs. Voices: short, exact and
 // about the thing in hand.
 (
+    deeper: (
+        ask: "Heard of any deeper cairns?",
+        near: "You're nearly on top of one. Try the mound close by. Look for a second stair inside the cairn.",
+        probe: "The rod rings hollow about {paces} paces {way} of here. Look for a second stair inside the cairn. Take a spare torch.",
+        word: "A mate heard stones rolling under the floor, about {paces} paces {way} of here. Look for a second stair inside the cairn.",
+    ),
     work: {
         Probe: (
             caption: "{name} · {trade} · Probing the turf",

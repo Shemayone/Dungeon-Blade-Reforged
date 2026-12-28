@@ -143,9 +143,15 @@ Stand beside any face of a buried mound and press **W**, then a direction, or ri
 
 Even a plundered cairn can hide a loose stone, a plastered niche or a secret door. Walk within two tiles of a visible wall for one chance to spot it. Look for a direction in the log and [gold corners on the tile](docs/play/passing-glance.png). Step beside it and press **X** or click to open it. If you suspect you missed something, bring a light and press **E** to search. Behind a secret door, watch for a guard and check the coffin lid for traps.
 
-**Lower cairns.** A few cairns on the first field have a second stair. Step onto it or press `>` beside it to descend into [older halls and side chambers](docs/play/first-field-lower-cairns.png). Light a torch with **L** and press **E** to search for floor traps before approaching a grave. Return up the same stair with `<`. Both floors share the cairn’s disturbance.
+**Lower cairns.** A few cairns on the first field have a second stair. Once you know the entrances of three upper crypts, ask a named adventurer on the moor about deeper cairns. Take your bearings from where you spoke. The lead points to a mound with a second stair you have yet to see.
+
+Step onto the stair or press `>` beside it to descend into [older halls and side chambers](docs/play/first-field-lower-cairns.png). Light a torch with **L** and press **E** to search for floor traps before approaching a grave. In some freshly generated cairns an earthen track starts at the landing and goes the long way around the hall. Return up the same stair with `<`. Both floors share the cairn’s disturbance.
 
 At a [stone bridge over a pit](docs/play/lower-cairn-bridge.png), lighten your pack until you’re unburdened, then press **S** to sneak across without a balance check. Press **S** again to walk normally. If you fall, move towards a clear stretch of bridge or bank to climb out. Carrying a rope saves you a hard **Dodge** check.
+
+**Keep a way out.** Save a point of stamina to back away under guard with **Shift** and a direction. Trying to run on foot when spent turns into a walk. Walking out of reach can give each pursuer a free blow unless they are winding up a heavy attack or left open.
+
+If you fall, the report shows your last recorded trouble or condition, where to look for your gear, and what you keep. On the marked level, open the map with **M** and cycle through marks with **Tab**. In Forgiving mode, **Continue** also completes your rescue if you quit before waking up.
 
 Noise, looting and damage raise **Cairn disturbance**. Each cairn remembers its score. Every ten turns inside, a bone-walker may claw up from the floor or a ghost may appear. The higher the score, the greater the risk. In tier 1 and 2 crypts, each ghost has a 98% chance to be a poltergeist and a 2% chance to be a mourning shade. Poltergeists hurl loose goods, stones and bones. Each throw raises Dread. Break their line of sight or wait for them to fade. Pick up any thrown treasure at your feet.
 
@@ -288,6 +294,8 @@ These are the default controls. Change action keys under **Options**.
 | Esc or F10 | The menu (the game saves) |
 
 ### Using the pack
+
+Before taking loot, check the projected weight in the right-click menu or the pack. The preview shows what the load will do to your steps, Agility checks and footing on a stone bridge. Check **Take all** separately. If only some of the goods will fit, its estimate covers what you can carry away.
 
 Press **I** to see your gear, carrying limit and free space. Point at an item for its weight, size and estimated value. Click to keep it selected while you use the buttons. **Tab** and **Shift+Tab** cycle through items, including those at your feet.
 
