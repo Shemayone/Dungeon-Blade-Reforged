@@ -8,32 +8,32 @@ A remake of [Dungeon Blade](https://github.com/Shemayone/Dungeon-Blade-old-GML-p
 
 ## Playing
 
-**[What’s new in 0.85](tools/release/notes/v0.85.md)** — Look for a second stair in the first cairn field. Below it lie narrow stone bridges and trapped vaults. The **New** art style adds [17 portraits](docs/play/country-portraits-heroic.png) to match your looter. Both styles share [20 redrawn outdoor props](docs/play/outdoor-props.png) around the Grubstake, the homesteads and Ashlode.
+**[What’s new in 0.86](tools/release/notes/v0.86.md)** — Follow a [rival crew](docs/play/crew-camp.png) from camp to a cairn, buy their claim or [agree on a share](docs/play/crew-terms.png) and dig together. Check how a find would slow you down before you take it. If you fall, the [death report](docs/play/expedition-death.png) tells you where to look for your gear.
 
-Download 0.85 for [Windows](https://github.com/Shemayone/Dungeon-Blade-Reforged/releases/download/v0.85/DungeonBlade-v0.85-windows.zip) or [Linux](https://github.com/Shemayone/Dungeon-Blade-Reforged/releases/download/v0.85/DungeonBlade-v0.85-linux.zip). Extract the whole ZIP and start `DungeonBlade.exe` on Windows or `./DungeonBlade.x86_64` on Linux. Keep the other files beside it. The archive includes `PLAYING.txt` with the first steps and save locations.
+Download 0.86 for [Windows](https://github.com/Shemayone/Dungeon-Blade-Reforged/releases/download/v0.86/DungeonBlade-v0.86-windows.zip) or [Linux](https://github.com/Shemayone/Dungeon-Blade-Reforged/releases/download/v0.86/DungeonBlade-v0.86-linux.zip). Extract the whole ZIP and start `DungeonBlade.exe` on Windows or `./DungeonBlade.x86_64` on Linux. Keep the other files beside it. The archive includes `PLAYING.txt` with the first steps and save locations.
 
 The Windows build is unsigned, so Windows may show an unknown publisher warning.
 
 The game starts fullscreen on first launch. Choose a window size under **Options** to keep it for later launches. When reporting a bug, include the version and short Git hash shown below the title.
 
-**Upgrading?** Quit the game and copy the entire `Dungeon Blade` folder below to a safe place. Version 0.85 loads saves from format 48 onward and uses the same save format as 0.84 (**94**). Use your backup if you go back to 0.83 or earlier.
+**Upgrading from 0.85 or earlier?** Choose **New looter** to start a fresh world. From 0.86 onward, the game uses `save-v0.86` and keeps your settings. Your old world stays in `save`. Open it with the version you played before. No files need moving.
 
-The game saves as you play, when you open the menu and when you quit. Each world has one living looter at a time. **Continue** resumes your looter without replaying the cart ride. Existing maps keep their layouts. The new stairs appear when the game generates a fresh first field.
+The game saves as you play, when you open the menu and when you quit. Each world has one living looter at a time. **Continue** resumes your looter without replaying the cart ride. It can also finish a pending rescue in a Forgiving world.
 
 | Platform | Game data folder |
 | --- | --- |
 | Windows | `%APPDATA%\Godot\app_userdata\Dungeon Blade\` |
 | Linux | `~/.local/share/godot/app_userdata/Dungeon Blade/` |
 
-**Try a fresh world and keep your old one.** After a death, a new looter inherits the same world. To explore the new lower halls separately, follow these steps after making your backup.
+**Keeping a second world.** After a death, a new looter inherits the same world. To start another world from scratch, close the game and back up the entire `Dungeon Blade` folder above.
 
-1. With the game closed, rename the `save` subfolder inside `Dungeon Blade` to an unused name such as `save-original`.
-2. Launch 0.85 and choose **New looter**. Click **Quick start** or make your own character and click **Begin**.
-3. To return to your original world, quit, rename the new `save` folder to `save-0.85` and rename `save-original` back to `save`. Keep the two folders separate.
+1. Rename `save-v0.86` to an unused name such as `first-world`.
+2. Launch the game and choose **New looter**.
+3. To switch back, quit and rename the new `save-v0.86` to another unused name. Rename `first-world` back to `save-v0.86`.
 
 ## Starting a looter
 
-The [crowned lich](docs/play/lich.png) fades into darkness before [The King's Audience](docs/intro.webp) plays. Press **Esc**, Enter or Space, or click, to skip the animation or the current film. Choose **Prologue** on the menu to watch **The Hollowmoor**, the animated tale of the old pact, or replay **The King's Audience**. **Continue** appears if you have a living looter.
+The [crowned lich](docs/play/lich.png) fades into darkness before [The King's Audience](docs/intro.webp) plays. Press **Esc**, Enter or Space, or click, to skip the animation or the current film. Choose **Prologue** on the menu to watch **The Hollowmoor**, the animated tale of the old pact, or replay **The King's Audience**.
 
 Choose **New looter** and click a portrait or use ↑ and ↓ to pick one of nine backgrounds. **Blank slate** leaves all 40 points to spend. Use − and + to trade ratings, hover over a skill to see what it does, and check the effect on your chances of forcing a door. **Reset** restores the selected background's ratings.
 
