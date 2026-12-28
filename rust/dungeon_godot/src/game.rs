@@ -1104,7 +1104,7 @@ impl INode2D for Game {
             );
         }
         // Out on the moor, and under a mound after one of them.
-        if camp || self.world.player().pos.level <= 1 {
+        if camp || here.level == 0 || self.world.is_crypt_level(here.level) {
             self.art
                 .walkers(&mut canvas, &self.world, beat, (x0, y0, x1, y1));
         }
@@ -3465,10 +3465,9 @@ impl Game {
         self.playing
     }
 
-    /// Sets the looter down beside the nearest stair from a crypt to the
-    /// maze and gives the stair's cell: for the test scripts, which have
-    /// no day to spend breaking into a barrow. `(-1, -1)` when the field
-    /// has no maze.
+    /// Sets the looter beside the nearest stair down from the upper crypt,
+    /// whether to a lower cairn or a maze. Returns its cell or `(-1, -1)`
+    /// when the field has none.
     #[func]
     fn stand_by_maze_stair(&mut self) -> Vector2i {
         let none = Vector2i::new(-1, -1);
@@ -3503,6 +3502,38 @@ impl Game {
         self.world.refresh_sight();
         self.refresh_ui();
         Vector2i::new(x, y)
+    }
+
+    /// From the upper stair, stage a view of a real lower bridge without
+    /// stepping onto it and rolling a balance check.
+    #[func]
+    fn stand_by_lower_bridge(&mut self) -> bool {
+        use dungeon_core::stamp::DIR4;
+
+        let w = &mut self.world;
+        let level = w.player().pos.level + 1;
+        if !w.is_lower_cairn_level(level) {
+            return false;
+        }
+        let map = &w.levels[level];
+        let beside = |p: GridPos| DIR4.into_iter().map(move |(dx, dy)| p.offset(dx, dy));
+        let site = (0..map.height)
+            .flat_map(|y| (0..map.width).map(move |x| GridPos::new(level, x, y)))
+            .filter(|&p| w.is_span(p))
+            .find_map(|span| {
+                let gap = beside(span).find(|&p| w.is_chasm(p))?;
+                let bank = beside(span)
+                    .find(|&p| !w.is_span(p) && w.is_passable(p) && w.actor_at(p).is_none())?;
+                Some((bank, span, gap))
+            });
+        let Some((bank, span, gap)) = site else {
+            return false;
+        };
+        w.player_mut().pos = bank;
+        w.refresh_sight();
+        let visible = w.is_visible(span) && w.is_visible(gap);
+        self.qa_look_again();
+        visible
     }
 
     /// The cursor is somewhere new: is there a known way to it?
@@ -6345,7 +6376,10 @@ impl Game {
         };
         let (x0, y0, x1, y1) = self.chunk_cells(level, cx, cy);
         let chunk = Rect2i::new(Vector2i::new(x0, y0), Vector2i::new(x1 - x0, y1 - y0));
-        let crypt = (level == 1).then(|| crate::crypt::Crypts::in_chunk(&self.world, chunk));
+        let crypt = self
+            .world
+            .is_crypt_level(level)
+            .then(|| crate::crypt::Crypts::in_chunk(&self.world, level, chunk));
         let hills = if level == 0 {
             crate::art::Barrow::in_chunk(&self.world, chunk)
         } else {
@@ -6463,7 +6497,8 @@ impl Game {
                         "ossuary_galleries" => "ossuary",
                         other => other,
                     });
-                if level > 1
+                if level > 0
+                    && crypt.is_none()
                     && !drawn
                     && crate::stonework::draw(
                         &self.art,
@@ -6716,7 +6751,9 @@ impl Game {
         let (x0, y0, x1, y1) = self.chunk_cells(level, cx, cy);
         // Crypt bevels, and the corners of the ground, depend on the
         // remembered neighbour across a chunk edge.
-        let margin = i32::from(level <= 1 || self.world.sunk_here().is_some());
+        let margin = i32::from(
+            level == 0 || self.world.is_crypt_level(level) || self.world.sunk_here().is_some(),
+        );
         for y in (y0 - margin).max(0)..(y1 + margin).min(map.height) {
             for x in (x0 - margin).max(0)..(x1 + margin).min(map.width) {
                 let pos = GridPos::new(level, x, y);
@@ -7762,7 +7799,7 @@ impl Game {
             _ if self.world.death().is_some() => Place::Dead,
             _ if self.world.at_camp() => Place::Camp,
             0 => Place::Field,
-            1 => Place::Crypt,
+            n if self.world.is_crypt_level(n) => Place::Crypt,
             _ if self.world.sunk_here().is_some() => Place::Maze,
             2 => Place::Maze,
             _ => Place::Deep,
@@ -10575,7 +10612,7 @@ impl Game {
             match here.level {
                 0 if self.world.village_ground() => dungeon_core::country::words().village.clone(),
                 0 => self.wild_name().unwrap_or_else(|| "The moor".to_string()),
-                1 => "Under the mounds".to_string(),
+                n if self.world.is_crypt_level(n) => "Under the mounds".to_string(),
                 n if self.world.sunk_here().is_some() => self.sunk_name(n),
                 _ => "The maze".to_string(),
             }

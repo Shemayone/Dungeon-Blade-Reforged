@@ -1,0 +1,225 @@
+// Below the first field only. One stair per chosen cairn. The tally is a
+// share of all true cairns, limited by the number of safe places for steps.
+(
+    share: 14,
+    count: (3, 5),
+    // Distance between room centres, rolled separately for each axis.
+    spacing: (12, 15),
+    quiet: 72,
+    goods: 35,
+    // Both vault designs have one floor trigger. A few wings have a second.
+    floor_traps: 100,
+    bridge_interval: 2,
+    guards: [(BoneWalker, 75), (Shambler, 25)],
+
+    // L landing, H hall, . side chamber, V vault. Join cardinal neighbours.
+    // The entire plan turns and mirrors. The rooms turn independently.
+    plans: [
+        [".HV", " L "],
+        [" V ", ".H.", " L "],
+        [" .V", " H.", " L "],
+        ["  V", ".H.", " L "],
+        [". V ", ".H..", " L  "],
+        [" .V", "..H", "  L"],
+        [" V ", ".. ", ".H.", " L "],
+        [" V ", " . ", ".H.", ".L "],
+        ["  V ", "  . ", ".H..", " L  "],
+        [" .V ", "..H.", "  L "],
+        [".V.", ".H.", " L "],
+    ],
+
+    // Standard crypt glyphs. Each room has an odd width and height with
+    // masonry at the middle of every wall. Only linked faces are opened.
+    landing: Stamp(
+        id: "lower_steps", name: "stair foot", role: Entry,
+        rows: [
+            "#######",
+            "##...##",
+            "#.....#",
+            "#..<..#",
+            "#.....#",
+            "##...##",
+            "#######",
+        ],
+    ),
+    // In the crossing halls the deep channel (=) is an open pit and
+    // the ford (~) is a stone span. Keep the banks free at both ends.
+    crossings: [
+        Stamp(
+            id: "lower_rift", name: "riven hall", role: Hall,
+            rows: [
+                "###F###F###",
+                "#C.......U#",
+                "#====~====#",
+                "#====~====#",
+                "#====~====#",
+                "#.........#",
+                "#..o...o..#",
+                "#.....m...#",
+                "#..o...o..#",
+                "#g.......h#",
+                "###########",
+            ],
+        ),
+        Stamp(
+            id: "lower_cuts", name: "hall of two cuts", role: Hall,
+            rows: [
+                "###########",
+                "#U.......g#",
+                "#....m....#",
+                "#======~==#",
+                "#======~==#",
+                "#.........#",
+                "#....o....#",
+                "#==~======#",
+                "#==~======#",
+                "#........C#",
+                "###########",
+            ],
+        ),
+    ],
+    halls: [
+        Stamp(
+            id: "lower_aisles", name: "hall of aisles", role: Hall,
+            rows: [
+                "###F###F###",
+                "#.........#",
+                "#.o.o.o.o.#",
+                "#.........#",
+                "#...m.....#",
+                "#.........#",
+                "#.o.o.o.o.#",
+                "#U.......g#",
+                "###########",
+            ],
+        ),
+        Stamp(
+            id: "lower_court", name: "broken court", role: Hall,
+            ground: Earth,
+            rows: [
+                "  #####  ",
+                " ##,.,## ",
+                "##%,.,o##",
+                "#,m,.,,,#",
+                "#.......#",
+                "#,,,.,,,#",
+                "##o,.,%##",
+                " ##,.,## ",
+                "  #####  ",
+            ],
+        ),
+        Stamp(
+            id: "lower_vigil", name: "hall of the vigil", role: Hall,
+            rows: [
+                "#########",
+                "#T.....T#",
+                "#..o.o..#",
+                "#.......#",
+                "#..o.o..#",
+                "#.......#",
+                "#...m...#",
+                "#.......#",
+                "#..o.o..#",
+                "#U.....h#",
+                "#########",
+            ],
+        ),
+    ],
+    wings: [
+        Stamp(
+            id: "lower_ledge", name: "drowned ledge", role: Chamber,
+            rows: [
+                "#########",
+                "#~~~...h#",
+                "#~o...o.#",
+                "#.......#",
+                "#.o...o~#",
+                "#g...~~~#",
+                "#########",
+            ],
+        ),
+        Stamp(
+            id: "lower_store", name: "jar store", role: Chamber,
+            rows: [
+                "#######",
+                "#U...d#",
+                "#..m..#",
+                "#.....#",
+                "#.^...#",
+                "#g...U#",
+                "#######",
+            ],
+        ),
+        Stamp(
+            id: "lower_altar", name: "chapel of ashes", role: Shrine,
+            rows: [
+                "##F###F##",
+                "#.......#",
+                "#.o.A.o.#",
+                "#.......#",
+                "#.......#",
+                "#.o...o.#",
+                "#.......#",
+                "#t.....g#",
+                "#########",
+            ],
+        ),
+        Stamp(
+            id: "lower_fall", name: "fallen passage", role: Chamber,
+            ground: Earth,
+            rows: [
+                "###########",
+                "#%%%,,,,,h#",
+                "#%,,,,,o,,#",
+                "#,,.....,,#",
+                "#,,o,,,%,,#",
+                "#C,,,,,%%,#",
+                "###########",
+            ],
+        ),
+        Stamp(
+            id: "lower_niches", name: "gallery of niches", role: Chamber,
+            rows: [
+                "##N###N##",
+                "#.......#",
+                "#..o.o..#",
+                "#..m....#",
+                "#..o.o..#",
+                "#g.....h#",
+                "#########",
+            ],
+        ),
+    ],
+    vaults: [
+        Stamp(
+            id: "lower_ship", name: "vault of the prow", role: Tomb,
+            rows: [
+                "   ###   ",
+                "  ##.##  ",
+                " ##...## ",
+                "##.gS..##",
+                "#.o...o.#",
+                "#.......#",
+                "#...m...#",
+                "#.o...o.#",
+                "#..^....#",
+                "#U.....h#",
+                "#########",
+            ],
+        ),
+        Stamp(
+            id: "lower_pair", name: "vault of the pair", role: Tomb,
+            rows: [
+                "  ##F#F##  ",
+                " ##.....## ",
+                "##.o...o.##",
+                "#..S...S..#",
+                "#.........#",
+                "#....m....#",
+                "##.o...o.##",
+                " ##.^...## ",
+                "  #######  ",
+            ],
+        ),
+    ],
+)

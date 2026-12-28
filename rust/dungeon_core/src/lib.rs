@@ -96,6 +96,7 @@ pub mod liquids;
 pub mod look;
 pub mod loot;
 pub mod lord;
+mod lower_cairns;
 pub mod map;
 pub mod maze;
 pub mod meetings;

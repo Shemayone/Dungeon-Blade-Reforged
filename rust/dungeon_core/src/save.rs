@@ -2530,6 +2530,37 @@ mod tests {
     }
 
     #[test]
+    fn a_lower_cairn_keeps_its_stair_and_mound_across_a_save() {
+        let b = Background::Thief;
+        let mut w = World::new_region_game(7, "Ansa", b.character(), Some(b), &mut |_| {});
+        w.no_wandering = true;
+        let (x, y) = crate::validate::ways_down(&w)[0];
+        let head = crate::GridPos::new(1, x, y);
+        let foot = crate::GridPos::new(2, x, y);
+        assert!(w.burial_label(head).is_some());
+        assert_eq!(w.burial_label(foot), w.burial_label(head));
+        assert_eq!(w.tomb_mark(foot), w.tomb_mark(head));
+        assert_eq!(w.tier_at(foot), w.tier_at(head));
+        w.player_mut().pos = head;
+        w.refresh_sight();
+        w.qa_stir(12);
+        w.perform(Action::TakeStair);
+        assert_eq!(w.player().pos, foot);
+        assert!(!w.at_camp());
+        assert!(w.cairn_disturbance().is_some_and(|n| n >= 12));
+        let bytes = encode(&Header::of(&w), &w).unwrap();
+        let mut loaded = decode_world(&bytes).unwrap();
+        assert_eq!(loaded.player().pos, foot);
+        assert!(loaded.is_lower_cairn_level(foot.level));
+        assert_eq!(loaded.cairn_disturbance(), w.cairn_disturbance());
+        loaded.perform(Action::TakeStair);
+        assert_eq!(loaded.player().pos, head);
+        assert!(loaded.cairn_disturbance().is_some_and(|n| n >= 12));
+        loaded.levels[2].set_tile(x, y, crate::tile::Tile::EarthFloor);
+        assert!(!crate::lower_cairns::validate(&loaded).is_empty());
+    }
+
+    #[test]
     fn a_saved_world_loads_back_the_same() {
         let dir = scratch("roundtrip");
         let (mut world, _) = played(7, 60);

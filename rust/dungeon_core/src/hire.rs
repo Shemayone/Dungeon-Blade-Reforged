@@ -1346,7 +1346,10 @@ impl World {
             return self.step_toward(id, from, events).unwrap_or(cost::WAIT);
         }
         // Below the crypts is below what was agreed at the camp.
-        if to.level >= crate::maze::MAZE && !self.hire.hands[h].deep {
+        if to.level >= crate::maze::MAZE
+            && !self.is_lower_cairn_level(to.level)
+            && !self.hire.hands[h].deep
+        {
             self.hire.hands[h].deep = true;
             let t = &text().hired;
             let name = self.hire.hands[h].name.clone();

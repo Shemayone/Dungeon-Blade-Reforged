@@ -50,7 +50,7 @@ FieldProfiles(
         FieldProfile(
             id: "cairn_scatter",
             name: "Cairn scatter",
-            summary: "Forty to sixty small cairns on open moor. Crypts of one to three chambers and nothing beneath them.",
+            summary: "Forty to sixty small mounds on open moor. On the first field a few have steps down to older burial halls.",
             weight: 4,
             rings: ["near", "middle", "far", "beyond", "beyond_dark"],
             // Room between the plots and rows for the moor itself.

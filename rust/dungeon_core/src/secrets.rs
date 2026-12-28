@@ -342,7 +342,9 @@ pub(crate) fn place(world: &mut World, seed: u64) {
         let (chance, discoveries) = match level {
             CRYPTS if cairns.contains(&room.zone) => (r.cairn, &r.discoveries.cairn),
             CRYPTS => (r.crypt, &r.discoveries.crypt),
-            MAZE if world.sunk_here().is_none() => (r.maze, &r.discoveries.maze),
+            MAZE if !world.districts().is_empty() && world.sunk_here().is_none() => {
+                (r.maze, &r.discoveries.maze)
+            }
             _ => continue,
         };
         let passage = room.zone != 0 && rng.percent(chance);

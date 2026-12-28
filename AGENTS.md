@@ -103,7 +103,7 @@ The Cargo workspace root is the repository root (`Cargo.toml`, `Cargo.lock`, `ta
 
 **The world.** `World` (`world.rs`) is the whole game state: the levels (`Vec<Level>`, each a grid of cells with a tile and what stands or lies there), the actors (the looter is `ActorId::PLAYER`, the creatures and hands follow), structures, items, containers, the clock, and one field of state per system (`story`, `region`, `legacy`, `hints`, `perks`, `larder` and many more). It derives `Serialize` and is saved whole with postcard; fields marked `#[serde(skip)]` are not saved.
 
-**Levels.** 0 is the surface, 1 the crypts under the mounds, 2 the maze (`maze::MAZE`), 3 the deep under the farthest field (`depths.rs`). The camp is a level of its own (`World::camp()`), drawn as a tent town by `settlement.rs`. Only the field in hand is in memory; the others wait on a `Shelf` (`save::FieldShelf` on disk, `region::MemoryShelf` in tests).
+**Levels.** 0 is the surface, 1 the crypts under the mounds, 2 the lower cairns of a newly generated first field or the maze on a maze field (`maze::MAZE`), 3 the deep under the farthest field (`depths.rs`). Use `World::is_crypt_level` for both cairn floors. The camp is a level of its own (`World::camp()`), drawn as a tent town by `settlement.rs`. Only the field in hand is in memory. The others wait on a `Shelf` (`save::FieldShelf` on disk, `region::MemoryShelf` in tests).
 
 **One action.** `World::perform(Action) -> Vec<Event>`:
 
@@ -195,6 +195,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `gen.rs` | The surface and its mounds |
 | `stamp.rs` | Chamber stamps and the field files |
 | `field.rs` (2,000) | Cutting a barrow's crypt from stamps; populating it |
+| `lower_cairns.rs` | `data/lower_cairns.ron` defines the first field’s second stairs, lower halls, pits, spans, guards and traps. Tests check plans, access, clear stair feet, hazards, RNG, saving underground and switching fields. `drop.rs` handles missed grips over pits. The `surroundings` smoke run takes a stair both ways, then `stand_by_lower_bridge` shows a lit crossing. |
 | `antiquities.rs` | `data/antiquities.ron` places broken stretches of old paving, stone circles, arcs and avenues between mounds. Two tests check gaps, existing scenery, the trail and all mound approaches. The `shovel` run uses `qa_antiquities` to show a road and a stone circle. `tools/art/moor.py` draws `surface/old_road.png`. |
 | `lie.rs` | The ten lies of the land (`data/fields/lies.ron`): where the mounds of a field go and what is left open. A region deals them by its seed; `FieldParams::default` is the rings. |
 | `moorland.rs` | Paints the surface from the lie on a stream of its own: streams, meres, mire, old roads and causeways, cover, groves, set stones. Cover is kept in the variant of a grass tile (`Tile::cover`), so saves and rules see grass. Whatever stands there leaves open ground all round it, so nothing can close a way. |
@@ -575,6 +576,8 @@ Writing a scenario:
 **Camp art.** Run `python3 tools/art/heroic_portraits.py --preview faces.png` for the eleven 48-pixel faces, then omit the preview option to write them. Run `python3 tools/art/camp_timber.py` for the palisade and furniture. Both run separately from `build.py`. Old keeps the original faces and 32-pixel props. The `speakers` and `camp_life` scenarios show these at play size.
 
 **Outdoor props.** Run `camp_ground.py` (which uses `camp_props.py`), `camp_life.py`, `homes.py` and `village_art.py` under `tools/art` to redraw the [shared props](docs/play/outdoor-props.png). `test_outdoor_props.py` compares all five strips to their generators and checks the transparent margins of the twenty redrawn frames. The `camp_life`, `homes` and `village` runs visit the three locations.
+
+**Country and story portraits.** Run `python3 tools/art/heroic_speakers.py --preview speakers.png` to see the six households from `heroic_homes.py`, eight villagers from `heroic_village.py` and the three story speakers. Omit the option to write all 17 New portraits. `test_portraits.py` checks the pixels and transparency. The test in `art.rs` checks both styles. See `homes`, `village`, `odrun`, `leads` and `gate` for conversations.
 
 **Looter portraits.** Run `python3 tools/art/player_portraits.py` for `heroic/looter/portraits.png`. The 48-pixel faces share the camp palette and drawing helpers, with skin, hair, eyes and cloth in the inks of `wardrobe.rs`. Add visible clothing and headgear in `portrait_kit.py` and put each new layer in `tools/art/portrait_layers.txt`. The generator and `figure.rs` both read that order. In New the picker, inventory and conversations use the same look and kit as the figure. Old keeps the ten painted portraits. Check the `clothes` and `night` runs for a customised knight and the speaker at the bedroll.
 

@@ -1384,7 +1384,11 @@ mod tests {
         let w = start(7);
         let region = w.region().expect("a region");
         assert_eq!(region.here, 0);
-        assert_eq!(w.levels.len(), 3, "surface, crypts and the camp");
+        assert_eq!(w.levels.len(), 4, "surface, two crypt floors and the camp");
+        assert!(w.is_lower_cairn_level(2));
+        assert_eq!(w.camp().level, Some(3));
+        assert!(w.districts().is_empty());
+        assert!(!crate::validate::ways_down(&w).is_empty());
         let rows = w.field_rows();
         assert_eq!(rows.len(), 1);
         assert!(rows[0].here);
@@ -1408,14 +1412,19 @@ mod tests {
         w.learn_field(1);
         let mut shelf = MemoryShelf::default();
         move_field(&mut w, 1, &mut shelf, &mut |_| {}).unwrap();
+        assert!(!w.is_lower_cairn_level(2));
         assert!(w.by_signpost());
         assert!(has_post(&w, w.camp.level.unwrap()));
         // A first field left on the shelf by an older build.
         let first = shelf.0.get_mut(&0).unwrap();
+        assert!(first.is_lower_cairn_level(2));
+        let stairs = crate::validate::ways_down(first);
         first.lay_old_signs();
         assert!(has_post(first, trail.level));
         to_camp(&mut w);
         move_field(&mut w, 0, &mut shelf, &mut |_| {}).unwrap();
+        assert!(w.is_lower_cairn_level(2));
+        assert_eq!(crate::validate::ways_down(&w), stairs);
         assert_eq!(w.player().pos, trail);
         assert!(has_post(&w, w.camp.level.unwrap()));
         assert!(!has_post(&w, trail.level));

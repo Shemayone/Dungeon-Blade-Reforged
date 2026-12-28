@@ -2180,6 +2180,15 @@ The zoom is not kept from one game to the next.
 - The country sheet now has one picture for each of the nine lone tombs. Their shapes follow the descriptions in the wayside book. The map and its detail view agree when the camp is fenced. Looking down a chasm in Old uses the floor strip for the level below.
 - The picture tests cover the separate animal and story generators, all held strips, compact icons, camp sheets and map bounds. No change to rules, saves or world generation. No migration is owed.
 
+### Country and story portraits, 28 December 2026 (save version 94, unchanged)
+
+The six households, eight villagers, Odrun, Vergevil and Hamon Threlk
+now share the looter and camp traders' 48-pixel grid in New. Each has
+hand-placed features, clothes and props so the same face reads clearly
+at dialogue size. The Old setting keeps its existing 96-pixel portraits.
+Radnar and Varashi retain their detailed portraits in both styles.
+The [sheet](play/country-portraits-heroic.png) shows all 17. No follow-up is owed.
+
 ### Ten regulars on the first cairn field, 27 December 2026 (save version 93, unchanged)
 
 - Petr wanted at most ten independent adventurers on the first field and wanted to know them by name. One walks the trail, three pairs work doors and three have their own rounds. The first pair works near the trail so the player can find them. The other parties spread across the field. The count includes anyone below and both halves of a pair. It leaves separate gang encounters and subsequent fields alone.
@@ -2204,6 +2213,12 @@ The zoom is not kept from one game to the next.
 - Keep the 10 silver fee for a separate, optional guided expedition. On that trip [the second chapter](play/cart-country.png) opens over the real country map with the first field and the estimated journey time. Reading it leaves the destination and clock alone. The country map accepts the review key when stopped. Opening the map has a binding of its own to keep the lessons accurate for players who use M for another action.
 - F4 recalls the free topics for a solo looter and the latest field lesson for a guided one. The cart is also in Radnar’s free advice about people. Continue, succession and single-field practice skip the ride. Saving on arrival before showing it keeps the player’s new character safe.
 - The ride is a dialogue with no simulation action. The guided map lesson uses the existing lesson list and a recorded action. New enum values follow the old ones, so existing saves and replays keep their meaning. A guide who has already reached the field stays on that trip’s old lesson order. The menu films are unchanged. The pace of the three lessons still needs feedback from first-time players.
+
+### Lower cairns, 28 December 2026 (save version 94, unchanged)
+
+The first region field rolls for a second stair in 14% of eligible cairns, aiming for three to five. Most remain quick visits. The generator skips shafts, Bronze Age graves, occupied tiles and any stair that would cut off the upper chamber. A separate random stream draws eleven original plans of four to seven rooms, with branches and loops, on the second floor. Each complex has one way up and keeps its mound’s burial signs, danger and disturbance. See [three examples from world seed 7](play/first-field-lower-cairns.png).
+
+Vaults have floor traps. Alternating halls have one or two narrow stone bridges. Sneaking gives a safe crossing. Stone keeps the way back intact even for a loaded looter. The generator checks both ends of each stair, separation between mounds and reachability. Existing saves keep their maps and camp indices. No new fields or variants are saved. The remaining balance question is how often a first expedition can afford the extra torch time.
 
 ### Preparing 0.84, 28 December 2026 (save version 94)
 
