@@ -700,6 +700,16 @@ in half a minute or those whose names begin with the words after it.
 - The icons of these clothes are cut from the same models (`items_worn.py`), in
   the ramp `wool`, which the game puts into the color of the piece.
 
+### Country and story portraits
+
+[Seventeen speakers](../../docs/play/country-portraits-heroic.png) use the
+camp faces' 48×48 grid, plum outlines and opaque highlights in New. The
+six households come from `tools/art/heroic_homes.py`, the eight villagers
+from `heroic_village.py`, and Odrun, Vergevil and the chamberlain from
+`heroic_speakers.py`. Run `python3 tools/art/heroic_speakers.py` to draw
+all 17 into `heroic/portraits/`. Add `--preview speakers.png` to draw
+only the sheet. Old still reads the 96×96 portraits from `portraits/`.
+
 ### Portraits of the looter
 
 [The ten starting looks](../../docs/play/player-portraits-heroic.png) use

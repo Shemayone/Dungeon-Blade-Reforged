@@ -2180,6 +2180,15 @@ The zoom is not kept from one game to the next.
 - The country sheet now has one picture for each of the nine lone tombs. Their shapes follow the descriptions in the wayside book. The map and its detail view agree when the camp is fenced. Looking down a chasm in Old uses the floor strip for the level below.
 - The picture tests cover the separate animal and story generators, all held strips, compact icons, camp sheets and map bounds. No change to rules, saves or world generation. No migration is owed.
 
+### Country and story portraits, 28 December 2026 (save version 94, unchanged)
+
+The six households, eight villagers, Odrun, Vergevil and Hamon Threlk
+now share the looter and camp traders' 48-pixel grid in New. Each has
+hand-placed features, clothes and props so the same face reads clearly
+at dialogue size. The Old setting keeps its existing 96-pixel portraits.
+Radnar and Varashi retain their detailed portraits in both styles.
+The [sheet](play/country-portraits-heroic.png) shows all 17. No follow-up is owed.
+
 ### Ten regulars on the first cairn field, 27 December 2026 (save version 93, unchanged)
 
 - Petr wanted at most ten independent adventurers on the first field and wanted to know them by name. One walks the trail, three pairs work doors and three have their own rounds. The first pair works near the trail so the player can find them. The other parties spread across the field. The count includes anyone below and both halves of a pair. It leaves separate gang encounters and subsequent fields alone.
