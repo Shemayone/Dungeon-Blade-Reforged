@@ -575,6 +575,8 @@ All cells are 32×32. Rows and columns start at zero.
 
 ## Surface and camp
 
+The [before and after sheet](../../docs/play/outdoor-props.png) shows twenty outdoor props shared by both art styles. The camp uses 64×64 frames. `camp_ground.py` calls `camp_props.py` for the axe stump, stacked logs, saw and boards, boulder, wheelbarrow, digging tools, spoil heap, cold fire pit, rolled canvas, tent poles, grindstone and sawhorse. `camp_life.py` draws the rack, trough, washing and pot. The cook's fire is drawn separately. The yard props use 64×72 frames. `homes.py` draws the chopping block, stretched hide and trap stand, and `village_art.py` draws the village logs.
+
 `tools/art/moor.py` draws the field from fixed seeds. Run
 `ONLY=moor python3 tools/art/build.py --extra` to rebuild these sheets.
 The renderer samples them by world position so the turf and stone rings
