@@ -4967,6 +4967,9 @@ impl Game {
         let here = self.world.player().pos;
         if let Some(mood) = mood {
             let spot = (3..=8)
+                // In a small chamber the only free sight line can be
+                // shorter. Keep the same visibility and occupancy checks.
+                .chain([2, 1])
                 .flat_map(|r: i32| {
                     (-r..=r)
                         .flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy)))
@@ -5149,6 +5152,21 @@ impl Game {
         let line = self.world.qa_camp_life(&what.to_string());
         self.qa_moved(Vec::new());
         self.refresh_ui();
+        GString::from(line.as_str())
+    }
+
+    /// Stage a named crew and read the actual lead actor and agreement.
+    #[func]
+    fn crew_line(&mut self, what: GString) -> GString {
+        let step = what.to_string();
+        let (line, topic) = self.world.qa_crew(&step);
+        if step == "return" {
+            self.qa_moved(Vec::new());
+            self.refresh_ui();
+        }
+        if let Some(t) = topic {
+            self.open_dialogue(t, None);
+        }
         GString::from(line.as_str())
     }
 
@@ -6957,6 +6975,21 @@ impl Game {
         at: Vector2,
     ) -> bool {
         let kind = self.world.actor(id).kind;
+        if matches!(kind, ActorKind::RivalLooter | ActorKind::GangLeader) {
+            if let Some(background) = self.world.crew_background(id) {
+                let look = figure::named(&self.world, &self.world.actor(id).name, Some(background));
+                if self.art.player(
+                    canvas,
+                    at,
+                    figure.right,
+                    (self.anim_time * 6.) as u32,
+                    Some(&look),
+                    figure.pose,
+                ) {
+                    return true;
+                }
+            }
+        }
         if kind == ActorKind::RisenLooter {
             let slug = self
                 .world

@@ -1,0 +1,9 @@
+// The same minimum party, pace and patience as a maze raid (raids.ron).
+(
+    nearby: 80,       // Prefer pitches within this many paces of the trail.
+    muster: 3,        // Leave the trailhead itself clear.
+    gather: 8,        // Turns to unpack beside an entrance before descending.
+    spacing: 2,       // Leave an empty tile behind the lantern.
+    strike_every: 8,  // Audible work intervals.
+    loudness: 5,
+)

@@ -432,6 +432,7 @@ impl World {
             self.depths_settle(&mut events);
             self.ending_settle(&mut events);
         }
+        self.compact_settle(&mut events);
         self.hints_settle(&mut events);
         self.voice_settle(action, before_turn, &mut events);
         if let Some(topic) = self.silver_question() {
@@ -997,6 +998,9 @@ impl World {
                 || (here.is_adjacent(p) && !self.camp_edge(here, p))
             {
                 events.push(Event::Blocked);
+                return cost::FREE;
+            }
+            if self.guard_claim(s, interaction, events) {
                 return cost::FREE;
             }
             if interaction == Interaction::Talk && here.is_adjacent(p) && self.table_talk(p) {

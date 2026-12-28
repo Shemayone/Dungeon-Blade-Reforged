@@ -872,6 +872,7 @@ impl World {
     fn fire_hands(&mut self, at: GridPos, power: Power, events: &mut Vec<Event>) {
         let r = &rules().hands;
         let here = self.player().pos;
+        let mut noticed = Vec::new();
         for p in self.arcane_blast(Spell::FireHands, at) {
             let rank = (p.x - here.x).abs().max((p.y - here.y).abs()) as usize;
             if let Some(id) = self.actor_at(p) {
@@ -894,7 +895,7 @@ impl World {
                 || power == Power::Critical
                 || self.play_rng.percent(r.ignite)
             {
-                self.kindle_at(p, events);
+                self.kindle_by_player(p, &mut noticed, events);
             }
         }
         self.make_noise(
@@ -907,7 +908,14 @@ impl World {
         );
     }
 
-    pub(crate) fn kindle_at(&mut self, p: GridPos, events: &mut Vec<Event>) {
+    /// Direct fire from the looter's hands or enchanted flame. Ambient
+    /// fire and other actors' attacks never witness a trespass here.
+    pub(crate) fn kindle_by_player(
+        &mut self,
+        p: GridPos,
+        noticed: &mut Vec<usize>,
+        events: &mut Vec<Event>,
+    ) {
         use ItemKind::*;
         let Some(cell) = self.levels[p.level].cell(p.x, p.y) else {
             return;
@@ -958,6 +966,9 @@ impl World {
                 StructureKind::Door | StructureKind::Chest | StructureKind::Coffin
                     if !st.broken =>
                 {
+                    if kind.is_burial() {
+                        self.spell_lifts_lid(id, noticed, events);
+                    }
                     let s = &mut self.structures[id.0 as usize];
                     s.state = OpenState::Open;
                     s.locked = false;

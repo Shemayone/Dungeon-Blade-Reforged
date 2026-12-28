@@ -44,7 +44,9 @@ fn reply_lift(page: &Dialogue) -> f32 {
         .iter()
         .any(|r| matches!(r.next, Next::Parley(_)))
     {
-        5
+        // A crew may describe the destination, claim and terms in
+        // addition to its mood and the looter's purse.
+        3
     } else {
         6
     };
@@ -285,11 +287,11 @@ impl IControl for DialogueUi {
         }
         if !d.detail.is_empty() && self.roll.is_none() {
             let y = row(d.replies.len()).position.y + 21. - lift;
-            p.paragraph(rect(LEFT + 10., y, WIDTH - 18., 48.), &d.detail, 15, FAINT);
+            p.paragraph(rect(LEFT + 10., y, WIDTH - 18., 94.), &d.detail, 15, FAINT);
             if let Some(Next::Parley(o)) = d.replies.get(self.selected).map(|r| &r.next) {
                 p.text(
                     LEFT + 10.,
-                    y + 48.,
+                    y + 94.,
                     &o.note,
                     15,
                     if o.live { GOLD } else { RED },
@@ -495,6 +497,15 @@ impl DialogueUi {
         if let Some(page) = &self.page {
             if let Some(i) = stand_index(page) {
                 return Some(i);
+            }
+            // Return from the dig terms to the crew. Simply hiding this
+            // page would leave the simulation waiting for a farewell.
+            if let Some(i) = page
+                .replies
+                .iter()
+                .position(|r| matches!(r.next, Next::Page(dungeon_core::dialogue::Topic::Crew(..))))
+            {
+                return Some(i as i32);
             }
             if matches!(page.portrait, Portrait::Guide(None)) {
                 return page

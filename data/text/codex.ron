@@ -2930,6 +2930,14 @@
                     text: ["A gang's mood is rolled when it first sees the looter, and shifted by how earlier gangs were treated. A gang may be wary, greedy, friendly, hostile or desperate. It can be talked to with [[empathy|Empathy]], paid or haggled with by [[bargain|Bargain]], threatened, helped, fought or left alone. Y yields to a gang that has the upper hand."],
                 ),
                 (
+                    heading: "A crew and its claim",
+                    text: [
+                        "A crew leaving [camp] can be followed across the moor and down the stair. U opens the journal. It records who carries the lantern, who fell and what each remembers. The leader's own friendships and grudges weigh alongside the looter's reputation.",
+                        "Walking through a claimed cairn is free. If a witness sees the looter meddling with an intact grave, the crew warns once before drawing steel. At peace, the looter can pay for the claim or try [[bargain|Bargain]] to talk the crew out of it.",
+                        "For a joint dig, the looter can agree to a fixed share or bargain once for a better cut at the risk of a worse one. Both must reach the lid. Together they lift faster, though a trap still bites. The looter's share waits at the grave and must be carried home.",
+                    ],
+                ),
+                (
                     heading: "Gangs and the dead",
                     text: ["What is awake in the barrows goes for the nearest of the living, and that need not be the looter. Gangs, expeditions and scavengers are hunted like anybody else. A gang puts its work down and fights, and may break and run. The [[tomb_cultist|cult's people]] are let alone."],
                     list: [

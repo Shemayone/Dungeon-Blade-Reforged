@@ -801,6 +801,7 @@ impl World {
     /// The journal, oldest first: each piece's title and words.
     pub fn journal(&self) -> Vec<(String, String)> {
         self.raid_pages()
+            .chain(self.crew_pages())
             .chain(self.lore.journal.iter().filter_map(|id| {
                 text()
                     .lore

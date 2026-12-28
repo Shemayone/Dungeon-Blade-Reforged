@@ -698,6 +698,8 @@ impl World {
         let live: Vec<usize> = (0..self.rivals.len())
             .filter(|&r| {
                 !self.rivals[r].lost
+                    && !self.rival_in_field(&self.rivals[r])
+                    && !self.regulars_at_work(r)
                     && !self.expedition_committed(r)
                     && !self.raids.plans.contains_key(&r)
             })
@@ -744,7 +746,9 @@ impl World {
             opened: 0,
             lost: false,
         });
-        Some(self.rivals.len() - 1)
+        let r = self.rivals.len() - 1;
+        self.enrol_rival(r, true);
+        Some(r)
     }
 
     /// Completed expeditions leave an empty roster so the indices of
@@ -763,12 +767,20 @@ impl World {
 
     /// An announced crew has its own party and must not also turn up
     /// in an unrelated wandering encounter.
-    pub(crate) fn rival_afield(&self) -> Option<(String, String)> {
+    pub(crate) fn rival_afield(&self, party_size: usize) -> Option<usize> {
         self.rivals
             .iter()
             .enumerate()
-            .find(|(i, r)| !r.lost && !self.raids.plans.contains_key(i) && !self.rival_in_field(r))
-            .map(|(_, r)| (r.name.clone(), r.leader.clone()))
+            .find(|(i, r)| {
+                !r.lost
+                    && usize::from(r.members) >= party_size
+                    && !self.raids.plans.contains_key(i)
+                    && !self.rival_in_field(r)
+                    && !self.expedition_committed(*i)
+                    && !self.crew_leaving(*i)
+                    && !self.regulars_at_work(*i)
+            })
+            .map(|(i, _)| i)
     }
 
     /// A gang of the camp that was met in the field and did not live
@@ -1061,7 +1073,11 @@ impl World {
         events: &mut Vec<Event>,
     ) -> u32 {
         self.bring_stories_home(events);
-        let already_out = self.finish_expeditions(visited, events);
+        let mut already_out = self.finish_expeditions(visited, events);
+        already_out.extend(self.finish_procession(events));
+        already_out.extend(self.finish_roaming_crews(events));
+        already_out.extend(self.finish_regulars());
+        self.reconcile_crews(events);
         if self.mounds.is_empty() {
             return 0;
         }
@@ -1167,7 +1183,9 @@ impl World {
                 say(self, events, &camp.broke_up, r);
             }
         }
+        self.reconcile_crews(events);
         self.plan_raids(events);
+        self.muster_at_camp(events);
         opened
     }
 

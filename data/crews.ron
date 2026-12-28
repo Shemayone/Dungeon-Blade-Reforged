@@ -1,0 +1,21 @@
+// Initial places in the first two camp rolls are shared with regulars on
+// the first field. Keep a working pair together when the crew is complete.
+// A fresh recruit always gets a new identity, even after a leader dies.
+(
+    regulars: [[4, 1, 7, 5, 0], [6, 2, 8, 3, 9]],
+    bond_limit: 3,
+    trusted: 2,
+    grateful: 1,
+    rescue: 2,
+    healed: 2,
+    threatened: -1,
+    betrayed: -2,
+    attacked: -1,
+    slain: -2,
+    // Set off from the crossroads by the fire, walking single file.
+    from: (100, 82),
+    spacing: 3,
+    pace: 2,
+    // Let another trip pass while the crew provisions and sorts its finds.
+    departure_interval: 2,
+)

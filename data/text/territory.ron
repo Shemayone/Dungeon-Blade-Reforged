@@ -1,0 +1,18 @@
+(
+    claim: "They claim {place}. Leave the graves alone.",
+    last: "They claim {place}. Another try at a grave means a fight.",
+    marching: "They claim the graves.",
+    warned: "They warned you. Another try means a fight.",
+    warning: "{leader} calls out. \"You can pass through. Put a hand to a grave here again and we draw steel.\"",
+    spell: "{leader} shouts. \"We saw your spell lift that lid. Touch another grave here and we draw steel.\"",
+    challenged: "{leader} draws steel. \"I warned you off these graves.\"",
+    buy: "Buy out their claim for {silver} silver",
+    short: "Only coins in your purse will do.",
+    terms: "They leave this cairn to you. Other crews make their own terms.",
+    contest: "Talk them out of the claim (Bargain {chance}%)",
+    contest_terms: "One try. If they refuse, you can still pay them or walk away.",
+    regard: "Standing with this crew",
+    paid: "{leader} counts the silver. \"The dig is yours. Pack up, lads.\"",
+    won: "{leader} spits in the dust. \"Keep the hill. We’ll find a better one.\"",
+    refused: "{leader} folds both arms. \"We’ve come too far to go home empty. Pay us or leave the graves be.\"",
+)

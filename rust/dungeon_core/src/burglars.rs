@@ -279,7 +279,7 @@ impl Partner {
 
 impl World {
     pub(crate) fn walker_recruited(&self, route: usize) -> bool {
-        self.dealings.street.get(&route).is_some_and(|a| a.joined)
+        self.walking_with_crew(route) || self.dealings.street.get(&route).is_some_and(|a| a.joined)
             // A camp visit clears the account. The roll keeps dead hands
             // even when a new looter takes over, under their full names.
             || self.cairn_regular(route).is_some_and(|name| {
@@ -356,6 +356,9 @@ impl World {
     }
 
     pub fn walker_name(&self, route: usize) -> String {
+        if let Some(name) = self.departing_name(route) {
+            return name.to_owned();
+        }
         if let Some(name) = self.cairn_regular(route) {
             return name.to_owned();
         }
@@ -776,6 +779,7 @@ impl World {
                 let by_share = matches!(offer, Offer::JoinForShare(_));
                 let wage = if by_share { 0 } else { amount };
                 let h = self.sign_burglar(id, c.name.clone(), c.trade, wage, events);
+                self.crew_hire(who, id, h, events);
                 let line = if by_share {
                     self.loot_shares.insert(h, amount);
                     if let crate::dialogue::Portrait::Looter(face) = page.portrait {

@@ -166,6 +166,8 @@ pub enum Topic {
     Home(crate::homes::HomePage),
     /// The new looter's ride to camp, or a remembered lesson.
     Cart(crate::cart::Beat),
+    /// Choices for a particular crew's excavation, rebuilt on each visit.
+    DigTerms(usize),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -273,6 +275,7 @@ impl World {
         match topic {
             Topic::Visit(who, subject) => return self.visit(*who, subject),
             Topic::Crew(g, line) => return self.crew_page(*g, line),
+            Topic::DigTerms(g) => return self.dig_page(*g),
             Topic::Dealings(who, page, line) => return self.burglar_page(*who, *page, line),
             Topic::Ghost(id, page) => return self.ghost_page(*id, *page),
             Topic::Silver(h, response) => {
@@ -324,6 +327,7 @@ impl World {
         let line = match topic {
             Topic::Visit(..)
             | Topic::Crew(..)
+            | Topic::DigTerms(..)
             | Topic::Dealings(..)
             | Topic::Ghost(..)
             | Topic::Silver(..)

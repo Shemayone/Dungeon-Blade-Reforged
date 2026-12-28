@@ -1,0 +1,17 @@
+(
+    take: "Work the lid together for {share}%",
+    bargain: "Bargain for {won}% ({chance}% chance, else {lost}%)",
+    terms: "Stand beside the {tomb} for the lift. You risk the lid trap. Your share stays there.",
+    regard: "the crew's trust",
+    deal: "{leader} marks the {tomb} on your map, level {level}. Your cut is {share}%.",
+    lift: "Stay beside the lid for the lift, or lose your cut. Mind the trap. Opening it alone breaks your word.",
+    mark: "Joint dig with {leader}",
+    caption: "Joint dig on level {level}. Stand by the {tomb} for {share}%.",
+    divided: "{leader} takes {theirs} silver in goods and coin. Your {ours} silver's worth lies in or beside the {tomb}.",
+    report: "“We lifted the lid together,” says {leader}. “{theirs} silver for us, {ours} for our partner.”",
+    bare: "“We lifted the lid together,” says {leader}. “Not a copper to divide.”",
+    nothing: "Nothing to divide. The crew leaves the rest where it lies.",
+    absent: "You missed the lift. The crew goes ahead without you.",
+    broken: "You opened the {tomb} without {leader}. The bargain is broken.",
+    lost: "Your joint dig with {leader} is off.",
+)

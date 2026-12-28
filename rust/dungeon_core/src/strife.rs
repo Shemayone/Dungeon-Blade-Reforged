@@ -307,6 +307,7 @@ impl World {
         };
         self.strife_says(lines, fallen, id, events);
         self.shift_regard(g, 1);
+        self.crew_rescued(g, id, events);
         self.make_truce(g);
     }
 

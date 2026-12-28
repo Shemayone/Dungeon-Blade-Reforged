@@ -831,6 +831,7 @@ impl World {
                     self.lose_pack(h);
                     self.hand_leaves(h);
                     say(self, events, &t.never_seen, &name, 0, 0);
+                    self.missing_crew_hand(h);
                     self.hire.hands[h].lot = Lot::Gone;
                 }
                 Lot::Roll | Lot::Broken | Lot::Dead | Lot::Gone => {}

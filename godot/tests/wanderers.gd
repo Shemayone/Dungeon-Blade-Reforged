@@ -116,6 +116,42 @@ static func run(test: Node) -> void:
 	if not line.contains("Old "):
 		return test._fail("Yesterday's pits are still there. " + line)
 	await test._shot("09_the_day_after")
+	# After returning to camp, follow a real rival to the trailhead.
+	var leader: String = game.crew_line("return")
+	if leader.is_empty():
+		return test._fail("A party is leaving by the camp road.")
+	await test._shot("10_crew_in_camp")
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail"):
+		return test._fail("Leave after the diggers.")
+	var party: String = game.crew_line("greet")
+	if not party.begins_with(leader + " at ") or game.screen_line() != "dialogue":
+		return test._fail("Meet the same leader on the field. " + leader + " " + party)
+	await test._shot("11_the_same_leader")
+	var dig: int = game.reply_index("about this dig")
+	if dig < 0:
+		return test._fail("The crew has a destination. " + game.dialogue_line())
+	game.choose_reply(dig)
+	await test.get_tree().process_frame
+	if game.reply_index("Buy out") < 0 or game.reply_index("Bargain for") < 0:
+		return test._fail("A claim can be bought or shared. " + game.dialogue_line())
+	await test._shot("12_the_dig")
+	await test._key(KEY_ESCAPE)
+	dig = game.reply_index("about this dig")
+	if dig < 0:
+		return test._fail("Esc returns to the crew with no deal signed. " + game.dialogue_line())
+	game.choose_reply(dig)
+	await test.get_tree().process_frame
+	if not game.say_to_gang("Work the lid together"):
+		return test._fail("Accept the fixed share.")
+	var signed: String = game.crew_line("")
+	if not signed.ends_with("joint true"):
+		return test._fail("The agreement survives the conversation. " + signed)
+	await test._keys(KEY_KP_5, 6)
+	var moving: String = game.crew_line("")
+	if moving == signed or not moving.ends_with("joint true"):
+		return test._fail("The crew heads for its cairn. " + signed + " " + moving)
+	await test._shot("13_on_the_way")
 	await test._finish()
 
 

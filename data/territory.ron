@@ -1,0 +1,12 @@
+// Terms for a crew to abandon the dig. Silver is whole, as in a gang's haul.
+// A fraction of the expected sale, never a look at the actual grave goods.
+(
+    buyout_percent: 30,
+    least_silver: 5,
+    most_silver: 50,
+    bargain: Hard,
+    talk_turns: 2,
+    kept_word: 1,
+    spell_damage: -1,
+    trespass: -2,
+)

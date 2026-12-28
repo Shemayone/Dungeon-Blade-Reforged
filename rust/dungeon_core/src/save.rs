@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 94;
+pub const VERSION: u32 = 95;
 /// Clothes go on in layers from here on, and a looter has a look (`look.rs`).
 /// The slots themselves say in what form they were written (`clothes::slots`).
 const LAYERS: u32 = 92;
@@ -137,7 +137,14 @@ const MIGRATIONS: &[Migration] = &[
     before_the_layers,
     before_the_potions,
     before_the_country_lesson,
+    before_the_crews,
 ];
+
+// Field rosters are appended at the world boundary, before replay actions.
+// Residents of a pre-existing field take their names from its saved gangs.
+fn before_the_crews(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // The country lesson and the action that records it were appended to
 // their enums. The existing lessons and replay actions keep their numbers.
@@ -977,6 +984,9 @@ fn decode_world_from(bytes: &[u8], dir: Option<&Path>) -> Result<World, SaveErro
     }
     world.odrun_breath();
     world.clear_first_cairn_signs();
+    if header.version < 95 {
+        world.restore_crews();
+    }
     Ok(world)
 }
 
@@ -1261,6 +1271,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1325,6 +1336,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(91, crate::wanderers::Wanderers);
     field!(92, crate::look::Looks);
     field!(93, crate::potions::Potions);
+    field!(95, crate::crews::Crews);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1409,6 +1421,9 @@ fn read_replay(bytes: &[u8], version: u32) -> Result<Replay, SaveError> {
         }
         _ => decode::<Replay>(bytes)?.1,
     };
+    if version < 95 {
+        replay.start.restore_crews();
+    }
     replay.start.odrun_breath();
     Ok(replay)
 }
@@ -1606,6 +1621,9 @@ mod tests {
         }
         if version < 93 {
             tail.extend(postcard::to_allocvec(&w.potions).unwrap());
+        }
+        if version < 95 {
+            tail.extend(postcard::to_allocvec(&w.crews).unwrap());
         }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
@@ -1846,6 +1864,45 @@ mod tests {
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 85, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_94_preserves_the_field_and_replay_before_the_crew_roll() {
+        let (old, actions) = historical_visit(3);
+        let loaded = decode_world(&old_visit(&old, 94, None)).unwrap();
+        let replay = decode_replay(&old_visit(&old, 94, Some(&actions))).unwrap();
+        assert_eq!(loaded, old);
+        assert_eq!(replay.start, old);
+        assert_eq!(replay.actions, actions);
+    }
+
+    #[test]
+    fn version_94_recognises_a_party_already_in_the_field() {
+        let mut old = World::from_rows(
+            &[
+                "##################",
+                "#@...............#",
+                "#................#",
+                "##################",
+            ],
+            Background::Thief,
+            42,
+        );
+        let r = old.new_rival().unwrap();
+        let g = old.spawn_gang(crate::GridPos::new(1, 10, 1), 3).unwrap();
+        let loaded = decode_world(&old_visit(&old, 94, None)).unwrap();
+        let replay = decode_replay(&old_visit(&old, 94, Some(&[]))).unwrap();
+        assert_eq!(loaded.crews, replay.start.crews);
+        assert_eq!(loaded.crew_slot(g), Some(r));
+        assert_eq!(loaded.rivals[r].leader, old.rivals[r].leader);
+        assert_eq!(loaded.play_rng, old.play_rng);
+        assert_eq!(loaded.rng, old.rng);
+        for id in loaded.gang_alive(g) {
+            assert_eq!(
+                loaded.crew_member_name(g, id),
+                Some(loaded.actor(id).name.as_str())
+            );
+        }
     }
 
     #[test]

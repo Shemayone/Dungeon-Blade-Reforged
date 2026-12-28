@@ -75,7 +75,10 @@ impl World {
     /// The camp and the crew must agree on who carries the lantern after
     /// the previous leader changes sides or falls.
     pub(crate) fn pass_lantern(&mut self, g: usize, member: ActorId) {
-        let name = self.gangs[g].hurt_name.clone();
+        let name = self
+            .crew_member_name(g, member)
+            .unwrap_or(&self.gangs[g].hurt_name)
+            .to_owned();
         let crew = &self.gangs[g];
         if let Some(r) = self
             .rivals
@@ -91,10 +94,12 @@ impl World {
     }
 
     pub(crate) fn expedition_member(&self, id: ActorId) -> bool {
-        self.expeditions
-            .parties
-            .keys()
-            .any(|&g| self.gangs[g].members.contains(&id))
+        self.procession_member(id)
+            || self
+                .expeditions
+                .parties
+                .keys()
+                .any(|&g| self.gangs[g].members.contains(&id))
     }
 
     pub(crate) fn expedition_destination(&self, g: usize) -> Option<String> {
@@ -430,6 +435,7 @@ impl World {
                 self.talking = None;
                 self.hailed = None;
             }
+            self.crew_home(g, events);
             self.gangs[g].members.clear();
             let line = match trip.phase {
                 _ if left == 0 => self.march_line(r, n, &lines().lost),
@@ -512,7 +518,7 @@ mod tests {
 
     fn marching() -> (World, usize) {
         let mut w = announced();
-        assert!(w.rival_afield().is_none());
+        assert!(w.rival_afield(1).is_none());
         let mut events = Vec::new();
         w.start_expeditions(&mut events);
         let (g, n) = w.expedition_gangs().next().unwrap();
@@ -597,7 +603,7 @@ mod tests {
             assert_eq!(w.rivals[0].haul, 0);
             assert_eq!(w.raid_news().len(), 1);
             assert!(!w.resolve_plan(0, &[], &mut events));
-            assert_eq!(w.rival_afield().is_none(), killed);
+            assert_eq!(w.rival_afield(1).is_none(), killed);
         }
     }
 
