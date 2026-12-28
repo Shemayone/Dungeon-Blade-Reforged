@@ -2238,3 +2238,12 @@ Vaults have floor traps. Alternating halls have one or two narrow stone bridges.
 - Bring together the first field’s lower cairns, seventeen portraits and twenty outdoor props. The workspace version is 0.85.0, the game shows 0.85 and the Windows export uses 0.85.0.0. The [release notes](../tools/release/notes/v0.85.md) and packaged guide explain how to try a fresh world and keep an existing one.
 - Keep format 94 because the save already holds the full set of levels, stairs and camp location. Keep a second format 94 fixture so the save tests can compare two generations of seed 7. The 0.84 world keeps its original camp and crypts. The 0.85 world has another floor and a return stair under each new way down. No old fixture changes.
 - We still need feedback on how much light a first expedition has left after exploring the lower halls.
+
+### Decisions on a first expedition, 28 December 2026 (save version 94, unchanged)
+
+- [Retreat and bridge warnings](expeditions/warnings.md) use the existing hint mask. Remind the looter while the last point can still buy a guarded step and again if a load changes bridge risk. Older bits stay put.
+- [Directions from a digger](expeditions/diggers.md) count three distinct remembered upper landings. Let the player ask a named regular for an approximate direction to a real, unknown stair. The dialogue checks the same worker is still there. It makes no map marks and spends no turns or random draws.
+- [A way round the hall](expeditions/routes.md) adds a longer earthen route to plans 02, 06, 08 and 11. Keep seven single approaches and the original stair, rooms and furnishing rolls. Existing fields keep their ground.
+- [Pickup previews](expeditions/pickups.md) project storage and stack transfers before giving a load estimate. Reuse the burden rules for time, Agility and a creeping crossing. Taking a pile and packing everything have different destinations and order.
+- [The next trip](expeditions/aftermath.md) uses evidence from the fatal action, location and actual legacy rules. Closing before a forgiving rescue used to lead to heir creation. Continue can now finish the rescue. The header already records the fall and the mode. No new fields, migration or permanent bonuses are needed.
+- Still owed are player trials on when people ask for a lead, which route they choose with loot and whether they can explain the risk of a step and their plan after a loss.

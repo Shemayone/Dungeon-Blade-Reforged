@@ -116,8 +116,8 @@ impl World {
         let Tile::Span { plank } = self.tile_at(here) else {
             return;
         };
-        let loaded = self.burden() != Burden::Unburdened;
-        if plank && loaded {
+        let burden = self.burden();
+        if plank && burden != Burden::Unburdened {
             say(events, &words().plank_bends);
             self.hang_on(true, events);
             self.open_chasm(here, events);
@@ -127,7 +127,7 @@ impl World {
         // every step.
         let first = !self.is_span(from);
         let difficulty = match how {
-            Footing::Creep if !loaded => return,
+            Footing::Creep if burden.can_creep_stone() => return,
             Footing::Creep | Footing::Walk if !first => return,
             Footing::Creep | Footing::Walk => Difficulty::Easy,
             Footing::Run => Difficulty::Hard,

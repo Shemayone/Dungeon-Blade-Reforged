@@ -84,7 +84,7 @@
         ),
         Fight: (
             title: "3/3  Cairns  ·  Surviving a fight",
-            speech: "Little blows only cost you stamina, and that comes back. A hard one can leave a wound that bleeds. So if you’re tired, step away with your guard up. I’ll be on your left.",
+            speech: "Little blows cost you stamina. A hard one can leave a wound that bleeds. Keep one breath to back away under guard. When you’re spent you can’t run. I’ll be on your left.",
             controls: (
                 ("{Tab} / {F}", "Pick a foe, then strike or shoot. Bumping attacks too."),
                 ("{G}", "Guard for one turn to raise your defence."),

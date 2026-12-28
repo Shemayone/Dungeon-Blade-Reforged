@@ -211,6 +211,54 @@ impl Held {
     fn anchor(&self, x: u32, y: u32) -> (u32, u32) {
         (x.saturating_sub(self.grab.0), y.saturating_sub(self.grab.1))
     }
+
+    /// The preview follows the same grabbed cell as the eventual drop.
+    fn destination(&self, spot: Spot) -> Option<ItemDest> {
+        match spot {
+            Spot::Slot(slot) => Some(ItemDest::Equip(slot)),
+            Spot::Cell(c, x, y) => Some(ItemDest::Container(c, Some(self.anchor(x, y)))),
+            Spot::Outside | Spot::Ground(_) => Some(ItemDest::Ground),
+            Spot::Panel => None,
+        }
+    }
+}
+
+/// Hover, Tab and the Bag button all preview the same quick transfer.
+/// A pointer over Take all overrides a previously pinned selection.
+fn load_for(
+    world: &World,
+    storage: Option<ContainerId>,
+    selected: Option<ItemId>,
+    drag: Option<(&Held, Spot)>,
+    take_all: bool,
+) -> String {
+    let preview = if let Some((held, spot)) = drag {
+        held.destination(spot)
+            .and_then(|dest| world.move_load_note(held.item, dest))
+    } else if take_all || selected.is_none() {
+        world.pack_all_note(storage)
+    } else {
+        selected.and_then(|id| {
+            let dest = match world.player_bag() {
+                Some(c) => ItemDest::Container(c, None),
+                None => ItemDest::Equip(EquipSlot::Bag),
+            };
+            world.move_load_note(id, dest)
+        })
+    };
+    preview.unwrap_or_else(|| world.current_load_note())
+}
+
+/// All three lines stay in the card, including a long generated item name.
+fn detail_row(p: &Page, x: f32, y: f32, width: f32, text: &str, mut size: i32, color: Color) {
+    while size > 12 && p.body.get_string_size_ex(text).font_size(size).done().x > width {
+        size -= 1;
+    }
+    p.c.draw_string_ex(&p.body, Vector2::new(x, y), text)
+        .width(width)
+        .font_size(size)
+        .modulate(color)
+        .done();
 }
 
 fn grids(
@@ -480,15 +528,26 @@ impl IControl for InventoryUi {
         let words = &dungeon_core::hints::words().pack;
         let info = rect(23., 346., size.x - 46., 51.);
         p.c.draw_rect(info, WELL);
+        let line = self.load_line(world, storage);
         if let Some(item) = held.or(under) {
             let it = world.item(item);
-            icon(&mut p, art, it, rect(28., 349., 44., 44.));
-            p.text(81., 367., &capitalised(it.display_name()), 17, LIGHT);
-            p.text(81., 388., &item_detail(world, item), 14, FAINT);
+            icon(&mut p, art, it, rect(32., 348., 32., 32.));
+            let width = info.end().x - 81.;
+            detail_row(
+                &p,
+                72.,
+                361.,
+                width,
+                &capitalised(it.display_name()),
+                17,
+                LIGHT,
+            );
+            detail_row(&p, 72., 377., width, &item_detail(world, item), 15, FAINT);
         } else {
-            p.text(35., 367., &words.choose, 16, LIGHT);
-            p.text(35., 388., &words.drag, 14, FAINT);
+            detail_row(&p, 35., 361., info.size.x - 24., &words.choose, 17, LIGHT);
+            detail_row(&p, 35., 377., info.size.x - 24., &words.drag, 15, FAINT);
         }
+        detail_row(&p, 35., 392., info.size.x - 24., &line, 15, GOLD);
 
         for (i, &(_, label)) in COMMANDS.iter().enumerate() {
             let area = command_rect(i, size.x);
@@ -623,6 +682,21 @@ impl IControl for InventoryUi {
 }
 
 impl InventoryUi {
+    pub(crate) fn load_line(&self, world: &World, storage: Option<ContainerId>) -> String {
+        let take_all = COMMANDS.iter().enumerate().any(|(i, (key, _))| {
+            *key == Key::A && command_rect(i, self.base().get_size().x).contains_point(self.mouse)
+        });
+        load_for(
+            world,
+            storage,
+            self.pointed(world, storage),
+            self.held
+                .as_ref()
+                .map(|held| (held, self.spot_at(world, storage, self.mouse))),
+            take_all && !self.keyboard,
+        )
+    }
+
     pub(crate) fn reset(&mut self) {
         self.held = None;
         self.selected = None;
@@ -833,16 +907,7 @@ impl InventoryUi {
         let mut game = game.bind_mut();
         let storage = game.shown_storage();
         let spot = self.spot_at(&game.world, storage, self.mouse);
-        let dest = match spot {
-            Spot::Slot(slot) => Some(ItemDest::Equip(slot)),
-            Spot::Cell(c, x, y) => {
-                let at = held.anchor(x, y);
-                Some(ItemDest::Container(c, Some(at)))
-            }
-            Spot::Outside | Spot::Ground(_) => Some(ItemDest::Ground),
-            Spot::Panel => None,
-        };
-        if let Some(dest) = dest {
+        if let Some(dest) = held.destination(spot) {
             game.act(Action::MoveItem(held.item, dest));
         }
         game.refresh_ui();
@@ -869,4 +934,41 @@ pub(crate) fn draw_item(c: &mut Gd<CanvasItem>, art: &Art, it: &dungeon_core::It
         paint::item(c, it.kind, upright.position, upright.size);
     }
     c.draw_set_transform(Vector2::ZERO);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dungeon_core::{Background, ItemKind, ItemLocation};
+
+    #[test]
+    fn the_pack_previews_the_pointed_item_or_the_entire_pile_and_updates_after_taking() {
+        let b = Background::Thief;
+        let mut w = World::new_practice(9, "Ada", b.character(), Some(b));
+        let floor = ItemLocation::Ground(w.player().pos);
+        let id = w.spawn_item(ItemKind::Axe, floor).unwrap();
+        w.spawn_item(ItemKind::Axe, floor).unwrap();
+        let one = load_for(&w, None, Some(id), None, false);
+        assert!(one.starts_with("In bag ") && one.contains("stone bridge"));
+        let all = load_for(&w, None, Some(id), None, true);
+        assert_eq!(all, load_for(&w, None, None, None, false));
+        assert_ne!(all, one.replace("In bag", "Take all"));
+        let bag = w.player_bag().unwrap();
+        w.perform(Action::MoveItem(id, ItemDest::Container(bag, None)));
+        assert_eq!(
+            one.replace("In bag", "Now"),
+            load_for(&w, None, Some(id), None, false)
+        );
+        let held = Held {
+            item: id,
+            grab: (0, 1),
+        };
+        assert_eq!(
+            held.destination(Spot::Cell(bag, 2, 4)),
+            Some(ItemDest::Container(bag, Some((2, 3))))
+        );
+        let drop = load_for(&w, None, Some(id), Some((&held, Spot::Outside)), false);
+        w.perform(Action::MoveItem(id, ItemDest::Ground));
+        assert_eq!(drop.replace("If dropped", "Now"), w.current_load_note());
+    }
 }

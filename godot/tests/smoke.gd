@@ -809,12 +809,17 @@ func _run_pack() -> void:
 	await _key(KEY_TAB, true)
 	if not game.qa_pack(false).ends_with("/ shovel"):
 		return _fail("backwards from the dagger reaches the last ground item")
+	var forecast: String = game.qa_pack_load()
+	if not forecast.begins_with("In bag ") or not forecast.contains("stone bridge"):
+		return _fail("a ground pickup previews load and bridge footing: " + forecast)
 	await _shot("66_ground_page")
 	var count := int(pile.get_slice(" ", 0))
 	var last := (count - 1) % 11
 	await _double_click(137 + last * 42, 531)
 	if not game.qa_pack(false).begins_with(str(count - 1) + " ground / shovel"):
 		return _fail("the last thing on page two goes into the bag: " + game.qa_pack(false))
+	if game.qa_pack_load() != forecast.replace("In bag ", "Now "):
+		return _fail("packing the shovel matches its preview: " + game.qa_pack_load())
 	await _click(577, 579)
 	if game.screen_line() == "pack":
 		return _fail("the Close button puts the pack away")
@@ -2161,6 +2166,9 @@ func _run_heir() -> void:
 	var fell: String = game.state_line().get_slice(" at ", 1).get_slice(" ", 0)
 	game.legacy_line("die")
 	await _shot("340_dead_under_the_barrow")
+	var report: String = game.legacy_line("report")
+	if not report.contains("level 1") or not report.contains("camp chest") or not report.contains("press Tab") or not report.contains("Make the next looter") or report.contains("{"):
+		return _fail("death shows the recovery mark, inheritance and next looter: " + report)
 	if game.is_alive():
 		return _fail("the thief is dead")
 	# Enter, and the next looter is made: the gravedigger this time.
@@ -6705,6 +6713,9 @@ func _run_options() -> void:
 	await _key(KEY_C)
 	game.legacy_line("die")
 	await _shot("o6_goes_down")
+	var report: String = game.legacy_line("report")
+	if not report.contains("one dressed serious wound") or not report.contains("Wake in your tent") or report.contains("next looter") or report.contains("{"):
+		return _fail("forgiving rescue names the wound and keeps the looter: " + report)
 	line = game.forgiving_line("wake")
 	print("woke: ", line)
 	if not line.begins_with("forgiving true alive true camp true wounds 1 carried 0 dead false spared 1"):
@@ -6712,6 +6723,16 @@ func _run_options() -> void:
 	if not line.ends_with("(a forgiving world)"):
 		return _fail("the menu marks a forgiving world")
 	await _shot("o7_woke_in_camp")
+	# Reopen the title with the rescue still pending. Continue must load
+	# the death save and wake the same looter exactly once.
+	var saved_name: String = game.state_line().get_slice(" turn ", 0)
+	game.legacy_line("die")
+	if not game.forgiving_line("menu").contains("awaits rescue"):
+		return _fail("the title must offer rescue for a pending forgiving save")
+	await _key(KEY_ENTER)
+	line = game.forgiving_line("")
+	if not line.begins_with("forgiving true alive true camp true wounds 1 carried 0 dead false spared 2") or game.state_line().get_slice(" turn ", 0) != saved_name:
+		return _fail("Continue must complete the pending rescue: " + line)
 	game.options_line("reset")
 	await _finish()
 

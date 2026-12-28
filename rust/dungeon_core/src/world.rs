@@ -2171,7 +2171,7 @@ impl World {
     }
 
     /// True if `container` is the item's own storage or nested inside it.
-    fn is_inside_own_storage(&self, id: ItemId, container: ContainerId) -> bool {
+    pub(crate) fn is_inside_own_storage(&self, id: ItemId, container: ContainerId) -> bool {
         let Some(own) = self.item(id).container else {
             return false;
         };
@@ -2184,7 +2184,7 @@ impl World {
             .any(|(inner, _, _)| self.is_inside_own_storage(*inner, container))
     }
 
-    fn storage_accepts(&self, id: ItemId, dest: ContainerId) -> bool {
+    pub(crate) fn storage_accepts(&self, id: ItemId, dest: ContainerId) -> bool {
         !self.is_inside_own_storage(id, dest)
             && (dest != self.belt || self.item(id).kind.grid_size() == (1, 1))
     }

@@ -2212,6 +2212,27 @@ mod tests {
             .any(|e| matches!(e, Event::Attack(r) if r.label.contains("as you turn away"))));
         assert_eq!(w.player().pos, HERE.offset(-1, 0));
         assert!(w.player().stamina < stamina);
+
+        for (stamina, sidestep, moves) in [(0, false, false), (1, false, true), (0, true, true)] {
+            let mut w = arena(Background::Warrior, 9);
+            foe(&mut w, ActorKind::BoneWalker, 1, 0);
+            let perk = crate::perk::Perk::Sidestep;
+            if sidestep {
+                for _ in 0..perk.rating() {
+                    w.player_mut().character.raise_skill(perk.skill());
+                }
+            }
+            assert_eq!(w.perk(perk), sidestep);
+            w.player_mut().stamina = stamina;
+            let events = w.perform(Action::StepBack(Dir8::W));
+            assert_eq!(
+                w.player().pos,
+                if moves { HERE.offset(-1, 0) } else { HERE }
+            );
+            assert!(!events
+                .iter()
+                .any(|e| matches!(e, Event::Attack(r) if r.label.contains("as you turn away"))));
+        }
     }
 
     #[test]

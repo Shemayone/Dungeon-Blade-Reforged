@@ -17,7 +17,7 @@ use crate::game::Game;
 /// The sheet stands beside the bars and beside a trader's list.
 const SHEET: Vector2 = Vector2::new(464.0, 604.0);
 const KEYS: Vector2 = Vector2::new(1140.0, 664.0);
-const DEATH: Vector2 = Vector2::new(620.0, 560.0);
+const DEATH: Vector2 = Vector2::new(740.0, 580.0);
 const ENDING: Vector2 = Vector2::new(860.0, 490.0);
 /// No page goes under this, even if it then runs long.
 const SMALLEST: i32 = 12;
@@ -349,35 +349,51 @@ fn section(
     y + 8.0
 }
 
-/// How the expedition ended: what happened, when, and what was left.
-pub(crate) fn death(world: &World, cause: &str, theme: &Gd<Theme>, px: i32) -> Option<Layout> {
-    let mut left: Vec<String> = world
-        .carried_items()
-        .into_iter()
-        .map(|i| world.item(i).display_name())
-        .collect();
-    left.sort();
-    left.dedup();
-    let when = world.death().map_or_else(|| world.turn(), |d| d.turn);
+/// Reserve space for the recovery instructions even with several full bags.
+fn gear_left(gear: &[String]) -> String {
+    let t = &words().death;
+    if gear.is_empty() {
+        return capitalised(&t.nothing);
+    }
+    let mut used = 0;
+    let shown = gear
+        .iter()
+        .take_while(|name| {
+            used += name.chars().count() + 2;
+            used <= 300
+        })
+        .count();
+    let mut names = gear[..shown].join(", ");
+    if shown < gear.len() {
+        names.push_str(", ");
+        names.push_str(&t.more.replace("{count}", &(gear.len() - shown).to_string()));
+    }
+    capitalised(&names)
+}
+
+/// A report of the final action, then the way back and the choice ahead.
+pub(crate) fn death(
+    report: &dungeon_core::legacy::Aftermath,
+    theme: &Gd<Theme>,
+    px: i32,
+    bind: impl Fn(&str) -> String,
+) -> Option<Layout> {
+    let gear = gear_left(&report.gear);
+    let plan = bind(report.choice);
     Layout::fitted(theme, DEATH, px, |l| {
-        let t = &words().death;
-        let (title, lies, go_on) = if world.forgiving() {
-            (&t.spared_title, &t.spared_left, &t.spared_go_on)
-        } else {
-            (&t.title, &t.left, &t.go_on)
-        };
-        l.head(&title.replace("{name}", &world.player().name));
-        l.middle(&format!("{cause}."), LIGHT, 2.0);
-        l.middle(&dungeon_core::road::clock(when), FAINT, 14.0);
-        l.middle(lies, GOLD, 2.0);
-        let things = if left.is_empty() {
-            t.nothing.clone()
-        } else {
-            left.join(", ")
-        };
-        l.middle(&capitalised(&things), INK, 8.0);
+        l.head(&report.title);
+        l.middle(&report.cause, LIGHT, 3.0);
+        l.middle(&report.when, FAINT, 8.0);
+        l.middle(&report.moment, INK, 3.0);
         l.rule(0.0, l.width);
-        l.middle(go_on, LIGHT, 0.0);
+        l.middle(report.left, GOLD, 3.0);
+        l.middle(&report.site, LIGHT, 3.0);
+        l.middle(&gear, INK, 5.0);
+        l.rule(0.0, l.width);
+        l.middle(&report.remains, LIGHT, 10.0);
+        l.middle(&plan, INK, 6.0);
+        l.rule(0.0, l.width);
+        l.middle(report.go_on, GOLD, 0.0);
     })
 }
 
@@ -474,10 +490,29 @@ impl IControl for PageUi {
 }
 
 impl PageUi {
+    pub(crate) fn words(&self) -> String {
+        self.layout.as_ref().map_or_else(String::new, Layout::words)
+    }
+
     pub(crate) fn show_page(&mut self, layout: Option<Layout>) {
         let size = layout.as_ref().map_or(Vector2::ZERO, Layout::size);
         self.layout = layout;
         self.base_mut().set_custom_minimum_size(size);
         self.base_mut().queue_redraw();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_end_page_keeps_whole_names_and_room_for_the_way_back() {
+        assert_eq!(gear_left(&[]), "Nothing");
+        assert_eq!(gear_left(&["lamp".into(), "rope".into()]), "Lamp, rope");
+        let full = vec!["a silver cup".to_string(); 100];
+        let list = gear_left(&full);
+        assert!(list.len() < 330);
+        assert!(list.ends_with("cup, and 79 more"), "{list}");
     }
 }

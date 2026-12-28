@@ -33,10 +33,13 @@ pub enum First {
     Bridge,
     Engine,
     Glass,
+    // Keep every existing bit in the saved mask in place.
+    LastBreath,
+    LoadedBridge,
 }
 
 impl First {
-    pub const ALL: [First; 10] = [
+    pub const ALL: [First; 12] = [
         First::Dark,
         First::Sealed,
         First::Fight,
@@ -47,6 +50,8 @@ impl First {
         First::Bridge,
         First::Engine,
         First::Glass,
+        First::LastBreath,
+        First::LoadedBridge,
     ];
 
     pub fn id(self) -> &'static str {
@@ -61,6 +66,8 @@ impl First {
             First::Bridge => "bridge",
             First::Engine => "engine",
             First::Glass => "glass",
+            First::LastBreath => "last_breath",
+            First::LoadedBridge => "loaded_bridge",
         }
     }
 
@@ -183,6 +190,25 @@ pub struct DeathText {
     pub spared_left: String,
     pub spared_go_on: String,
     pub nothing: String,
+    pub more: String,
+    pub failed: String,
+    pub struck: String,
+    pub last_hit: String,
+    pub finished: String,
+    pub bleeding: String,
+    pub condition: String,
+    pub camp: String,
+    pub gate: String,
+    pub field: String,
+    pub wild: String,
+    pub level: String,
+    pub mound: String,
+    pub inherits: String,
+    pub spared: String,
+    pub recover: String,
+    pub recover_camp: String,
+    pub empty: String,
+    pub pending: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -401,11 +427,22 @@ impl World {
         if sealed {
             now.push(First::Sealed);
         }
+        let burden = self.burden();
         if self.fight_on {
-            now.push(First::Fight);
-        }
-        if self.burden() >= crate::carry::Burden::Burdened {
-            now.push(First::Load);
+            // A pit or a grab changes the action. Hauling an overload can
+            // take the final point before the guarded step is paid for.
+            if p.stamina == 1
+                && burden <= crate::carry::Burden::Burdened
+                && !p.health.is_down()
+                && self.riding().is_none()
+                && !self.in_pit()
+                && self.held_by().is_none()
+                && !self.perk(crate::perk::Perk::Sidestep)
+            {
+                now.push(First::LastBreath);
+            } else {
+                now.push(First::Fight);
+            }
         }
         if self
             .traps()
@@ -428,22 +465,31 @@ impl World {
         if out_of_camp && self.is_open_sky(here.level) && crate::light::daylight(self.turn()) == 0 {
             now.push(First::Night);
         }
-        if under {
-            // Said while there is still floor on every side.
-            let ahead = Dir8::ALL.into_iter().any(|d| {
+        // A return journey with loot can make the very same span unsafe.
+        // Give one piece of load advice at a time, before stepping out.
+        let bridge = under
+            && !self.is_span(here)
+            && Dir8::ALL.into_iter().any(|d| {
                 let (dx, dy) = d.delta();
-                self.is_span(here.offset(dx, dy))
+                let at = here.offset(dx, dy);
+                self.is_visible(at) && self.is_span(at)
             });
-            if ahead && !self.is_span(here) {
-                now.push(First::Bridge);
-            }
-            if self
+        if bridge {
+            now.push(if burden.can_creep_stone() {
+                First::Bridge
+            } else {
+                First::LoadedBridge
+            });
+        } else if burden >= crate::carry::Burden::Burdened {
+            now.push(First::Load);
+        }
+        if under
+            && self
                 .struck_next()
                 .iter()
                 .any(|p| p.distance(here) <= 6 && self.is_visible(*p))
-            {
-                now.push(First::Engine);
-            }
+        {
+            now.push(First::Engine);
         }
         now
     }
@@ -466,6 +512,98 @@ mod tests {
         for f in First::ALL {
             assert!(!t.first(f).is_empty(), "{}", f.id());
         }
+    }
+
+    #[test]
+    fn a_last_breath_warning_comes_once_while_a_guarded_step_is_affordable() {
+        let mut w = World::from_rows(&["#####", "#.@b#", "#####"], crate::Background::Warrior, 7);
+        w.region = Some(Region::new(7));
+        let sidestep = crate::perk::Perk::Sidestep;
+        assert!(!w.perk(sidestep));
+        w.player_mut().stamina = 1;
+        assert!(!w.firsts_now().contains(&First::LastBreath));
+        w.fight_on = true;
+        for stamina in [0, 2] {
+            w.player_mut().stamina = stamina;
+            assert!(!w.firsts_now().contains(&First::LastBreath));
+        }
+        w.player_mut().stamina = 1;
+        w.in_pit = Some(0);
+        assert!(!w.firsts_now().contains(&First::LastBreath));
+        w.in_pit = None;
+        let foe = w.find(crate::ActorKind::BoneWalker).0 as usize;
+        w.actors[foe].grabbing = true;
+        assert!(!w.firsts_now().contains(&First::LastBreath));
+        w.actors[foe].grabbing = false;
+        let bag = w.player_bag().unwrap();
+        let current = w.carried_weight();
+        let coins = w
+            .spawn_item(crate::ItemKind::Coins, crate::ItemLocation::Container(bag))
+            .unwrap();
+        let allowance = w.carry_limit();
+        for weight in [allowance * 2, allowance * 3] {
+            w.items[coins.0 as usize].count = (weight - current) * 10;
+            assert_eq!(w.carried_weight(), weight);
+            assert!(!w.firsts_now().contains(&First::LastBreath));
+        }
+        w.items[coins.0 as usize].count = 1;
+        let mut events = Vec::new();
+        w.hints_settle(&mut events);
+        w.hints_settle(&mut events);
+        assert_eq!(
+            events
+                .iter()
+                .filter(|e| matches!(e, Event::Hint(s) if s == words().first(First::LastBreath)))
+                .count(),
+            1
+        );
+        for _ in 0..sidestep.rating() {
+            w.player_mut().character.raise_skill(sidestep.skill());
+        }
+        assert!(w.perk(sidestep));
+        assert!(!w.firsts_now().contains(&First::LastBreath));
+    }
+
+    #[test]
+    fn an_unburdened_crossing_does_not_spend_the_loaded_return_warning() {
+        use crate::{Background, ItemKind, ItemLocation, Tile};
+        let mut w = World::from_rows(&["#####", "#.@.#", "#####"], Background::Thief, 7);
+        w.region = Some(Region::new(7));
+        w.levels[1].set_tile(3, 1, Tile::Span { plank: false });
+        w.refresh_sight();
+        assert!(w.firsts_now().contains(&First::Bridge));
+        w.hints_settle(&mut Vec::new());
+        let bag = w.player_bag().unwrap();
+        let coins = w
+            .spawn_item(ItemKind::Coins, ItemLocation::Container(bag))
+            .unwrap();
+        w.items[coins.0 as usize].count = (w.carry_limit() + 1) * 10;
+        let now = w.firsts_now();
+        assert!(now.contains(&First::LoadedBridge));
+        assert!(!now.contains(&First::Bridge) && !now.contains(&First::Load));
+        let mut events = Vec::new();
+        w.hints_settle(&mut events);
+        let mask = postcard::to_allocvec(&w.hints).unwrap();
+        w.hints = postcard::from_bytes(&mask).unwrap();
+        w.hints_settle(&mut events);
+        assert_eq!(
+            events
+                .iter()
+                .filter(|e| matches!(e, Event::Hint(s) if s == words().first(First::LoadedBridge)))
+                .count(),
+            1
+        );
+        assert_ne!(w.hints.shown & First::Bridge.bit(), 0);
+        assert_eq!(First::Glass.bit(), 1 << 15);
+        // A heavy first approach only spends the heavy warning.
+        w.hints = Hints::default();
+        w.hints_settle(&mut Vec::new());
+        assert_eq!(w.hints.shown & First::Bridge.bit(), 0);
+        assert_ne!(w.hints.shown & First::LoadedBridge.bit(), 0);
+        // A span beyond the edge of the current view cannot give a hint.
+        w.player_mut().pos = GridPos::new(1, 15, 15);
+        w.levels[1].set_tile(16, 15, Tile::Span { plank: true });
+        assert!(!w.firsts_now().contains(&First::LoadedBridge));
     }
 
     #[test]

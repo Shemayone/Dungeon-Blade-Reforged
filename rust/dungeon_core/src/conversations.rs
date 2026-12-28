@@ -32,6 +32,8 @@ pub enum Subject {
     Work,
     /// A passer-by's offer, tied to the person as well as the square.
     Proposal(usize),
+    /// A named worker's directions on the first moor. Dialogue only.
+    DeeperCairn(usize),
 }
 
 #[derive(Deserialize)]
@@ -328,6 +330,9 @@ impl World {
     }
 
     pub(crate) fn visit(&self, who: Speaker, subject: &Subject) -> Option<Dialogue> {
+        if matches!(subject, Subject::DeeperCairn(_)) && !matches!(who, Speaker::Walker(_)) {
+            return None;
+        }
         if let Subject::Proposal(route) = subject {
             let Speaker::Walker(p) = who else { return None };
             let walker = self.nearby_walker(p).filter(|w| w.route == *route)?;
@@ -517,12 +522,21 @@ impl World {
                             replies.push(plain(ask, page(Subject::Proposal(route))));
                         }
                         replies.extend(partner.invitations());
+                        if let Some(ask) = self.deeper_question(&walker) {
+                            replies.push(plain(ask, page(Subject::DeeperCairn(route))));
+                        }
                     }
                 }
                 let line = match subject {
                     Subject::Advice if friendly => own.ahead.clone(),
                     Subject::More => self.walker_greeting(walker),
                     Subject::Work => self.work_answer(&walker, friendly)?,
+                    Subject::DeeperCairn(id) => {
+                        if *id != route {
+                            return None;
+                        }
+                        self.deeper_answer(&walker)?
+                    }
                     _ => own.answer.clone(),
                 };
                 let mood = if friendly { &b.friendly } else { &b.neutral };

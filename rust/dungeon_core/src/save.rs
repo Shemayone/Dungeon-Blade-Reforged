@@ -765,8 +765,20 @@ impl Header {
         }
     }
 
+    /// A fall in a forgiving world is saved before the player sees the
+    /// rescue screen. Closing the game there must not turn it into death.
+    pub fn can_continue(&self) -> bool {
+        self.dead_of.is_none() || self.forgiving
+    }
+
     /// One line for the menu.
     pub fn line(&self) -> String {
+        if self.forgiving && self.dead_of.is_some() {
+            return crate::hints::words()
+                .death
+                .pending
+                .replace("{name}", &self.looter);
+        }
         let line = match &self.dead_of {
             Some(cause) => format!(
                 "{}, dead on day {}, {}: {}",
@@ -2677,6 +2689,29 @@ mod tests {
     }
 
     #[test]
+    fn a_forgiving_save_at_the_death_screen_can_still_wake_the_same_looter() {
+        let dir = scratch("pending-rescue");
+        let (mut world, _) = played(5, 3);
+        world.set_forgiving(true);
+        world.qa_die("a fall");
+        record_death(&dir, &world).unwrap();
+        let header = peek(&dir).unwrap();
+        assert!(header.can_continue());
+        assert!(header.line().contains("awaits rescue"));
+        let mut loaded = load(&dir).unwrap();
+        assert!(loaded.death().is_some());
+        loaded.wake_spared();
+        world.wake_spared();
+        assert_eq!(loaded, world);
+        save(&dir, &loaded).unwrap();
+        let alive = peek(&dir).unwrap();
+        assert!(alive.can_continue() && alive.dead_of.is_none());
+        assert_eq!(alive.looter, header.looter);
+        assert_eq!(bones(&dir).unwrap().len(), 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn the_dead_are_saved_at_once_and_stay_dead() {
         let dir = scratch("death");
         let (mut world, _) = played(5, 3);
@@ -2700,6 +2735,7 @@ mod tests {
 
         let header = peek(&dir).unwrap();
         assert_eq!(header.dead_of.as_deref(), Some("a fall"));
+        assert!(!header.can_continue());
         assert!(load(&dir).unwrap().death().is_some());
 
         forget(&dir).unwrap();

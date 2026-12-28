@@ -30,6 +30,7 @@ struct Rules {
     bridge_interval: usize,
     guards: Vec<(ActorKind, u32)>,
     plans: Vec<Vec<String>>,
+    bend: Stamp,
     landing: Stamp,
     crossings: Vec<Stamp>,
     halls: Vec<Stamp>,
@@ -190,15 +191,21 @@ fn cut(w: &mut World, taken: &mut [u16], head: GridPos, plan: &Grid, crossing: b
     let mut drawn = Vec::new();
     for (p, mark) in rooms {
         let stamp = match mark {
+            '+' => &RULES.bend,
             'L' => &RULES.landing,
             'H' => &halls[w.rng.below_incl(halls.len() as u32 - 1) as usize],
             'V' => &RULES.vaults[w.rng.below_incl(RULES.vaults.len() as u32 - 1) as usize],
-            '.' => wings.swap_remove(w.rng.below_incl(wings.len() as u32 - 1) as usize),
+            '.' | 'w' => wings.swap_remove(w.rng.below_incl(wings.len() as u32 - 1) as usize),
             _ => unreachable!("unknown lower cairn room"),
         };
-        let g = stamp
-            .grid()
-            .transformed(w.rng.range(0, 3) as u8, w.rng.percent(50));
+        // Empty bends are symmetric. They take no room or furnishing rolls.
+        let g = if mark == '+' {
+            stamp.grid()
+        } else {
+            stamp
+                .grid()
+                .transformed(w.rng.range(0, 3) as u8, w.rng.percent(50))
+        };
         let (rx, ry) = (g.w / 2, g.h / 2);
         let (room, _) = field::carve(w, taken, site, stamp, &g, p.x - rx, p.y - ry, false);
         if mark == 'H' && crossing {
@@ -213,20 +220,36 @@ fn cut(w: &mut World, taken: &mut [u16], head: GridPos, plan: &Grid, crossing: b
                 w.levels[LOWER].set_tile(p.x - rx + x, p.y - ry + y, tile);
             }
         }
-        chambers.push(room);
-        drawn.push((p, rx, ry));
+        if mark != '+' {
+            chambers.push(room);
+        }
+        drawn.push((p, rx, ry, mark));
     }
     // Scan order puts each room after its north and west neighbours.
     // Open every common side, including those that close a loop.
-    for (i, &(p, rx, ry)) in drawn.iter().enumerate() {
-        for &(q, qx, qy) in &drawn[i + 1..] {
+    for (i, &(p, rx, ry, a)) in drawn.iter().enumerate() {
+        for &(q, qx, qy, b) in &drawn[i + 1..] {
             if p.distance(q) > RULES.spacing.1 as u32 {
                 continue;
             }
             if p.x == q.x {
-                connect(w, zone, p.offset(0, ry), q.y - qy - p.y - ry, (0, 1));
+                connect(
+                    w,
+                    zone,
+                    p.offset(0, ry),
+                    q.y - qy - p.y - ry,
+                    (0, 1),
+                    [a, b],
+                );
             } else if p.y == q.y {
-                connect(w, zone, p.offset(rx, 0), q.x - qx - p.x - rx, (1, 0));
+                connect(
+                    w,
+                    zone,
+                    p.offset(rx, 0),
+                    q.x - qx - p.x - rx,
+                    (1, 0),
+                    [a, b],
+                );
             }
         }
     }
@@ -249,14 +272,30 @@ fn cut(w: &mut World, taken: &mut [u16], head: GridPos, plan: &Grid, crossing: b
     true
 }
 
-fn connect(w: &mut World, zone: u16, start: GridPos, length: i32, (dx, dy): (i32, i32)) {
+fn connect(
+    w: &mut World,
+    zone: u16,
+    start: GridPos,
+    length: i32,
+    (dx, dy): (i32, i32),
+    marks: [char; 2],
+) {
+    let bend = marks.contains(&'+');
+    let track = bend || (marks.contains(&'w') && !marks.contains(&'H') && !marks.contains(&'.'));
     let level = &mut w.levels[LOWER];
+    let at = |step| start.offset(dx * step, dy * step);
     for step in 0..=length {
-        let p = start.offset(dx * step, dy * step);
-        let floor = Tile::StoneFloor {
-            variant: w.rng.below_incl(3) as u8,
+        let p = at(step);
+        // Keep the original paving rolls along pre-existing links. New
+        // passages lead to a bend and never draw from this stream.
+        let floor = if bend {
+            Tile::EarthFloor
+        } else {
+            Tile::StoneFloor {
+                variant: w.rng.below_incl(3) as u8,
+            }
         };
-        level.set_tile(p.x, p.y, floor);
+        level.set_tile(p.x, p.y, if track { Tile::EarthFloor } else { floor });
         level.set_zone(p.x, p.y, zone);
         for side in [-1, 1] {
             let wall = p.offset(dy * side, dx * side);
@@ -264,6 +303,19 @@ fn connect(w: &mut World, zone: u16, start: GridPos, length: i32, (dx, dy): (i32
                 level.set_tile(wall.x, wall.y, Tile::Wall(WallPiece::Horizontal(0)));
                 level.set_zone(wall.x, wall.y, zone);
             }
+        }
+    }
+    // Let the looter see the fork even with only the first step lit.
+    if track && marks.contains(&'L') {
+        let (door, toward_stair) = if marks[0] == 'L' {
+            (0, -1)
+        } else {
+            (length, 1)
+        };
+        let mut p = at(door + toward_stair);
+        while matches!(level.tile(p.x, p.y), Tile::StoneFloor { .. }) {
+            level.set_tile(p.x, p.y, Tile::EarthFloor);
+            p = p.offset(dx * toward_stair, dy * toward_stair);
         }
     }
 }
@@ -398,7 +450,7 @@ mod tests {
         for (i, rows) in RULES.plans.iter().enumerate() {
             let g = Grid::from_rows(rows);
             assert_eq!((g.count('L'), g.count('V'), g.count('H')), (1, 1, 1));
-            assert!(g.count('.') <= RULES.wings.len());
+            assert!(g.count('.') + g.count('w') <= RULES.wings.len());
             let degrees: Vec<_> = g
                 .positions()
                 .filter(|&(x, y)| g.at(x, y) != ' ')
@@ -408,7 +460,8 @@ mod tests {
                         .count()
                 })
                 .collect();
-            assert!((4..=7).contains(&degrees.len()));
+            let room_count = degrees.len() - g.count('+');
+            assert!((4..=7).contains(&room_count));
             assert!(degrees.iter().any(|d| *d >= 3), "plan {i}");
             looped |= degrees.iter().sum::<usize>() >= 2 * degrees.len();
             let mut w = single(i as u64);
@@ -422,7 +475,7 @@ mod tests {
                     .iter()
                     .filter(|r| r.level as usize == LOWER)
                     .count(),
-                degrees.len()
+                room_count
             );
             assert_eq!(w.levels[CRYPTS].tile(50, 50), Tile::StairsDown);
             assert_eq!(level.tile(50, 50), Tile::StairsUp);
@@ -466,6 +519,137 @@ mod tests {
             );
         }
         assert!(looped);
+    }
+
+    /// Walk the furnished floor, stopping within reach of a coffin. A
+    /// route that needs a sprung trap, a kill or moved furniture fails.
+    fn walk_to_coffin(
+        w: &World,
+        foot: GridPos,
+        blocked: impl Fn(GridPos) -> bool,
+    ) -> Option<usize> {
+        let coffins: Vec<_> = w
+            .structures()
+            .filter(|(_, s)| s.pos.level == LOWER && s.kind == StructureKind::Sarcophagus)
+            .map(|(_, s)| s.pos)
+            .collect();
+        let mut queue = std::collections::VecDeque::from([(foot, 0)]);
+        let mut seen = BTreeSet::from([(foot.x, foot.y)]);
+        while let Some((at, steps)) = queue.pop_front() {
+            if coffins.iter().any(|&p| p.is_adjacent(at)) {
+                return Some(steps);
+            }
+            for (dx, dy) in DIR4 {
+                let p = at.offset(dx, dy);
+                if seen.insert((p.x, p.y))
+                    && !blocked(p)
+                    && w.is_passable(p)
+                    && w.actor_at(p).is_none()
+                    && !w.traps().iter().any(|t| t.pos == p && t.is_armed())
+                {
+                    queue.push_back((p, steps + 1));
+                }
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn an_earth_track_means_a_longer_walk_around_the_whole_hall() {
+        let foot = GridPos::new(LOWER, 50, 50);
+        let door = RULES.landing.grid().w / 2;
+        for (i, rows) in RULES.plans.iter().enumerate() {
+            let plan = i + 1;
+            let has_track = matches!(plan, 2 | 6 | 8 | 11);
+            for turn in 0..4 {
+                for crossing in [false, true] {
+                    let mut w = single((8 * plan + 2 * turn + usize::from(crossing)) as u64);
+                    let mut taken = vec![0; w.levels[LOWER].cells.len()];
+                    let g = Grid::from_rows(rows).transformed(turn as u8, crossing);
+                    assert!(cut(
+                        &mut w,
+                        &mut taken,
+                        GridPos {
+                            level: CRYPTS,
+                            ..foot
+                        },
+                        &g,
+                        crossing
+                    ));
+                    let level = &w.levels[LOWER];
+                    let mut stone = None;
+                    let mut earth = None;
+                    for (dx, dy) in DIR4 {
+                        let edge = foot.offset(dx * door, dy * door);
+                        match level.tile(edge.x, edge.y) {
+                            Tile::StoneFloor { .. } => assert!(stone.replace((dx, dy)).is_none()),
+                            Tile::EarthFloor => {
+                                assert!(earth.replace(edge).is_none());
+                                assert_eq!(level.tile(foot.x + dx, foot.y + dy), Tile::EarthFloor);
+                            }
+                            _ => {}
+                        }
+                    }
+                    assert_eq!(earth.is_some(), has_track, "plan {plan}");
+                    let (dx, dy) = stone.expect("the paved way from the stair");
+                    let (lo, hi) = RULES.spacing;
+                    let hall = w
+                        .rooms()
+                        .iter()
+                        .find(|room| (lo..=hi).any(|n| room.holds(foot.offset(n * dx, n * dy))))
+                        .expect("the first room along the paving");
+                    let direct =
+                        walk_to_coffin(&w, foot, |p| earth == Some(p)).unwrap_or_else(|| {
+                            panic!(
+                                "no direct walk in plan {plan}, turn {turn}, crossing {crossing}"
+                            )
+                        });
+                    let detour = walk_to_coffin(&w, foot, |p| hall.holds(p) || w.is_span(p));
+                    assert_eq!(
+                        detour.is_some(),
+                        has_track,
+                        "plan {plan}, turn {turn}, crossing {crossing}"
+                    );
+                    if let Some(long) = detour {
+                        assert!(
+                            long > direct,
+                            "plan {plan}: {long} via the track, {direct} via the hall"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn cutting_an_earth_track_preserves_the_original_rooms_and_rolls() {
+        for rows in &RULES.plans {
+            let plan = Grid::from_rows(rows);
+            if plan.count('+') == 0 {
+                continue;
+            }
+            let plain: Vec<_> = rows
+                .iter()
+                .map(|r| r.replace('+', " ").replace('w', "."))
+                .collect();
+            let mut original = single(7);
+            let mut current = original.clone();
+            let head = GridPos::new(CRYPTS, 50, 50);
+            let mut taken = vec![0; current.levels[LOWER].cells.len()];
+            assert!(cut(
+                &mut original,
+                &mut taken,
+                head,
+                &Grid::from_rows(&plain),
+                true
+            ));
+            taken.fill(0);
+            assert!(cut(&mut current, &mut taken, head, &plan, true));
+            assert_eq!(current.rooms(), original.rooms());
+            assert_eq!(current.traps(), original.traps());
+            assert_eq!(current.rng, original.rng);
+            assert_eq!(current.play_rng, original.play_rng);
+        }
     }
 
     #[test]

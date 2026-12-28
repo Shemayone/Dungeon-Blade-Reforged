@@ -18,6 +18,30 @@
     drop: "Drop it at your feet",
     examine: "Look at it closely",
 
+    // Load in stones. Percentages describe the time added by this load.
+    load: (
+        line: "{when} {weight}/{limit} st  {band}  {pace}{agility}  {bridge}",
+        now: "Now",
+        take: "Take",
+        all: "Take all",
+        bag: "In bag",
+        sack: "In sack",
+        belt: "On belt",
+        equip: "Equipped",
+        drop: "If dropped",
+        partial: "{when} (part)",
+        intact: "{when} (if intact)",
+        estimate: "{when} (est.)",
+        no_room: "{when}  No room",
+        easy: "no load delay",
+        slow: "step time +{extra}%",
+        haul: "step +{extra}%, costs stamina",
+        pinned: "cannot step",
+        agility: "  Agility rolls -{n}",
+        steady: "Sneak over a stone bridge without a roll",
+        check: "Roll to sneak onto a stone bridge",
+    ),
+
     // Fire and oil.
     light: "Light it",
     light_note: "It will burn for {turns} turns.",

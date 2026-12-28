@@ -2442,6 +2442,9 @@ impl Game {
                 }
             }
             "wake" => self.begin_again(),
+            // Return to the title before the rescue. Only the saved
+            // header can offer Continue, and it reloads the file on disk.
+            "menu" => self.open_menu(String::new()),
             _ => {}
         }
         let header = dungeon_core::save::peek(self.save_dir())
@@ -2478,9 +2481,16 @@ impl Game {
         match what.to_string().as_str() {
             "die" => {
                 let cause = "Killed by a falling script";
-                self.world.qa_die(cause);
-                let _ = dungeon_core::save::record_death(self.save_dir(), &self.world);
-                self.show_death(cause);
+                let events = self.world.qa_die(cause);
+                self.show_death(self.world.aftermath(&events).as_ref());
+            }
+            "report" => {
+                let text = self
+                    .death_page
+                    .as_ref()
+                    .map(|p| p.bind().words())
+                    .unwrap_or_default();
+                return GString::from(text.as_str());
             }
             "body" | "rise" => {
                 if what == "rise" {
@@ -5857,6 +5867,18 @@ impl Game {
         GString::from(format!("{count} ground / {name}").as_str())
     }
 
+    /// The load line drawn for the current mouse or keyboard selection.
+    #[func]
+    fn qa_pack_load(&self) -> GString {
+        self.inventory.as_ref().map_or_else(GString::new, |inv| {
+            GString::from(
+                inv.bind()
+                    .load_line(&self.world, self.shown_storage())
+                    .as_str(),
+            )
+        })
+    }
+
     /// Called after the inventory has released its borrow of the game.
     #[func]
     fn pack_button(&mut self, button: i32) {
@@ -6289,6 +6311,10 @@ impl Game {
         };
         lines.extend(hands.into_iter().map(|(target, action)| {
             let (label, note) = split_note(self.menu_label(target, action));
+            let note = self
+                .world
+                .ground_pickup_note(target, action)
+                .unwrap_or(note);
             Line {
                 label,
                 note,
@@ -7123,6 +7149,11 @@ impl Game {
             Entry::Continue => match dungeon_core::save::load(self.save_dir()) {
                 Ok(world) => {
                     self.world = world;
+                    if self.world.forgiving() && self.world.death().is_some() {
+                        // The player quit at the report before pressing Enter.
+                        self.begin_again();
+                        return None;
+                    }
                     self.clear_the_ground();
                     self.enter_play();
                     let name = self.world.player().name.clone();
@@ -7146,9 +7177,8 @@ impl Game {
                 self.heir = false;
                 // Where the last looter died, the next one follows them
                 // into the same camp.
-                let dead =
-                    dungeon_core::save::peek(self.save_dir()).is_ok_and(|h| h.dead_of.is_some());
-                if dead {
+                let saved = dungeon_core::save::peek(self.save_dir()).ok();
+                if saved.as_ref().is_some_and(|h| !h.can_continue()) {
                     if let Ok(world) = dungeon_core::save::load(self.save_dir()) {
                         self.world = world;
                         self.clear_the_ground();
@@ -7164,8 +7194,7 @@ impl Game {
                 self.world = World::new_demo(self.seed);
                 self.clear_the_ground();
                 if let Some(mut creation) = self.creation.clone() {
-                    let replaces = dungeon_core::save::peek(self.save_dir())
-                        .is_ok_and(|h| h.dead_of.is_none());
+                    let replaces = saved.is_some_and(|h| h.can_continue());
                     creation.bind_mut().start(self.seed, replaces);
                     creation.set_visible(true);
                 }
@@ -8086,23 +8115,7 @@ impl Game {
                     self.log("You have no bag to take things into.");
                     return true;
                 };
-                let from: Vec<dungeon_core::ItemId> = match storage {
-                    Some(c) => self
-                        .world
-                        .container(c)
-                        .items()
-                        .into_iter()
-                        .map(|(i, _, _)| i)
-                        .collect(),
-                    None => {
-                        let here = self.world.player().pos;
-                        self.world
-                            .current_level()
-                            .cell(here.x, here.y)
-                            .map(|c| c.items.clone())
-                            .unwrap_or_default()
-                    }
-                };
+                let from = self.world.pack_pickups(storage);
                 if from.is_empty() {
                     self.log("There is nothing here to take.");
                 }
@@ -8362,13 +8375,18 @@ impl Game {
     }
 
     /// Shows how the expedition ended.
-    fn show_death(&mut self, cause: &str) {
+    fn show_death(&mut self, report: Option<&dungeon_core::legacy::Aftermath>) {
+        let Some(report) = report else {
+            return;
+        };
+        if let Err(e) = dungeon_core::save::record_death(self.save_dir(), &self.world) {
+            self.log(&e.to_string());
+        }
         self.close_region();
         self.close_context();
-        let layout = self
-            .theme
-            .as_ref()
-            .and_then(|t| pages::death(&self.world, cause, t, self.settings.font_size()));
+        let layout = self.theme.as_ref().and_then(|t| {
+            pages::death(report, t, self.settings.font_size(), |s| self.name_keys(s))
+        });
         if let Some(page) = &mut self.death_page {
             page.bind_mut().show_page(layout);
         }
@@ -8918,6 +8936,7 @@ impl Game {
         let crew = events
             .iter()
             .any(|e| matches!(e, Event::Dialogue(dungeon_core::dialogue::Topic::Crew(..))));
+        let aftermath = self.world.aftermath(&events);
         for event in events {
             match event {
                 Event::Message(text)
@@ -9138,12 +9157,7 @@ impl Game {
                         self.target = None;
                     }
                 }
-                Event::Died(cause) => {
-                    if let Err(e) = dungeon_core::save::record_death(self.save_dir(), &self.world) {
-                        self.log(&e.to_string());
-                    }
-                    self.show_death(&cause);
-                }
+                Event::Died(_) => self.show_death(aftermath.as_ref()),
             }
         }
         // The king has ridden home. The ending follows.
@@ -10312,6 +10326,7 @@ impl Game {
         if self.world.in_the_wild() != before {
             self.new_ground();
         }
+        let aftermath = self.world.aftermath(&events);
         let mut talk = None;
         for event in events {
             match event {
@@ -10325,12 +10340,7 @@ impl Game {
                         camera.reset_smoothing();
                     }
                 }
-                Event::Died(cause) => {
-                    if let Err(e) = dungeon_core::save::record_death(self.save_dir(), &self.world) {
-                        self.log(&e.to_string());
-                    }
-                    self.show_death(&cause);
-                }
+                Event::Died(_) => self.show_death(aftermath.as_ref()),
                 _ => {}
             }
         }
