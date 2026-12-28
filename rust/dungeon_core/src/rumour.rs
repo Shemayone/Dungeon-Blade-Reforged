@@ -211,7 +211,7 @@ impl World {
 
     /// The mound whose crypt a place under the field belongs to.
     fn mound_of(&self, at: GridPos) -> Option<usize> {
-        if at.level > CRYPTS {
+        if at.level > CRYPTS && !self.is_lower_cairn_level(at.level) {
             return None;
         }
         let zone = self.zone_at(at);

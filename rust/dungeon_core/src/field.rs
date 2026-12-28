@@ -27,6 +27,22 @@ use crate::world::World;
 pub(crate) const SURFACE: usize = 0;
 pub(crate) const CRYPTS: usize = 1;
 
+impl World {
+    /// Older versions of the first field have the camp at index 2. On
+    /// other hexes this index may hold a maze, kept house or sunk tomb.
+    pub fn is_lower_cairn_level(&self, level: usize) -> bool {
+        level == CRYPTS + 1
+            && self.camp.level == Some(level + 1)
+            && self.districts.is_empty()
+            && self.setting.hex == Some(crate::country::map().field(0))
+    }
+
+    /// Both floors of a cairn use the same mound numbers and burial customs.
+    pub fn is_crypt_level(&self, level: usize) -> bool {
+        level == CRYPTS || self.is_lower_cairn_level(level)
+    }
+}
+
 /// Which field to make.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldParams {
@@ -176,6 +192,11 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     crate::barrow_dead::place(&mut world, seed);
     crate::unmarked::place(&mut world, seed, params);
     crate::engines::place(&mut world, seed);
+    // Fit the stairs only after hidden rooms, burials and traps are settled.
+    if world.is_lower_cairn_level(CRYPTS + 1) {
+        crate::lower_cairns::place(&mut world, seed);
+        crate::burials::count_defences(&mut world);
+    }
     // Keep the original trailhead free of scenery and all subsequent
     // structure IDs stable by removing this post after generation.
     world.clear_first_cairn_signs();
@@ -660,6 +681,9 @@ pub(super) fn before_secrets(
 
     if let Some(tomb) = params.lone.and_then(|l| l.tomb) {
         crate::shafts::dig(&mut world, seed, tomb);
+    }
+    if crate::lower_cairns::eligible(params) {
+        crate::lower_cairns::reserve(&mut world);
     }
     if params.lone.is_some() {
         world.build_camp_without_post(trailhead);

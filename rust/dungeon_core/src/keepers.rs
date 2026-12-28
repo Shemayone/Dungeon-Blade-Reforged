@@ -13,7 +13,9 @@ use serde::{Deserialize, Serialize};
 use crate::action::cost;
 use crate::camp::{Deal, Offer, Trader};
 use crate::entity::{ItemId, ItemKind, OpenState, StructureId, StructureKind};
-use crate::field::{CRYPTS, SURFACE};
+#[cfg(test)]
+use crate::field::CRYPTS;
+use crate::field::SURFACE;
 use crate::gen::MoundState;
 use crate::geom::GridPos;
 use crate::task::Job;
@@ -365,7 +367,7 @@ impl World {
     /// Whether a place lies in the crypt of a mound sealed with their
     /// stone.
     pub(crate) fn in_sealed_mound(&self, pos: GridPos) -> bool {
-        if pos.level != CRYPTS || self.story.keepers.sealed.is_empty() {
+        if !self.is_crypt_level(pos.level) || self.story.keepers.sealed.is_empty() {
             return false;
         }
         self.zone_sealed(self.zone_at(pos))

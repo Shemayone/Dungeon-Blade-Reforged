@@ -284,7 +284,7 @@ impl World {
         if zone == 0 {
             return false;
         }
-        let ours = |p: GridPos| p.level == CRYPTS && self.zone_at(p) == zone;
+        let ours = |p: GridPos| self.is_crypt_level(p.level) && self.zone_at(p) == zone;
         let dead = self.actors().any(|(id, a)| {
             id != crate::actor::ActorId::PLAYER
                 && a.alive

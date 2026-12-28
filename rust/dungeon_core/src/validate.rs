@@ -223,7 +223,7 @@ pub fn crypts_are_whole(world: &World, _: &FieldProfile) -> Vec<String> {
     wrong
 }
 
-/// The stairs from the crypts to the maze, as tiles of both levels.
+/// The stairs from the crypts to lower chambers or a maze.
 pub fn ways_down(world: &World) -> Vec<(i32, i32)> {
     let crypts = &world.levels[CRYPTS];
     let mut stairs = Vec::new();
@@ -262,6 +262,9 @@ pub fn pits(world: &World) -> Vec<(i32, i32)> {
 /// stair, three of them in the shallowest districts, and one of them a
 /// pit open to the sky.
 pub fn ways_down_in_range(world: &World, profile: &FieldProfile) -> Vec<String> {
+    if world.is_lower_cairn_level(MAZE) {
+        return crate::lower_cairns::validate(world);
+    }
     let Some(maze) = maze_of(world, profile) else {
         return Vec::new();
     };

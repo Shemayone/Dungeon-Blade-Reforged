@@ -762,9 +762,9 @@ impl World {
     /// What marks one tomb from another: a mound with all that is under it,
     /// a room of the maze, or else the spot itself.
     pub(crate) fn tomb_mark(&self, at: GridPos) -> u64 {
-        use crate::field::{CRYPTS, SURFACE};
+        use crate::field::SURFACE;
         let zone = self.zone_at(at);
-        if matches!(at.level, SURFACE | CRYPTS) && zone > 0 {
+        if (at.level == SURFACE || self.is_crypt_level(at.level)) && zone > 0 {
             return 1 << 60 | u64::from(zone);
         }
         let corner = self

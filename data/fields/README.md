@@ -32,7 +32,15 @@ The last two rings hold no field when the region is made. After the ending the o
 | `kept_house` | none: a hexagon of the open country with a kept house under it | 508 by 388 | 1 | 0 / 0 / 100 | 2 to 4 districts, drawn in `data/delves.ron` |
 | `deep_field` | one in the region | 360 by 240 | 95 to 110 | 20 / 56 / 24 | 12 districts, 380 to 450 rooms, 280 to 400 side crypts, the deep below |
 
-A cairn has one chamber, a barrow two or three, and a great barrow four to eight, most of them laid out to one of the floor plans in `rust/dungeon_core/src/barrows.rs`. So a fifth of the crypts in a full field are a single chamber, and a cairn scatter has none above three.
+On the upper floor a cairn has one chamber, a barrow two or three, and a great barrow four to eight, most of them laid out to one of the floor plans in `rust/dungeon_core/src/barrows.rs`.
+
+### Lower cairns
+
+Only the first field in a new region uses [lower_cairns.ron](../lower_cairns.ron). The generator takes `share` percent of single-chamber cairns outside the Bronze Age set, rounded and clamped to `count`. It picks safe stair sites with room underneath and keeps a separate complex for each mound. The surface mouth and both floors use one zone.
+
+Each plan has a landing `L`, a hall `H`, side chambers `.` and a vault `V`. Adjacent letters or dots connect north, south, east and west. Rotate or mirror the whole plan and each room independently. The `spacing` range keeps room centres farther apart than the largest stamp. The middle of each outer wall must be clear on the inside for a passage.
+
+The first hall and every `bridge_interval` halls after it use `crossings`. In these stamps alone, the deep channel `=` is an open pit and the shallows `~` become a permanent stone span. The other rooms use ordinary crypt glyphs. Both vaults have a floor trigger `^` rolled against the mound's trap table. The landing has no traps, guards or furniture.
 
 ### Why the district cell is 80 tiles
 

@@ -2978,7 +2978,27 @@ func _run_surroundings() -> void:
 	if game.region_line("").contains("map open") or game.wild_line("") != line:
 		return _fail("repeated visits keep the same field")
 	var home := line.get_slice(" at ", 0)
+	# Walk down from the upper crypt, then take the same stair back up.
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0 or not game.state_line().contains(" at 1,"):
+		return _fail("the first field needs a stair down from a cairn")
+	if not game.has_light():
+		await _key(KEY_L)
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,") or _here() != stair:
+		return _fail("the lower landing should be directly below the stair")
+	if not game.has_light() or game.qa_cairn_disturbance() < 0 or game.district_line(0) != "no district":
+		return _fail("the lit lower chamber should belong to the cairn")
+	await _shot("lower_cairn")
+	await _key(KEY_LESS)
+	if not game.state_line().contains(" at 1,") or _here() != stair or game.qa_cairn_disturbance() < 0:
+		return _fail("climbing back should return to the same stair in the upper crypt")
+	if not game.stand_by_lower_bridge() or not game.has_light() or game.qa_cairn_disturbance() < 0:
+		return _fail("torchlight should reveal a lower cairn bridge and the chasm beside it")
+	await _shot("lower_cairn_bridge")
 	game.wild_line("north")
+	if not game.state_line().contains(" at 0,") or game.qa_cairn_disturbance() != -1:
+		return _fail("the north edge should be back on the surface")
 	await get_tree().create_timer(0.3).timeout
 	await _shot("surroundings_edge")
 	await _key(KEY_UP)

@@ -1199,7 +1199,7 @@ impl World {
             }
             // Under a keepers' seal, nothing comes back to fill it.
             let room = &self.rooms[n];
-            if room.level as usize == CRYPTS && self.zone_sealed(room.zone) {
+            if self.is_crypt_level(room.level as usize) && self.zone_sealed(room.zone) {
                 self.rooms[n].entered = false;
                 continue;
             }

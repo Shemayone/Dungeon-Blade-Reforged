@@ -208,7 +208,7 @@ pub(crate) fn count_defences(w: &mut World) {
     for t in w
         .traps()
         .iter()
-        .filter(|t| t.is_armed() && t.pos.level == CRYPTS)
+        .filter(|t| t.is_armed() && w.is_crypt_level(t.pos.level))
     {
         if w.burial_profile_at(t.pos).is_some() {
             counts[w.zone_at(t.pos) as usize - 1] += 1;
@@ -382,7 +382,7 @@ impl World {
     }
 
     pub fn burial_profile_at(&self, pos: GridPos) -> Option<Profile> {
-        if !matches!(pos.level, SURFACE | CRYPTS) {
+        if pos.level != SURFACE && !self.is_crypt_level(pos.level) {
             return None;
         }
         let zone = self.zone_at(pos);
