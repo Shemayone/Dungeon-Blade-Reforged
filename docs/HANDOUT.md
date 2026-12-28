@@ -2215,4 +2215,5 @@ The zoom is not kept from one game to the next.
 ### Tools and yard props, 28 December 2026 (save version 94)
 
 - Redrew [twenty shared props](play/outdoor-props.png) in the Grubstake, homesteads and Ashlode. Angled tools, broken earth, split timber, cloth folds and highlights on iron help distinguish the materials at playing size.
+- Reduced the axes, handsaw, shovel and pick after comparing them [beside the looter](play/outdoor-props-camp.png). Yard props draw at twice the scale of camp clutter, so the farm hatchet needs a smaller head and a shorter handle on its sheet.
 - Kept the shared strips, frame order and anchor points so both styles pick up the drawings without changing the map, collision, saves or replay. The pot still sits over the separate fire and the village stacks still fit next to one another. Generator tests cover the five strips and the edges of the redrawn frames. No rule changes or migrations are due.

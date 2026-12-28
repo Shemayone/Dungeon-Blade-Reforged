@@ -238,26 +238,20 @@ def chopping_block(a):
     a.line(23, 51, 26, 48, 35, 46, c=WOOD[2], t=2)
     a.poly([(28, 47), (37, 44), (42, 46), (34, 48)], WOOD[5])
 
-    # Curved ash haft with a bound swell, dark poll and a bright honed edge.
-    a.line(26, 37, 39, 29, 46, 23, 53, 19, c=WOOD[0], t=6)
-    a.line(26, 37, 39, 29, 46, 23, 53, 19, c=WOOD[5], t=4)
-    a.line(27, 35, 38, 28, 45, 22, 52, 18, c=WOOD[8], t=2)
-    for x, y in ((45, 24), (47, 22), (49, 21), (51, 20)):
-        a.line(x - 1, y - 2, x + 1, y + 1, c=RED[2], t=2)
-        a.dot(x - 1, y - 2, RED[6])
-    a.poly([(19, 32), (26, 29), (30, 35), (32, 37), (38, 38), (36, 43),
-            (31, 47), (23, 49), (24, 42), (23, 37)], IRON[3], IRON[0])
-    a.poly([(20, 32), (26, 30), (27, 32), (22, 35)], IRON[6])
-    a.line(20, 32, 25, 30, c=IRON[8])
-    a.poly([(24, 37), (29, 34), (31, 38), (36, 39), (31, 43), (25, 45)], IRON[5])
-    a.line(24, 37, 25, 43, c=IRON[7])
-    a.line(26, 41, 29, 39, c=IRON[6])
-    a.line(24, 47, 30, 45, 36, 40, c=IRON[7], t=2)
-    a.line(24, 47, 29, 45, c=IRON[8])
-    a.line(24, 48, 28, 47, 32, 45, c=WOOD[3])
-    a.line(26, 48, 29, 47, c=DAUB[6])
-    a.line(31, 32, 33, 35, c=WOOD[2], t=2)
-    a.line(31, 32, 32, 33, c=DAUB[6])
+    # Yard props draw twice as large as camp props. Keep this hatchet
+    # compact, with enough light on the lip to show where it bites.
+    a.line(28, 43, 37, 37, 42, 33, c=WOOD[0], t=3)
+    a.line(29, 42, 37, 37, 42, 33, c=WOOD[6])
+    a.line(31, 40, 38, 35, c=WOOD[8])
+    a.line(39, 35, 42, 33, c=RED[3], t=3)
+    a.line(39, 34, 42, 32, c=RED[6])
+    a.poly([(24, 40), (28, 38), (31, 42), (34, 43), (31, 47),
+            (26, 48), (27, 44)], IRON[3], IRON[0])
+    a.line(25, 40, 28, 39, c=IRON[6])
+    a.line(27, 42, 29, 41, c=IRON[1])
+    a.poly([(28, 43), (30, 42), (32, 43), (30, 45), (27, 46)], IRON[5])
+    a.line(27, 46, 30, 45, 32, 43, c=IRON[7])
+    a.dot(28, 46, IRON[8])
     for x, y in ((9, 65), (17, 67), (22, 64), (26, 68), (33, 67), (40, 65), (48, 69), (52, 63), (55, 62)):
         a.line(x, y + 1, x + 3, y + 1, c=WOOD[2])
         a.line(x, y, x + 3, y + a.r.choice((-1, 0, 1)), c=WOOD[8])

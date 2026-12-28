@@ -57,39 +57,34 @@ def earth(a, x, y, w, h):
 def spades(a):
     shadow(a, 33, 56, 29, 6)
     earth(a, 32, 54, 24, 12)
-    # Pick, driven in by the haft. The tip curls down behind the shoulder.
-    staff(a, 45, 17, 33, 48, 7)
-    a.poly([(29, 17), (35, 14), (41, 13), (43, 10), (51, 13), (51, 16),
-            (56, 20), (60, 26), (60, 30), (52, 23), (46, 20), (40, 18),
-            (30, 21)], IRON[2], IRON[0])
-    a.poly([(30, 17), (40, 14), (48, 16), (55, 20), (59, 27), (51, 20),
-            (41, 16), (30, 19)], IRON[5])
-    a.line(30, 17, 38, 14, 43, 14, 51, 17, 56, 22, c=IRON[7])
-    a.poly([(43, 11), (50, 13), (47, 21), (40, 19)], IRON[4], IRON[1])
-    a.line(44, 12, 42, 18, c=IRON[6], t=2)
-    a.line(42, 11, 48, 13, c=IRON[8])
-    a.line(39, 26, 43, 28, c=WOOD[2], t=5)
-    a.line(39, 24, 42, 25, c=WOOD[7])
-    # D grip, two leather bindings and a forged socket over a ridged blade.
-    staff(a, 15, 17, 25, 41)
-    for width, colour in ((5, INK), (3, IRON[4])):
-        a.line(6, 11, 10, 17, 15, 19, 19, 14, 18, 7, c=colour, t=width)
-    a.line(7, 11, 10, 16, 13, 17, c=IRON[7])
-    staff(a, 4, 11, 19, 6, 6)
-    for y in (21, 24):
-        x = 14 + (y-21)//2
-        a.line(x, y+1, x+5, y-1, c=RED[2], t=3)
-        a.line(x, y, x+3, y-1, c=RED[6])
-    a.poly([(16, 41), (32, 35), (35, 44), (33, 50), (29, 54), (21, 51)],
+    # Pick, planted by the haft. A narrow, curved steel head catches light.
+    staff(a, 44, 21, 33, 48, 4)
+    a.poly([(33, 21), (39, 18), (44, 18), (50, 20), (55, 25), (55, 27),
+            (48, 23), (40, 21), (33, 24)], IRON[3], IRON[0])
+    a.line(34, 22, 40, 19, 46, 19, 51, 22, 54, 25, c=IRON[6])
+    a.poly([(43, 17), (48, 19), (46, 24), (41, 22)], IRON[4], IRON[1])
+    a.line(44, 18, 42, 21, c=IRON[7])
+    a.line(43, 17, 46, 18, c=IRON[8])
+    a.line(40, 26, 43, 27, c=WOOD[2], t=2)
+    a.line(40, 25, 42, 26, c=WOOD[7])
+    # Small D grip, binding, forged socket and a ridged blade.
+    staff(a, 18, 21, 26, 43, 4)
+    for width, colour in ((3, INK), (1, IRON[5])):
+        a.line(11, 17, 15, 22, 19, 22, 21, 18, 20, 14, c=colour, t=width)
+    a.line(12, 17, 15, 21, c=IRON[7])
+    staff(a, 10, 17, 21, 13, 4)
+    a.line(17, 25, 21, 24, c=RED[2], t=4)
+    a.line(17, 24, 20, 23, c=RED[6])
+    a.poly([(20, 42), (31, 38), (33, 45), (31, 50), (28, 52), (23, 49)],
            IRON[3], IRON[0])
-    a.poly([(18, 42), (24, 40), (29, 52), (22, 49)], IRON[6])
-    a.poly([(26, 40), (31, 37), (34, 44), (32, 49), (30, 51)], IRON[4])
-    a.line(19, 43, 22, 49, 28, 52, c=IRON[7], t=2)
-    a.line(16, 41, 31, 35, c=IRON[1], t=3)
-    a.line(17, 40, 30, 35, c=IRON[7])
-    a.line(22, 33, 27, 44, c=IRON[2], t=6)
-    a.line(21, 33, 27, 46, c=IRON[5], t=3)
-    a.line(20, 33, 24, 42, c=IRON[8])
+    a.poly([(22, 43), (26, 41), (28, 50), (24, 48)], IRON[6])
+    a.poly([(27, 41), (30, 40), (32, 45), (30, 49)], IRON[4])
+    a.line(22, 44, 24, 48, 28, 51, 31, 48, c=IRON[7])
+    a.line(20, 42, 30, 38, c=IRON[1], t=2)
+    a.line(21, 41, 30, 37, c=IRON[7])
+    a.line(24, 36, 27, 44, c=IRON[2], t=4)
+    a.line(24, 36, 27, 45, c=IRON[5], t=2)
+    a.line(23, 36, 25, 42, c=IRON[8])
     clod(a, 41, 47, 6, tone=5)
     clod(a, 33, 52, 5)
     clod(a, 21, 53, 5, tone=5)
@@ -134,20 +129,20 @@ def stump(a):
     a.line(19, 32, 25, 34, 28, 33, c=WOOD[4])
     a.line(42, 38, 38, 35, 35, 35, c=WOOD[3])
     a.line(25, 39, 34, 39, c=LINEN[5])
-    # Curved ash handle, iron poll and the bright bevel buried in the cut.
-    a.poly([(7, 14), (11, 9), (15, 10), (19, 15), (33, 22), (31, 27),
-            (14, 18), (10, 18)], WOOD[4], WOOD[1])
-    a.line(10, 13, 13, 11, 18, 16, 31, 23, c=WOOD[7], t=2)
-    a.line(11, 11, 14, 11, 18, 15, c=LINEN[6])
-    a.poly([(30, 24), (35, 16), (42, 20), (39, 25), (39, 29), (43, 33),
-            (37, 36), (30, 35), (25, 32)], IRON[2], IRON[0])
-    a.poly([(31, 25), (37, 26), (41, 33), (34, 34), (27, 32)], IRON[5])
-    a.poly([(32, 25), (35, 26), (33, 34), (27, 32)], IRON[6])
-    a.line(26, 32, 32, 34, 38, 34, 41, 33, c=IRON[8])
-    a.line(31, 24, 35, 17, 41, 20, c=IRON[6], t=2)
-    a.line(30, 23, 38, 27, c=IRON[1], t=2)
-    a.line(33, 21, 38, 24, c=IRON[5], t=2)
-    pin(a, 35, 22)
+    # Slim axe, its cutting edge a third the width of the stump.
+    a.line(32, 34, 41, 34, c=WOOD[5], t=2)
+    a.line(13, 16, 17, 18, 22, 23, 33, 28, c=WOOD[1], t=5)
+    a.line(13, 16, 17, 18, 22, 23, 33, 28, c=WOOD[5], t=3)
+    a.line(13, 15, 17, 17, 22, 22, 31, 26, c=WOOD[8])
+    a.dot(14, 15, LINEN[6])
+    a.poly([(28, 29), (32, 22), (37, 24), (35, 29), (38, 34),
+            (32, 35), (26, 33)], IRON[3], IRON[0])
+    a.line(31, 26, 33, 23, 36, 24, c=IRON[6])
+    a.line(30, 27, 35, 29, c=IRON[1], t=2)
+    a.dot(32, 27, IRON[5])
+    a.poly([(30, 29), (34, 30), (36, 33), (28, 32)], IRON[5])
+    a.line(30, 29, 28, 32, c=IRON[6])
+    a.line(27, 32, 32, 34, 36, 33, c=IRON[8])
     chips(a, ((10, 49), (15, 58), (44, 58), (55, 52), (50, 56)))
 
 
@@ -185,19 +180,19 @@ def planks(a):
         a.line(u+1, y+4, u+4, y+2, c=WOOD[2])
         a.line(x+3, y+2, x+12, y+2, x+15, y+4, x+28, y+4, c=WOOD[6])
         a.line(u-11, y+4, u-7, y+5, u, y+4, c=WOOD[2])
-    # Wide toothed saw, with a pierced oxblood grip.
-    a.poly([(11, 25), (39, 11), (45, 19), (14, 30)], IRON[4], IRON[0])
-    a.poly([(13, 25), (37, 13), (40, 17), (14, 28)], IRON[6])
-    a.line(20, 22, 38, 13, c=IRON[7])
-    for i in range(9):
-        x, y = 16+i*3, 29-i
-        a.poly([(x-2, y-1), (x, y+1), (x+1, y-2)], IRON[2])
-        a.dot(x-1, y-1, IRON[7])
-    a.poly([(36, 11), (47, 7), (53, 14), (52, 18), (44, 21), (39, 20)],
+    # Teeth and pierced handle are picked out at the size of the held tools.
+    a.poly([(17, 26), (36, 17), (40, 23), (19, 30)], IRON[4], IRON[0])
+    a.poly([(19, 26), (35, 18), (37, 22), (20, 28)], IRON[6])
+    a.line(22, 25, 35, 19, c=IRON[7])
+    for i in range(6):
+        x, y = 21+i*3, 29-i
+        a.line(x-1, y-1, x, y, c=IRON[2])
+        a.dot(x-1, y-2, IRON[7])
+    a.poly([(34, 17), (42, 14), (46, 19), (45, 22), (38, 24)],
            RED[4], RED[1])
-    a.line(37, 12, 46, 9, 50, 13, c=RED[6], t=2)
-    a.poly([(42, 13), (46, 11), (49, 16), (45, 17)], WOOD[1])
-    a.dot(40, 16, LINEN[6])
+    a.line(35, 18, 41, 15, 44, 18, c=RED[6])
+    a.poly([(38, 18), (41, 17), (43, 20), (40, 21)], WOOD[1])
+    a.dot(37, 20, LINEN[6])
     chips(a, ((9, 57), (16, 59), (51, 57), (57, 55)))
 
 
