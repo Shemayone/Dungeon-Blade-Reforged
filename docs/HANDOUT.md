@@ -535,6 +535,15 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The Dialogue desk covers the game, 28 December 2026 (save version 95)
+
+Petr asked for every conversation, text and quest to be editable, and for switching files to keep unsaved changes safe.
+
+- **Files.** Read and parse everything before asking to discard any draft. Check all drafts that would be replaced, since opening one file after a writable folder closes the whole folder. Validate the entire batch before the first write. Check for external edits file by file and settle each draft only after the write closes. The browser has no transaction covering multiple files.
+- **Words.** The text tab searches all 91 books and the conversations. Keep the RON source and change only edited values so comments and engine references survive. Compare the supported list with the directory in the tests.
+- **Quests.** Use the same drafts for the journal, branch map and quest forms. Group the six errands by the existing journal IDs. Keep the eleven rules files separate from their namesakes under text so that one can never overwrite the other on a folder save. Provide bounds, enum lists and checks on related values. The trial uses the edited starting regard and checks unanswered riddles and prices against the rules.
+- **Scope.** No save or game rule changes. New objective kinds, scripted outcomes and speakers still require engine support. The editor cannot determine whether a new combination of prices and conditions makes a quest worth taking or possible to finish. Playtest those changes.
+
 ### Preparing 0.83, 26 December 2026 (save version 93)
 
 Petr asked for the 0.83 release. It holds everything merged after 0.82, pull requests 205 to 212. The crates are 0.83.0, Godot shows 0.83 and the Windows file and product versions are 0.83.0.0. The save format stays at 93, and one save is kept under the tag name v0.83 beside the four older ones, which are unchanged. No rule changed.

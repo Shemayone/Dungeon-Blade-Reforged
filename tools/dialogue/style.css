@@ -18,7 +18,7 @@ h1 {font-size:26px}
 h2 {font-size:clamp(28px,3vw,38px); margin:6px 0 24px}
 h3 {font-size:24px; color:var(--gold); margin:12px auto 16px; text-align:center}
 p {color:var(--muted)}
-small, label[for="book"] {
+small, label[for="book"], label[for="quest"] {
     display:block; text-transform:uppercase; font:600 11px/1.5 system-ui;
     letter-spacing:1.6px; color:var(--teal);
 }
@@ -52,7 +52,24 @@ code {color:var(--paper)}
 main {display:grid; grid-template-columns:clamp(230px,20vw,300px) 1fr clamp(315px,29vw,420px)}
 aside, .reader {position:sticky; top:0; align-self:start; max-height:100vh; overflow:auto}
 aside {padding:22px 14px; border-right:1px solid var(--line); background:#151c20}
-#book {margin:8px 0}
+#book, #quest {margin:8px 0}
+#quest {color:var(--gold)}
+nav small {margin:18px 4px 4px; font-size:10px; letter-spacing:1px; overflow-wrap:anywhere}
+nav button, #results button, #links button {overflow-wrap:anywhere}
+#results button, #links button {
+    display:block; width:100%; text-align:left; color:#d5e0dc; font-weight:normal;
+    padding:10px; margin:4px 0; background:#182226; border-color:transparent;
+}
+#results button:hover, #links button:hover {background:#233435; border-color:#397069}
+#results small, #links small {letter-spacing:.7px; margin-bottom:3px; font-size:10px}
+#results p, #rules-help {font-size:13px}
+#connections {margin-top:24px}
+#connections > small {color:var(--gold); margin-bottom:8px}
+#section, #heading {overflow-wrap:anywhere}
+.bar label {overflow-wrap:anywhere; min-width:0}
+#draft input, #draft select {background:#192125}
+#draft [aria-invalid="true"] {border-color:var(--error)}
+#draft input:focus, #draft select:focus {border-color:transparent}
 #search {font-size:14px; margin-bottom:12px}
 nav {display:flex; flex-direction:column; gap:3px}
 nav button {
@@ -69,7 +86,6 @@ nav span {margin-left:auto; color:var(--gold)}
 .bar button {padding:2px 6px}
 textarea {resize:vertical; display:block; line-height:1.6; min-height:50px; background:#192125}
 textarea:focus {border-color:transparent}
-textarea[aria-invalid="true"] {border-color:var(--error)}
 .note {margin:6px 0 19px; font-size:13px; color:var(--gold)}
 .note.error {color:var(--error)}
 .reader {padding:27px 22px 20px 0}

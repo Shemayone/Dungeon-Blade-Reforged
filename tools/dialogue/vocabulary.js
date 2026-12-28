@@ -72,6 +72,8 @@ const Vocabulary = (() => {
             Slab: "through the slab", Hall: "in the last hall", Dark: "elsewhere underground",
             Sky: "under the open sky", Fire: "at the king’s fire",
         },
+        WyrmEnd: {Alive: "alive", Bound: "bound by the sorceress", Held: "bound by the looter",
+            Slain: "slain", Buried: "buried", Unbound: "unbound"},
         Step: {
             Unasked: "not asked for yet", Gone: "Corm has left, nobody has asked", Asked: "asked for",
             Marked: "the mound is known", Found: "found", Well: "ended as it was asked",
@@ -256,10 +258,13 @@ const Vocabulary = (() => {
 
     // What the game puts in, and what the preview shows for it.
     const slots = {price: "40", thing: "bronze cup", left: "two", hand: "one of my own", field: "the near field"};
+    // talk_reply substitutes {price} only for deeds with a cost or a payout.
+    const priced = ["Salve", "Pair", "WeightCheap", "WeightFair", "OdrunHillPaid", "OdrunRaise",
+        "BuyOil", "BuyWays", "TeachPour", "GiveElf", "GiveFalse", "SellHer", "SellPaper", "TakeSilver", "TakeShare"];
     const regard = {Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3, Guide: 5, Smith: 5, Blade: 5,
         Elder: 4, King: 4, Lighter: 6, Clerk: 5, Keepers: 5, Chamberlain: 4, Claimant: 3, Doorkeeper: 5, Wyrm: 5, Maelis: 5,
         Farrier: 5, Alewife: 5, Hob: 5, Jenet: 4, Corm: 7, Sele: 4, Tam: 5, Nan: 5, Master: 5};
     const limits = {ask: 84, answer: 760, then: 7};
-    return {who, lists, conditions, deeds, fixed, slots, regard, limits};
+    return {who, lists, conditions, deeds, fixed, slots, priced, regard, limits};
 })();
 if (typeof module !== "undefined") module.exports = Vocabulary;

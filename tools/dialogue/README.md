@@ -1,17 +1,32 @@
 # Dialogue desk
 
-The editor for everything people say in the game. It is a page of its own, outside the game. Open [index.html](index.html) from this checkout in **Edge or Chrome**. It works offline and needs no installation.
+Open [index.html](index.html) from a checkout in **Edge or Chrome**. The desk works offline without installation. Choose **Open game folder** and select the checkout or its `data` folder for the full editor. Choosing `data/text` opens the words and branches alone.
 
-![The map of a conversation, with one line open beside it](editor.png)
+| Tab | What you can edit |
+| --- | --- |
+| **Branches** | Branching conversations, replies, skill checks, conditions, journal pages and quest effects in `data/text/leads.ron` |
+| **Text** | All 91 books in `data/text`, including names, fixed conversations, lore, the codex, item descriptions, hints and menus |
+| **Quests** | Journal stages, linked conversations, objectives, costs, rewards, timers, reputation and story thresholds |
 
-1. Choose **Open game folder** and pick the checkout, or its `data/text`. The browser asks once whether the page may change files there.
-2. **Branches** has the conversations that branch. **Other lines** has every other line.
-3. **Save** (Ctrl+S) writes what you changed into the folder. If a file was changed by something else in the meantime, it asks first.
-4. Start the debug game again. It reads `leads.ron` and `meetings.ron` as it starts. After changes to other files, run `build.bat`. A release needs a build for any change.
+## Saving your work
 
-Firefox and Safari cannot write into a folder. There, Save downloads the file, and you put it into `data/text` under its own name.
+- **Save** (Ctrl+S) writes all edited files in an opened folder. The desk checks all drafts before it starts. If something changed a file on disk, you can decline to overwrite that file and keep its draft. A disk failure can leave earlier files saved. The message lists them and the remaining edits stay open.
+- **Open files** and drag-and-drop work on individual files. **Save as** exports only the active file. Browsers without direct write access offer a download. Put the result in the path shown above the form. For example, `data/jobs.ron` and `data/text/jobs.ron` have different jobs. The desk asks before discarding unsaved changes when you switch folders or replace files.
+- Restart the debug game for `data/text/leads.ron`, `data/text/meetings.ron` or either `story.ron`. For other changes run `build.bat`. Release builds need a rebuild for any change.
+
+## Quests
+
+![Editing a village job and finding the conversations that move it](quests.png)
+
+Pick a quest or storyline on the left. For **The other glove**, choose **Journal stages** to change what the looter writes and **Outcomes and rewards** to set the village’s response and skill reward. Follow a **Related branches** link to change the exchange, its conditions or what it does. Return to **Quests** to continue where you left off. Both tabs work on the same draft.
+
+Each buyer errand groups its journal entry, offer, handover and payment. **Story beats and the buyer** holds thresholds, dialogue checks, the doom clock and the king’s audience. If you change a number, review any prose that spells it out. Use **Text** to search across files.
+
+Quest settings come from eleven files in `data` beside the text folder. The editor keeps the order of the acts, objective kinds, permanent identifiers and links the engine relies on. New kinds of quest, speaker or effect still require Rust. Conversations whose choices are built in Rust have editable words and fixed destinations.
 
 ## Branches
+
+![A conversation map with an exchange open for editing](editor.png)
 
 Each person is on the left, with the topics of their first page. The map shows a topic from left to right. A card is one exchange: what the looter says, and what comes back. Solid lines go to the replies it leads to. Dotted lines go to replies that are already on the map. Click a card to open it.
 
@@ -28,15 +43,17 @@ Each person is on the left, with the topics of their first page. The map shows a
 
 **Undo** (Ctrl+Z) goes back as far as you opened the file, also past a save.
 
-**Play** runs the conversation as the game would. It remembers what was said and moves the regard. Under *What is true in this trial* you set how far the quests are. *Show replies that are not offered now* says what each one waits for. **Play from the chosen line** sets things up so that this line can be said.
+**Play** runs the conversation as a trial. It remembers what was said and moves the regard. Under *What is true in this trial* you set how far the quests are. *Show replies that are not offered now* says what each one waits for. **Play from the chosen line** sets things up so that this line can be said.
 
-**Problems** lists what is wrong. The red ones would make the game refuse the file, so they keep it from being saved: a line nothing leads to, an empty answer, a link to nowhere, a name that does not exist. The others are advice, such as a line too long for the page.
+**Problems** lists what is wrong. Red problems block saving, including an unreachable line, an empty answer, a missing link or an unknown name. The others are advice, such as a line too long for the page.
 
-What it cannot do, because it takes a change to the rules: add a person, a new kind of condition, or a new effect on a quest. A line that was saved keeps its short name, as saved games know it by that. Eighteen lines the rules look for by name can be rewritten but not deleted.
+Each saved line keeps its short name because saved games know it by that name. The game also looks up 21 lines by name. Their words can change and the desk protects them from deletion.
 
-## Other lines
+## Text
 
-Choose a file, then a speaker or section. These lines have a fixed place in the game, so only their words change. The preview follows your edits. Keep the slots in braces, such as `{fee}`, which the game fills in. An asterisk marks a file with unsaved edits, and **Revert** restores one field.
+Search for a word, a name or a field across the books you opened. Select a match to jump to the line or branch. Choose a file to browse by section. **Revert** restores the saved version of one field. An asterisk marks a file with unsaved edits.
+
+Keep placeholders such as `{fee}`, status conditions such as `{?penalty}`, and the destination of a codex link such as `[[article|words]]`. Change the displayed words after the vertical bar. In `names.ron`, edit the name itself and use curly quotes for quoted names. The Wyrm’s full name must agree with its four pieces. Renaming a first-field adventurer can affect old saves because the game records the fallen by name.
 
 `meetings.ron` has the first words with each speaker: up to 400 characters a line and 70 for the reply, which has one row. The game’s window grows with the line, also at the largest text size. Passing burglars and crews use `{greet}` and `{named}`, which come from `temperaments.ron`. `raids.ron` and `restock.ron` tell of rival crews: `{gang}`, `{leader}`, `{place}` and `{mound}` are filled in, and chalk marks stay under 40 characters. `leads.ron` has the clues of the quests and the greetings here, and its talk under **Branches**.
 
@@ -46,4 +63,4 @@ The editor replaces only what you change. Comments, order, line endings and ever
 
 ## Checks for contributors
 
-Run `node --test tools/dialogue/test.js` from the repository root with Node.js 20 or later. It also compares `vocabulary.js` with the Rust source, so a new speaker, condition or effect in `talk.rs` has to be described there. Run `cargo test -p dungeon_core --lib talk::` to check the conversations with the game's loader.
+Run `node --test tools/dialogue/test.js` from the repository root with Node.js 20 or later. It also compares `vocabulary.js` with the Rust source, so a new speaker, condition or effect in `talk.rs` has to be described there. It checks that every text book is covered, edits and reopens each one, and exercises quest data and save conflicts. Run `cargo test -p dungeon_core --lib talk::` to check the conversations with the game's loader.

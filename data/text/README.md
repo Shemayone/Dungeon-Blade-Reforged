@@ -1,5 +1,7 @@
 # Game text
 
+The [Dialogue desk](../../tools/dialogue/README.md) opens every text file here. Choose the checkout or its `data` folder for the **Quests** tab to include the rules as well. Text files and rule files often have the same name. The path above each form shows where changes go.
+
 All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and the descriptions of items, creatures, structures, places and camp folk. The files are RON, as the design document's technical section asks for content under `data/`, so the content loader from milestone 8 can read them with serde and `include_str!`.
 
 | File | What it holds |

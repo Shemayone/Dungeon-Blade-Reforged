@@ -10,6 +10,9 @@
   <script defer src="vocabulary.js"></script>
   <script defer src="tree.js"></script>
   <script defer src="ron.js"></script>
+  <script defer src="rules.js"></script>
+  <script defer src="files.js"></script>
+  <script defer src="quests.js"></script>
   <script defer src="branches.js"></script>
   <script defer src="editor.js"></script>
 </head>
@@ -19,7 +22,8 @@
     <div><small>Dungeon Blade Reforged</small><h1>Dialogue desk</h1></div>
     <div id="views" role="tablist" hidden>
       <button role="tab" id="view-branches">Branches</button>
-      <button role="tab" id="view-lines">Other lines</button>
+      <button role="tab" id="view-lines">Text</button>
+      <button role="tab" id="view-quests">Quests</button>
     </div>
     <div class="actions">
       <button id="folder">Open game folder</button>
@@ -34,11 +38,11 @@
     <div class="moor"></div>
     <div class="intro">
       <small>Offline editor</small>
-      <h2>Conversations and their branches</h2>
-      <p>Open the game’s <code>data/text</code> folder, or the whole checkout. You can read every conversation as a map, change what is said, and add, move or cut branches.</p>
+      <h2>Dialogue, text and quests</h2>
+      <p>Open the game folder to edit conversations, journal entries and quest settings. Choose <code>data/text</code> for words and branches only.</p>
       <button class="primary" id="start">Open the game folder</button>
       <button id="browse">Choose files</button>
-      <p>Everything stays on this device. In Edge and Chrome, Save writes straight into the folder.</p>
+      <p>Everything stays on this device. In Edge and Chrome, Save writes your changes to the folder you opened.</p>
     </div>
   </section>
   <section id="branches" hidden>
@@ -79,9 +83,16 @@
   </section>
   <main hidden>
     <aside>
-      <label for="book">Dialogue file</label>
-      <select id="book"></select>
-      <input id="search" type="search" placeholder="Find a speaker or line…" aria-label="Find a speaker or line">
+      <div id="text-menu">
+        <label for="book">Text file</label>
+        <select id="book"></select>
+        <input id="search" type="search" placeholder="Find across all text…" aria-label="Search all text files">
+        <div id="results" hidden></div>
+      </div>
+      <div id="quest-menu" hidden>
+        <label for="quest">Quest or storyline</label>
+        <select id="quest"></select>
+      </div>
       <nav aria-label="Speakers and sections"></nav>
     </aside>
     <section id="draft">
@@ -90,7 +101,7 @@
       <div id="fields"></div>
     </section>
     <section class="reader">
-      <small>Preview</small>
+      <small id="preview-title">Preview</small>
       <div class="panel">
         <div class="face"><img alt="" id="portrait"></div>
         <h3 id="name"></h3>
@@ -104,6 +115,11 @@
         <select id="terms" aria-label="Insert a name"></select>
         <p id="tip"></p>
       </div>
+      <section id="connections" hidden>
+        <small>Related branches</small>
+        <div id="links"></div>
+      </section>
+      <p id="rules-help" hidden>Open the game folder or its data folder to edit quest settings alongside the words.</p>
     </section>
   </main>
 </body>

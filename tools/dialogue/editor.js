@@ -1,6 +1,7 @@
 "use strict";
 const $ = selector => document.querySelector(selector);
-const {parse, write, inspect, kind, books, termsOf, changed: dirty} = DialogueBook;
+const {books, termsOf} = DialogueBook;
+const {dirty, rules, codec, path: filePath} = DeskFiles;
 const meetingLabels = {line:"Opening line", reply:"Player’s question", follow:"Speaker’s answer"};
 const portraits = ["fence", "smith", "outfitter", "keeper", "diggers", "bonesetter", "witch",
     "hiring", "keepers", "collector", "goldsmith", "varashi", "radnar", "vergevil", "speaking_blade",
@@ -9,6 +10,12 @@ const art = "../../godot/art/";
 const library = new Map();
 const disk = new Map(); // Handles of files that Save can write to.
 let book, group, activeField, names;
+let view, opening = false, saving = false;
+let sections = [], lastText, lastQuest;
+const talk = () => library.get("leads")?.tree;
+const edits = () => [...library.values()].filter(dirty);
+const current = () => view === "branches" ? library.get("leads") : book;
+const targets = () => disk.size ? edits() : [current()];
 const changed = f => f.value !== f.original;
 const unsaved = () => [...library.values()].some(dirty);
 
@@ -74,10 +81,19 @@ function speakerName(g) {
 }
 
 function preview() {
-    const display = speakerName(group);
+    const rule = rules(book.type);
+    const display = rule ? activeField.label : view === "quests" ? $("#quest").selectedOptions[0].text : speakerName(group);
+    $("#preview-title").textContent = rule ? "Quest setting" : "Preview";
+    $(".reader .face").hidden = !["meetings","cart","varashi","tutorial","camp","conversations","temperaments"].includes(book.type);
+    $("#tokens").hidden = rule || book.type === "names";
     $("#name").textContent = display;
     const box = $("#preview");
     box.replaceChildren();
+    if (rule) {
+        box.append(node("small", "Saved value"), node("p", activeField.original),
+            node("small", "Current value"), node("p", activeField.value));
+        return;
+    }
     const meeting = book.type === "meetings";
     const cart = book.type === "cart" && group.key.startsWith("pages/");
     for (const f of meeting || cart ? group.fields : [activeField]) {
@@ -94,8 +110,9 @@ function tokens() {
     const meeting = book.type === "meetings";
     const looter = meeting || book.type === "cart" && group.fields.some(f => f.original.includes("{looter}"));
     $("#looter").hidden = $("label[for=looter]").hidden = !looter;
-    const slots = meeting ? ["{name}", "{looter}"] : [...new Set(activeField.original.match(/\{\w+\}/g))];
-    if (meeting && group.key === "radnar") slots.push("{fee}");
+    const slots = [...new Set(activeField.original.match(/\{[^{}]+\}/g))];
+    if (meeting) for (const token of ["{name}", "{looter}"]) if (!slots.includes(token)) slots.push(token);
+    if (meeting && group.key === "radnar" && !slots.includes("{fee}")) slots.push("{fee}");
     $("#slots").replaceChildren();
     for (const slot of slots) {
         const button = node("button", slot);
@@ -114,53 +131,78 @@ function insert(value) {
     input.dispatchEvent(new Event("input"));
 }
 
+function updateNames() {
+    names = library.has("names") ? termsOf(library.get("names")) : undefined;
+    $("#terms").replaceChildren(new Option("Insert a name…", ""));
+    if (names) {
+        for (const [k,v] of names) $("#terms").append(new Option(v + "  [" + k + "]", "[" + k + "]"));
+    }
+}
+
+function updateStatus(problem, message) {
+    const changedFiles = edits();
+    $("#save").disabled = !!problem || (disk.size > 0 && !changedFiles.length);
+    const count = changedFiles.length;
+    const label = count ? count + " unsaved file" + (count === 1 ? "" : "s") : "No unsaved changes";
+    $("#save").title = changedFiles.map(b => filePath(b.type)).join("\n");
+    status(problem || message || (filePath(current().type) + "  ·  " + label +
+        (disk.size || !count ? "" : "  ·  Save as exports the active file only.")), !!problem);
+}
+
 function refresh() {
     const meeting = book.type === "meetings";
+    const rule = rules(book.type);
+    const format = codec(book.type);
     for (const f of group.fields) {
-        const problem = inspect(book, f, names);
+        const problem = format.inspect(book, f, names);
         const length = Array.from(f.value).length;
         const max = meeting ? (f.reply ? 70 : 400) :
             book.type === "cart" ? {speech:250, tip:94, replies:64}[f.path[2]] : 0;
-        f.note.textContent = problem || (max && length > max ? "Long for the dialogue window. Try a shorter line." : "");
+        f.note.textContent = problem || (rule ? f.hint ?? "" :
+            max && length > max ? "Long for the dialogue window. Try a shorter line." : "");
         f.note.classList.toggle("error", !!problem);
         f.input.setAttribute("aria-invalid", String(!!problem));
-        f.count.textContent = length + (max ? " / " + max : " characters");
+        f.count.textContent = rule ? (f.options ? "" : f.min + " to " + f.max) :
+            length + (max ? " / " + max : " characters");
         f.undo.disabled = !changed(f);
     }
     let errors = 0;
-    for (const g of book.groups) {
-        const bad = g.fields.some(f => inspect(book, f, names));
+    for (const {book:b,group:g,button,flag} of sections) {
+        const bad = g.fields.some(f => codec(b.type).inspect(b, f, names));
         errors += Number(bad);
-        g.button.classList.toggle("error", bad);
-        g.flag.textContent = bad ? "!" : g.fields.some(changed) ? "◆" : "";
+        button.classList.toggle("error", bad);
+        flag.textContent = bad ? "!" : g.fields.some(changed) ? "◆" : "";
     }
     for (const choice of $("#book").options) {
         const b = library.get(choice.value);
         choice.textContent = b.name + (dirty(b) ? " *" : "");
     }
-    const edits = book.fields.filter(changed).length;
-    $("#save").disabled = !!errors || !canSave();
-    status(errors ? "Check the sections marked ! before saving." :
-        edits ? book.name + "  ·  " + edits + " unsaved edit" + (edits === 1 ? "" : "s") :
-        book.name + "  ·  No unsaved changes in this file", !!errors);
+    updateStatus(errors && "Check the sections marked ! before saving.");
     preview();
 }
 
-function selectGroup(g) {
+function selectGroup(g, focus) {
+    const row = sections.find(s => s.group === g);
+    book = row.book;
     group = g;
-    activeField = g.fields[0];
-    for (const row of book.groups) row.button.setAttribute("aria-current", String(row === g));
-    const meeting = book.type === "meetings";
-    $("#section").textContent = meeting ? "First meeting" : book.name;
-    $("#heading").textContent = meeting ? speakerName(g) : g.label;
+    activeField = focus ?? g.fields[0];
+    if (view === "lines") lastText = {type:book.type, key:g.key};
+    else lastQuest = {key:$("#quest").value, type:book.type, section:g.key};
+    for (const s of sections) s.button.setAttribute("aria-current", String(s === row));
+    const meeting = book.type === "meetings", rule = rules(book.type);
+    const title = g.fields.find(f => f.path.at(-1) === "title");
+    $("#section").textContent = filePath(book.type);
+    $("#heading").textContent = meeting ? speakerName(g) : view === "quests" && title ? resolve(title.value) : g.label;
     $("#portrait").src = face(g);
     $("#fields").replaceChildren();
     g.fields.forEach((f,i) => {
         const bar = node("div", "", "bar");
         const label = node("label", meeting ? meetingLabels[f.path[1]] : f.label);
-        const input = f.input = document.createElement("textarea");
+        const input = f.input = document.createElement(!rule ? "textarea" : f.options ? "select" : "input");
+        if (!rule) input.rows = Math.min(8, Math.max(meeting && !f.reply ? 4 : 2, Math.ceil(f.value.length / 50) + 1));
+        else if (f.options) for (const option of f.options) input.append(new Option(option, option));
+        else Object.assign(input, {type:"number", min:f.min, max:f.max, step:1});
         input.value = f.value;
-        input.rows = meeting ? (f.path[1] === "reply" ? 2 : Math.min(8, Math.max(4, Math.ceil(f.value.length / 60) + 1))) : Math.min(7, Math.ceil(f.value.length / 45) + 1);
         label.htmlFor = input.id = "field-" + i;
         f.count = node("span", "", "count");
         f.undo = node("button", "Revert");
@@ -170,74 +212,162 @@ function selectGroup(g) {
         bar.append(label);
         if (f.to) {
             const link = node("button", "→ " + f.to);
-            link.onclick = () => selectGroup(book.groups.find(row => row.key === "pages/" + f.to));
+            link.onclick = () => selectGroup(book.groups.find(next => next.key === "pages/" + f.to));
             bar.append(link);
         }
         bar.append(f.count, f.undo);
         input.onfocus = () => {activeField = f; tokens(); preview();};
-        input.oninput = () => {f.value = input.value; refresh();};
-        f.undo.onclick = () => {input.value = f.value = f.original; input.focus(); refresh();};
+        input.oninput = () => {
+            f.value = input.value;
+            if (book.type === "names") updateNames();
+            refresh();
+        };
+        f.undo.onclick = () => {input.value = f.original; input.focus(); input.oninput();};
         $("#fields").append(bar, input, f.note);
     });
     tokens();
     refresh();
-    window.scrollTo(0, 0);
     $(".reader").scrollTop = 0;
-}
-
-function search() {
-    const q = $("#search").value.toLowerCase().trim();
-    for (const g of book.groups) {
-        g.button.hidden = ![g.label, g.key, speakerName(g), ...g.fields.map(f => f.value)]
-            .some(s => s.toLowerCase().includes(q));
+    window.scrollTo(0, 0);
+    if (focus) {
+        focus.input.focus({preventScroll:true});
+        focus.input.scrollIntoView({block:"center"});
     }
 }
 
-function selectBook() {
-    book = library.get($("#book").value);
-    $("#search").value = "";
-    $("nav").replaceChildren();
-    for (const g of book.groups) {
-        const button = g.button = node("button", "");
-        if (book.type === "meetings") {
+function navigation(rows, selected, focus) {
+    sections = rows;
+    const nav = $("nav");
+    nav.replaceChildren();
+    let previous;
+    for (const s of rows) {
+        const {book:b,group:g} = s;
+        if (view === "quests" && previous !== b) {
+            nav.append(node("small", filePath(b.type)));
+            previous = b;
+        }
+        const button = s.button = node("button", "");
+        if (b.type === "meetings") {
             const img = document.createElement("img");
             img.src = face(g);
             img.alt = "";
             button.append(img);
         }
-        g.flag = node("span", "");
-        button.append(document.createTextNode(g.label), g.flag);
+        s.flag = node("span", "");
+        let label = g.label;
+        if (view === "quests") {
+            if (g.fields.some(f => ["steps", "stages"].includes(f.path.at(-2)))) label = "Journal stages";
+            if (b.type === "story" && g.key.startsWith("patron/errands/")) label = "Offer and handover";
+            if (b.type === "story" && g.id) label = g.fields.find(f => f.path.at(-1) === "title")?.value ?? label;
+            if (b.type === "rules/jobs" && g.key !== "news" && g.key !== "general") label = "Outcomes and rewards";
+        }
+        button.append(document.createTextNode(label), s.flag);
         button.onclick = () => selectGroup(g);
-        $("nav").append(button);
+        nav.append(button);
     }
-    $("aside").scrollTop = 0;
-    selectGroup(book.groups[0]);
+    $("main aside").scrollTop = 0;
+    selectGroup(selected ?? rows[0].group, focus);
 }
 
-const talk = () => library.get("leads")?.tree;
-const targets = () => disk.size ? [...library.values()].filter(dirty) : [view === "branches" ? library.get("leads") : book].filter(Boolean);
-const canSave = () => targets().length > 0;
-let view = "lines";
+// Search the actual editable values, including expanded names. The map has
+// its own search, but this one also leads to individual branching lines.
+function search() {
+    const q = $("#search").value.toLowerCase().trim();
+    const results = $("#results");
+    results.replaceChildren();
+    results.hidden = !q;
+    $("nav").hidden = !!q;
+    if (!q) return;
+    let hits = 0;
+    const match = s => s.toLowerCase().includes(q);
+    function hit(location, text, click) {
+        if (++hits > 80) return;
+        const b = node("button", "");
+        const start = Math.max(0, text.toLowerCase().indexOf(q) - 25);
+        b.append(node("small", location), (start ? "…" : "") + text.slice(start, start + 92));
+        b.onclick = click;
+        results.append(b);
+    }
+    for (const b of library.values()) {
+        if (rules(b.type)) continue;
+        for (const g of b.groups) {
+            const section = b.name + " · " + g.label;
+            for (const f of g.fields) {
+                if (match(section) || match(f.path.join("/")) || match(f.value) || match(resolve(f.value))) {
+                    hit(section, resolve(f.value), () => selectBook(b.type, g.key, f));
+                }
+            }
+        }
+        if (b.tree) for (const n of DialogueTree.nodesOf(b.tree.items)) {
+            const words = [n.id, n.ask, n.answer, n.page?.title, n.page?.text].join(" ");
+            if (match(words) || match(resolve(words))) hit("Branches · " + n.who, resolve(words), () => jump(n.id));
+        }
+    }
+    results.prepend(node("p", hits > 80 ? "First 80 of " + hits + " results" : hits + (hits === 1 ? " result" : " results")));
+}
+
+function selectBook(type, key, focus) {
+    book = library.get(type);
+    $("#book").value = type;
+    $("#search").value = "";
+    search();
+    navigation(book.groups.map(group => ({book,group})), book.groups.find(g => g.key === key), focus);
+}
+
+function jump(id) {
+    show("branches");
+    Branches.focusLine(id);
+}
+
+function selectQuest(key, previous) {
+    const quests = QuestIndex.list(library);
+    const quest = quests.find(q => q.key === key) ?? quests[0];
+    $("#quest").replaceChildren(...quests.map(q => new Option(resolve(q.title), q.key)));
+    $("#quest").value = quest.key;
+    const linked = QuestIndex.links(talk(), quest.key);
+    $("#connections").hidden = !linked.length;
+    $("#links").replaceChildren(...linked.map(n => {
+        const b = node("button", "");
+        const speaker = Vocabulary.who[n.who];
+        b.append(node("small", names?.get(speaker?.term) ?? speaker?.name ?? n.who),
+            resolve(n.ask || n.answer).slice(0, 90));
+        b.onclick = () => jump(n.id);
+        return b;
+    }));
+    const rows = quest.sections;
+    const selected = rows.find(s => s.book.type === previous?.type && s.group.key === previous.section);
+    navigation(rows, selected?.group);
+}
 
 function show(next) {
     view = next;
     $("#welcome").hidden = true;
-    $("#views").hidden = !talk();
+    $("#views").hidden = false;
+    $("#view-branches").hidden = !talk();
+    $("#view-lines").hidden = !$("#book").options.length;
+    $("#view-quests").hidden = !QuestIndex.list(library).length;
     $("#branches").hidden = view !== "branches";
-    $("main").hidden = view !== "lines";
-    for (const v of ["branches", "lines"]) $("#view-" + v).setAttribute("aria-selected", String(v === view));
+    $("main").hidden = view === "branches";
+    $("#text-menu").hidden = view !== "lines";
+    $("#quest-menu").hidden = view !== "quests";
+    $("#connections").hidden = true;
+    $("#rules-help").hidden = view !== "quests" || [...library.keys()].some(rules);
+    for (const v of ["branches", "lines", "quests"]) $("#view-" + v).setAttribute("aria-selected", String(v === view));
     if (view === "branches") Branches.open(talk(), context(), branchStatus);
-    else refresh();
+    else if (view === "quests") selectQuest(lastQuest?.key, lastQuest);
+    else selectBook(lastText?.type ?? $("#book").value, lastText?.key);
 }
 
 // What the branches need from the other files.
 function context() {
     const under = (type, first, last) => new Map((library.get(type)?.fields ?? [])
         .filter(f => f.path[0] === first && (!last || f.path.at(-1) === last)).map(f => [f.path[1], f.value]));
-    const leads = library.get("leads").fields;
+    const leads = library.get("leads")?.fields ?? [];
     const beats = under("story", "beats");
     const camp = library.get("camp")?.groups.map(g => [g.label.toLowerCase(), g.fields.find(f => f.path.at(-1) === "name")?.value]) ?? [];
+    const regard = under("rules/leads", "regard");
     return {
+        regard: regard.size ? Object.fromEntries([...regard].map(([key,v]) => [key, Number(v)])) : undefined,
         terms: names, beats: beats.size ? beats : undefined, people: new Map(camp.filter(([, name]) => name)),
         greetings: new Map(leads.filter(f => f.path[0] === "greetings").map(f => [f.path.slice(1).join("/"), f.value])),
         back: leads.find(f => f.path[0] === "back")?.value, leave: leads.find(f => f.path[0] === "leave")?.value,
@@ -247,137 +377,101 @@ function context() {
 function branchStatus(message, error) {
     if (view !== "branches") return;
     const stops = Branches.stops(talk());
-    $("#save").disabled = !!stops || !canSave();
-    if (message) return status(message, error);
-    status(stops ? stops + (stops === 1 ? " problem keeps" : " problems keep") + " this from being saved, because the game would refuse the file. Click the problem count to see them." :
-        dirty(library.get("leads")) ? "Unsaved changes." : disk.size ? "No unsaved changes. Save writes into the folder you opened." : "No unsaved changes.", !!stops);
+    updateStatus(error ? message : stops && "Resolve the marked branch problems before saving.", message);
 }
 
-// `picked`: [{name, file, handle}]. Without a handle Save asks where.
-async function openFiles(picked) {
+async function openFiles(picked, replace = false) {
+    if (saving || opening) return;
+    opening = true;
+    const previous = $("#status").textContent;
+    status("Opening files…");
     try {
-        const selected = picked.filter(f => /\.ron$/i.test(f.name) &&
-            (books.includes(kind(f.name)) || kind(f.name) === "names"));
-        if (!selected.length) throw Error("Choose a dialogue file or the game’s data/text folder.");
-        const incoming = new Map(), handles = new Map();
-        for (const {name, file, handle} of selected) {
-            const next = parse(await read(file), name);
-            if (incoming.has(next.type)) throw Error("Choose only one copy of " + next.type + ".ron.");
-            incoming.set(next.type, next);
-            if (handle) handles.set(next.type, handle);
-        }
-        const replacements = [...incoming.keys()].filter(k => library.has(k) && dirty(library.get(k)));
-        if (replacements.length && !confirm("Discard unsaved edits to " + replacements.join(", ") + "?")) return;
-        if (incoming.has("names")) {
-            names = termsOf(incoming.get("names"));
-            incoming.delete("names");
-            $("#terms").replaceChildren(new Option("Insert a name…", ""));
-            for (const [k,v] of names) $("#terms").append(new Option(v + "  [" + k + "]", "[" + k + "]"));
-        }
-        // A folder replaces what was open, so that Save has one meaning.
-        if (handles.size || disk.size) { library.clear(); disk.clear(); }
-        for (const [k,b] of incoming) library.set(k, b);
-        for (const [k,h] of handles) disk.set(k, h);
-        if (!library.size) return status("Names loaded. Now choose a dialogue file.");
+        const incoming = await DeskFiles.open(library, disk, picked, replace, message => confirm(message));
+        if (!incoming) return status(previous);
+        updateNames();
         $("#save").textContent = disk.size ? "Save" : "Save as…";
-        const keys = books.filter(k => library.has(k));
+        const keys = books.filter(k => library.has(k)).sort();
         $("#book").replaceChildren(...keys.map(k => new Option(library.get(k).name, k)));
-        $("#book").value = keys.find(k => incoming.has(k)) ?? book.type;
-        selectBook();
-        show(talk() && (incoming.has("leads") || view === "branches") ? "branches" : "lines");
+        const first = books.find(k => incoming.has(k));
+        lastText = {type:first ?? keys[0]};
+        lastQuest = null;
+        if (!first) {
+            const quest = QuestIndex.list(library).find(q => q.sections.some(s => incoming.has(s.book.type)));
+            const rule = quest.sections.find(s => incoming.has(s.book.type));
+            lastQuest = {key:quest.key, type:rule.book.type, section:rule.group.key};
+        }
+        show(talk() && incoming.has("leads") ? "branches" : first ? "lines" : "quests");
     } catch (e) {
         status(e.message, true);
-    }
+    } finally { opening = false; }
 }
-
-const read = async file => new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(await file.arrayBuffer());
 
 async function openFolder() {
     if (!window.showDirectoryPicker) return $("#directory").click();
     try {
-        let folder = await window.showDirectoryPicker({id:"dungeon-blade-text", mode:"readwrite"});
-        // The checkout, its data folder and data/text will all do.
-        for (const inner of ["data", "text"]) {
-            folder = await folder.getDirectoryHandle(inner).catch(() => folder);
-        }
-        const picked = [];
-        for await (const [name, handle] of folder.entries()) {
-            const type = kind(name);
-            if (handle.kind === "file" && name === type + ".ron" && (books.includes(type) || type === "names")) {
-                picked.push({name, handle, file: await handle.getFile()});
-            }
-        }
-        await openFiles(picked);
+        const root = await window.showDirectoryPicker({id:"dungeon-blade-text", mode:"readwrite"});
+        await openFiles(await DeskFiles.folder(root), true);
     } catch (e) {
         if (e.name !== "AbortError") status("Could not open the folder. " + e.message, true);
     }
 }
 
-// Puts what was saved in the place of what was open.
+// Save takes a snapshot first. Never replace a newer draft if the author
+// kept typing while the file picker or disk was busy.
 function settle(target, saved) {
-    // A writer could have continued editing while a slow disk flushed.
-    if (library.get(target.type) !== target || write(target, names) !== saved.source) return false;
-    library.set(target.type, saved);
-    if (target.type === "leads" && saved.tree) Branches.saved(saved.tree);
-    if (book === target) {
-        const oldKey = group.key;
-        selectBook();
-        selectGroup(book.groups.find(g => g.key === oldKey));
-    }
-    return true;
-}
-
-const live = ["meetings", "leads"]; // A debug game reads these when it starts.
-const advice = types => types.every(t => live.includes(t)) ? " Start the debug game again to hear it." : " Run build.bat to build the game with the new lines.";
-
-async function saveFolder() {
-    const done = [];
-    for (const target of targets()) {
-        const source = write(target, names), handle = disk.get(target.type);
-        const saved = parse(source, target.name);
-        if (await read(await handle.getFile()) !== target.source &&
-            !confirm(target.name + " was changed by something else since you opened it. Write over that?")) continue;
-        const stream = await handle.createWritable();
-        await stream.write(source);
-        await stream.close();
-        settle(target, saved);
-        done.push(target.type);
-    }
-    if (view === "lines") refresh();
-    else branchStatus();
-    if (done.length) status("Saved " + done.map(t => t + ".ron").join(", ") + "." + advice(done));
-}
-
-let saving = false;
-async function save() {
-    if (saving || !library.size || $("#save").disabled) return;
-    saving = true;
+    if (library.get(target.type) !== target) return;
     try {
-        if (disk.size) return await saveFolder();
-        const [target] = targets();
-        const source = write(target, names);
-        const saved = parse(source, target.name);
-        const data = new Blob([source], {type:"text/plain;charset=utf-8"});
-        const filename = target.type + ".ron";
-        if (!window.showSaveFilePicker) {
-            const link = document.createElement("a");
-            link.href = URL.createObjectURL(data);
-            link.download = filename;
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-            // The browser may cancel a download without notifying the page.
-            return status("Download requested. Copy " + filename + " from Downloads into data/text. Edits stay marked until you reopen the copy.");
+        if (codec(target.type).write(target, names) !== saved.source) return;
+    } catch { return; } // A newer edit is incomplete.
+    library.set(target.type, saved);
+    if (target.tree) Branches.saved(saved.tree);
+}
+
+const live = ["meetings", "leads", "story", "rules/story"];
+const advice = types => types.every(t => live.includes(t)) ? " Restart the debug game to try it." : " Run build.bat to try it in the game.";
+
+async function save() {
+    if (saving || opening || !view || $("#save").disabled) return;
+    saving = true;
+    const saved = [];
+    let message, error;
+    const commit = (target, copy) => { settle(target, copy); saved.push(target.type); };
+    try {
+        if (disk.size) {
+            await DeskFiles.saveFolder(targets(), context(), disk, m => confirm(m), commit);
+            if (!saved.length) message = "No files written. Your changes are still open.";
+        } else {
+            const target = current();
+            const copy = DeskFiles.prepare(target, context());
+            const filename = DeskFiles.filename(target.type);
+            if (!window.showSaveFilePicker) {
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(new Blob([copy.source], {type:"text/plain;charset=utf-8"}));
+                link.download = filename;
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+                return status("Download requested. Put the file in " + filePath(target.type) + ". Edits stay marked until you reopen the copy.");
+            }
+            const handle = await window.showSaveFilePicker({suggestedName:filename,
+                types:[{description:"Game data", accept:{"text/plain":[".ron"]}}]});
+            await DeskFiles.writeFile(handle, copy.source);
+            commit(target, copy);
+            message = "Saved " + handle.name + " for " + filePath(target.type) + "." + advice(saved);
         }
-        const handle = await window.showSaveFilePicker({suggestedName:filename,
-            types:[{description:"Game dialogue", accept:{"text/plain":[".ron"]}}]});
-        const stream = await handle.createWritable();
-        await stream.write(data);
-        await stream.close();
-        if (settle(target, saved)) status("Saved " + handle.name + "." + advice([target.type]));
     } catch (e) {
-        if (e.name !== "AbortError") status("Could not save. " + e.message, true);
+        if (e.name !== "AbortError") error = e.message;
     } finally {
         saving = false;
+        if (saved.length) {
+            const y = window.scrollY, nav = $("main aside").scrollTop;
+            if (view !== "branches") show(view);
+            else branchStatus();
+            window.scrollTo(0, y);
+            $("main aside").scrollTop = nav;
+            message ??= "Saved " + saved.map(filePath).join(", ") + "." + advice(saved);
+            if (unsaved()) message += " Some edits remain unsaved.";
+        }
+        if (error || message) status(error ?? message, !!error);
     }
 }
 
@@ -387,7 +481,9 @@ $("#terms").onchange = e => {
 };
 $("#looter").oninput = preview;
 $("#search").oninput = search;
-$("#book").onchange = selectBook;
+$("#book").onchange = e => selectBook(e.target.value);
+$("#quest").onchange = e => selectQuest(e.target.value);
+$("#view-quests").onclick = () => show("quests");
 $("#save").onclick = save;
 $("#view-branches").onclick = () => show("branches");
 $("#view-lines").onclick = () => show("lines");
@@ -395,7 +491,9 @@ $("#folder").onclick = $("#start").onclick = openFolder;
 $("#open").onclick = $("#browse").onclick = () => $("#files").click();
 for (const picker of ["#directory", "#files"]) {
     $(picker).onchange = e => {
-        openFiles([...e.target.files].map(file => ({name: file.name, file})));
+        const files = [...e.target.files];
+        if (picker === "#directory") openFiles(DeskFiles.directory(files), true);
+        else openFiles(files.map(file => ({name:file.name, file})));
         e.target.value = "";
     };
 }
