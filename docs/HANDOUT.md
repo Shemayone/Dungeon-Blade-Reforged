@@ -2211,3 +2211,8 @@ The zoom is not kept from one game to the next.
 - Release review corrected the cart decision above. The new country lesson can enter a paid guide’s saved list and its action can enter a replay. A 0.83 reader has no value for either. Give these files a new header so an older reader can identify them before decoding. A 93 file needs no changes to its body because all previous lesson and action numbers are intact.
 - Restore Odrun’s stamina cost when reading older replays as well as current ones. The old path returned before the cost could be put back. A migration test covers a paid guide and the cost together, then records and reads the new lesson.
 - Keep a new 0.84 world alongside the five existing fixtures. No old fixture is rewritten. Balance feedback from new players on the opening trip is still welcome.
+
+### Tools and yard props, 28 December 2026 (save version 94)
+
+- Redrew [twenty shared props](play/outdoor-props.png) in the Grubstake, homesteads and Ashlode. Angled tools, broken earth, split timber, cloth folds and highlights on iron help distinguish the materials at playing size.
+- Kept the shared strips, frame order and anchor points so both styles pick up the drawings without changing the map, collision, saves or replay. The pot still sits over the separate fire and the village stacks still fit next to one another. Generator tests cover the five strips and the edges of the redrawn frames. No rule changes or migrations are due.

@@ -205,6 +205,173 @@ def peat(lit):
 
 # ---- about the yard -----------------------------------------------------------
 
+def chopping_block(a):
+    """Split wood on the far side of the block. The axe bites into the near lip."""
+    a.oval(34, 62, 25, 6, (16, 11, 19, 85))
+    a.oval(32, 63, 17, 5, (16, 11, 19, 158))
+    for x, y, rise in ((8, 57, -6), (11, 61, -6), (51, 60, -8), (47, 64, -7)):
+        a.line(x, y, x + 7, y + rise, c=WOOD[0], t=7)
+        a.line(x, y, x + 7, y + rise, c=WOOD[3], t=5)
+        a.line(x - 1, y - 1, x + 6, y + rise - 1, c=WOOD[6], t=2)
+        a.line(x - 1, y - 2, x + 4, y + rise - 2, c=DAUB[5])
+        a.poly([(x - 3, y - 1), (x + 1, y - 3), (x + 3, y + 2), (x - 1, y + 3)], WOOD[8], WOOD[1])
+        a.line(x - 1, y - 1, x + 1, y, c=DAUB[7])
+
+    # Flares at the foot of the block, raised ridges of bark and a cut branch.
+    a.poly([(16, 48), (42, 48), (43, 58), (47, 63), (37, 66), (24, 66),
+            (18, 64), (12, 64), (15, 58)], WOOD[2], INK)
+    for x, splay, tone in ((17, -3, 5), (20, -2, 6), (24, -2, 5), (28, 0, 4),
+                           (31, 0, 5), (35, 2, 3), (38, 2, 4), (41, 3, 3)):
+        y = 65 - abs(splay)
+        a.line(x, 50, x, 56, x + splay, y, c=WOOD[tone], t=3)
+        a.line(x - 1, 53, x - 1, 56, x + splay - 1, y - 2, c=WOOD[tone + 1])
+        a.line(x + 1, a.r.randrange(53, 59), x + splay + 1, y, c=WOOD[1])
+    a.oval(25, 60, 2, 3, WOOD[6], WOOD[2])
+    a.line(25, 59, 25, 61, c=WOOD[3])
+    a.oval(29, 48, 14, 7, WOOD[4], WOOD[1])
+    a.oval(29, 47, 13, 6, WOOD[8], WOOD[6])
+    a.oval(29, 47, 10, 4, DAUB[5], WOOD[7])
+    a.oval(30, 47, 6, 3, WOOD[8], WOOD[6])
+    a.line(18, 49, 22, 51, 32, 52, c=DAUB[7])
+    a.line(38, 51, 34, 49, 36, 49, 31, 47, c=WOOD[4])
+    a.line(16, 45, 21, 46, 23, 45, c=WOOD[4])
+    a.line(23, 51, 26, 48, 35, 46, c=WOOD[2], t=2)
+    a.poly([(28, 47), (37, 44), (42, 46), (34, 48)], WOOD[5])
+
+    # Curved ash haft with a bound swell, dark poll and a bright honed edge.
+    a.line(26, 37, 39, 29, 46, 23, 53, 19, c=WOOD[0], t=6)
+    a.line(26, 37, 39, 29, 46, 23, 53, 19, c=WOOD[5], t=4)
+    a.line(27, 35, 38, 28, 45, 22, 52, 18, c=WOOD[8], t=2)
+    for x, y in ((45, 24), (47, 22), (49, 21), (51, 20)):
+        a.line(x - 1, y - 2, x + 1, y + 1, c=RED[2], t=2)
+        a.dot(x - 1, y - 2, RED[6])
+    a.poly([(19, 32), (26, 29), (30, 35), (32, 37), (38, 38), (36, 43),
+            (31, 47), (23, 49), (24, 42), (23, 37)], IRON[3], IRON[0])
+    a.poly([(20, 32), (26, 30), (27, 32), (22, 35)], IRON[6])
+    a.line(20, 32, 25, 30, c=IRON[8])
+    a.poly([(24, 37), (29, 34), (31, 38), (36, 39), (31, 43), (25, 45)], IRON[5])
+    a.line(24, 37, 25, 43, c=IRON[7])
+    a.line(26, 41, 29, 39, c=IRON[6])
+    a.line(24, 47, 30, 45, 36, 40, c=IRON[7], t=2)
+    a.line(24, 47, 29, 45, c=IRON[8])
+    a.line(24, 48, 28, 47, 32, 45, c=WOOD[3])
+    a.line(26, 48, 29, 47, c=DAUB[6])
+    a.line(31, 32, 33, 35, c=WOOD[2], t=2)
+    a.line(31, 32, 32, 33, c=DAUB[6])
+    for x, y in ((9, 65), (17, 67), (22, 64), (26, 68), (33, 67), (40, 65), (48, 69), (52, 63), (55, 62)):
+        a.line(x, y + 1, x + 3, y + 1, c=WOOD[2])
+        a.line(x, y, x + 3, y + a.r.choice((-1, 0, 1)), c=WOOD[8])
+        a.dot(x + 1, y, DAUB[7])
+
+
+def drying_skin(a):
+    """Rawhide ties loop around green branches and through holes in the pelt."""
+    a.oval(33, 66, 27, 4, (17, 12, 21, 95))
+    for x, y, d in ((10, 66, 4), (54, 68, -4)):
+        a.oval(x, y, 5, 2, (17, 12, 21, 155))
+        a.line(x, y, x + d, 9, c=WOOD[0], t=6)
+        a.line(x, y - 1, x + d, 9, c=WOOD[4], t=4)
+        a.line(x - 1, y - 2, x + d - 1, 10, c=WOOD[7])
+        a.line(x + 2, 60, x + d + 2, 26, c=WOOD[2])
+        a.oval(x + d, 9, 3, 2, WOOD[8], WOOD[1])
+        a.dot(x + d, 9, WOOD[5])
+        a.line(x + d, 19, x - d, 11, c=WOOD[1], t=3)
+        a.line(x + d, 18, x - d, 11, c=WOOD[7])
+        a.oval(x - d, 13, 2, 1, GREEN[4])
+        a.dot(x - d - 1, 12, GREEN[7])
+    for y, start in ((14, 14), (58, 11)):
+        a.line(6, y, 29, y + 1, 57, y + 2, c=INK, t=6)
+        a.line(7, y, 29, y + 1, 56, y + 2, c=WOOD[4], t=4)
+        a.line(7, y - 1, 29, y, 55, y + 1, c=WOOD[7])
+        for x, j in ((start, y), (64 - start, y + 2)):
+            for dx in (-2, 0, 2):
+                a.line(x + dx - 2, j - 3, x + dx + 1, j + 3, c=WOOD[1], t=3)
+                a.line(x + dx - 2, j - 3, x + dx + 1, j + 3, c=DAUB[5])
+                a.dot(x + dx - 1, j - 2, LINEN[6])
+            a.line(x - 2, j + 3, x + 3, j - 3, c=DAUB[6])
+
+    skin = [(19, 20), (26, 24), (29, 22), (30, 19), (35, 19), (36, 23), (39, 25),
+            (46, 21), (45, 28), (43, 33), (45, 39), (43, 43), (47, 54),
+            (40, 51), (37, 50), (33, 56), (29, 51), (25, 51), (18, 54),
+            (21, 44), (18, 39), (21, 34), (19, 29)]
+    a.poly(skin, WOOD[5], WOOD[1])
+    a.poly([(21, 23), (27, 27), (32, 21), (38, 27), (44, 24), (41, 32),
+            (43, 40), (41, 43), (44, 51), (37, 47), (32, 52), (28, 48),
+            (21, 51), (24, 43), (20, 39), (23, 33)], WOOD[7])
+    a.poly([(22, 26), (27, 28), (32, 23), (37, 29), (43, 26), (38, 34),
+            (41, 40), (38, 39), (40, 47), (35, 44), (32, 50), (27, 46),
+            (23, 48), (26, 40), (21, 38), (25, 34)], DAUB[5])
+    # High shoulder blades and the darker stripe down the spine.
+    for d in (-1, 1):
+        x = 32 + 5 * d
+        a.line(x + d * 2, 28, x, 32, x + d * 2, 37, c=DAUB[6], t=3)
+        a.line(x, 39, x - d, 43, x + 2 * d, 46, c=DAUB[6], t=2)
+        a.line(x + d, 30, x - d, 33, c=LINEN[6])
+        a.line(x, 42, x + d, 44, c=LINEN[6])
+        a.line(x + d, 37, x + d * 3, 39, c=WOOD[7])
+    a.line(32, 23, 31, 31, 33, 42, 32, 48, c=WOOD[7], t=3)
+    a.line(32, 24, 31, 31, 33, 41, c=WOOD[6])
+    for x, y in ((24, 26), (23, 33), (28, 45), (29, 48), (35, 29), (34, 41), (40, 35)):
+        a.line(x, y, x + 1, y + 2, c=DAUB[6])
+        a.dot(x, y, LINEN[6])
+    a.line(43, 31, 41, 36, 43, 42, 41, 45, c=WOOD[5])
+    a.line(29, 50, 33, 53, 38, 48, c=WOOD[5])
+    a.line(22, 23, 25, 25, 26, 25, c=DAUB[7])
+    a.line(20, 38, 23, 34, c=DAUB[7])
+    for x, y, i, j in ((20, 22, 18, 14), (32, 21, 32, 15), (44, 23, 45, 15),
+                       (21, 30, 12, 26), (20, 39, 12, 39), (22, 46, 11, 48),
+                       (43, 30, 51, 26), (43, 39, 52, 39), (43, 46, 53, 49),
+                       (20, 52, 18, 59), (33, 53, 33, 59), (45, 52, 47, 60)):
+        a.oval(x, y, 1, 1, WOOD[2])
+        a.line(x, y + 1, i, j + 1, c=WOOD[2])
+        a.line(x, y, i, j, c=DAUB[6])
+        a.dot(i, j - 1, LINEN[6])
+
+
+def tarred_post(a):
+    """The traps hang by short chains from separate nails in the tarred oak."""
+    a.oval(34, 65, 17, 4, (17, 12, 21, 100))
+    a.oval(32, 66, 8, 3, (17, 12, 21, 175))
+    for d in (-1, 1):
+        a.line(32, 53, 32 + d * 11, 65, c=TAR[0], t=6)
+        a.line(32, 53, 32 + d * 11, 65, c=TAR[4], t=4)
+        a.line(32, 51, 32 + d * 11, 63, c=TAR[7])
+    a.plank(27, 11, 10, 56, 4, up=True, ramp=TAR)
+    a.line(29, 34, 29, 46, 28, 57, c=TAR[7])
+    a.box(34, 12, 2, 54, TAR[2])
+    a.poly([(27, 11), (30, 9), (36, 10), (34, 13), (28, 13)], EARTH[6], TAR[1])
+    a.plank(5, 17, 54, 9, 4, ramp=TAR)
+    a.line(6, 18, 19, 18, 22, 19, 38, 19, c=TAR[8])
+    a.line(6, 24, 41, 24, 43, 23, 57, 23, c=TAR[2])
+    for x in (8, 54):
+        a.box(x, 16, 4, 11, IRON[3], IRON[1])
+        a.line(x + 1, 17, x + 1, 22, c=IRON[5])
+        a.dot(x + 1, 18, IRON[7])
+        a.dot(x + 1, 23, IRON[6])
+    for x, y, r in ((15, 40, 7), (32, 46, 8), (49, 38, 7)):
+        a.line(x, 22, x, y - r, c=IRON[0], t=3)
+        for j in range(25, y - r + 1, 4):
+            a.oval(x, j, 2, 3, IRON[4], IRON[0])
+            a.line(x, j - 1, x, j + 1, c=IRON[1])
+            a.dot(x - 1, j - 1, IRON[7])
+        a.oval(x, 21, 2, 2, IRON[4], IRON[0])
+        a.line(x - 1, 20, x, 20, c=IRON[7])
+        # Saw-tooth jaws with a steel spring and a worn bronze trigger plate.
+        for dr, tone in ((0, 0), (1, 5), (2, 4), (3, 0)):
+            a.oval(x, y, r - dr, r - dr, None, IRON[tone])
+        a.pen.arc((x - r + 1, y - r + 1, x + r - 1, y + r - 1), 175, 282, IRON[7])
+        for d in (-1, 1):
+            for i in (-4, -1, 2, 5):
+                j = y + d * (r - 2 - abs(i) // 3)
+                a.line(x + i, j, x + i, j - d * 2, c=IRON[3], t=2)
+                a.line(x + i - 1, j, x + i - 1, j - d * 2, c=IRON[7 if d < 0 else 6])
+            a.oval(x + d * r, y, 1, 2, IRON[5], IRON[1])
+            a.dot(x + d * r, y - 1, IRON[7])
+        a.line(x, y, x + r - 1, y, c=IRON[3])
+        a.oval(x, y, 2, 2, WOOD[7], IRON[1])
+        a.dot(x - 1, y - 1, DAUB[7])
+
+
 def thing(ch, seed):
     a = Art(PW, PH, seed)
     x, y = 16, 40
@@ -214,18 +381,7 @@ def thing(ch, seed):
         a.pen.ellipse((x + i - p, y + j - q, x + i + p, y + j + q), (14, 10, 18, 110))
 
     if ch == "a":                               # the block, the axe and the chips
-        ground(16, 26, 17, 5)
-        for _ in range(26):
-            i, j = r.randrange(-6, 38), r.randrange(20, 31)
-            a.line(x + i, y + j, x + i + r.randrange(2, 5), y + j + r.choice((-1, 0, 1)), c=WOOD[r.choice((6, 7, 8))])
-        a.box(x + 5, y + 13, 21, 14, WOOD[3], INK)
-        for i in range(7, 25, 3):
-            a.line(x + i, y + 16, x + i, y + 25, c=WOOD[r.choice((2, 4, 5))])
-        a.oval(x + 15, y + 13, 10, 4, WOOD[7], INK); a.oval(x + 15, y + 13, 6, 2, None, WOOD[5]); a.dot(x + 15, y + 13, WOOD[4])
-        a.line(x + 15, y + 11, x + 31, y - 9, c=INK, t=4); a.line(x + 15, y + 11, x + 31, y - 9, c=WOOD[6], t=2)
-        a.poly([(x + 9, y + 8), (x + 18, y + 3), (x + 21, y + 8), (x + 13, y + 14)], IRON[5], INK); a.line(x + 10, y + 9, x + 13, y + 13, c=IRON[8])
-        for i, j in ((-4, 22), (30, 24)):
-            a.oval(x + i, y + j, 5, 3, WOOD[5], INK); a.oval(x + i + 3, y + j, 2, 3, WOOD[8], WOOD[2])
+        chopping_block(a)
     elif ch == "b":
         return prop("W", seed)
     elif ch == "c":                             # beans up their poles
@@ -266,18 +422,7 @@ def thing(ch, seed):
             for k in (2, w - 3):
                 a.box(x + i + k, top - 2, 2, 4, WOOD[7], INK)
     elif ch == "f":                             # a skin laced in its frame
-        ground(16, 28, 20, 4)
-        for i, j in ((-3, 5), (35, -5)):
-            a.line(x + i, y + 29, x + i + j, y - 26, c=INK, t=5); a.line(x + i, y + 29, x + i + j, y - 26, c=WOOD[5], t=3); a.line(x + i, y + 29, x + i + j, y - 26, c=WOOD[7])
-        for j in (-20, 20):
-            a.line(x - 3, y + j, x + 36, y + j + 1, c=INK, t=5); a.line(x - 3, y + j, x + 36, y + j + 1, c=WOOD[5], t=3); a.line(x - 3, y + j - 1, x + 36, y + j, c=WOOD[7])
-        c = EARTH if seed % 2 else ramp("1c0f0b 351c12 522d1b 6f4227 8c5a38 a8754d c19165 d8ae84 ead0ac")
-        skin = [(9, -14), (15, -11), (17, -15), (19, -11), (25, -14), (24, -4), (28, 4), (24, 9), (25, 15), (18, 12), (16, 17), (14, 12), (7, 15), (9, 8), (5, 3), (10, -4)]
-        a.poly([(x + i, y + j) for i, j in skin], c[6], INK)
-        a.line(x + 16, y - 9, x + 16, y + 11, c=c[8]); a.line(x + 14, y - 7, x + 13, y + 8, c=c[5]); a.line(x + 20, y - 7, x + 21, y + 7, c=c[5])
-        for i, j in skin[::2]:
-            tx, ty = (x + i + (i - 16) * .8, y + j + (j - 1) * .3)
-            a.line(x + i, y + j, max(x + 1, min(x + 32, tx)), max(y - 18, min(y + 18, ty)), c=LINEN[4])
+        drying_skin(a)
     elif ch == "g":                             # meat over smoke
         ground(16, 27, 20, 5)
         a.oval(x + 16, y + 26, 13, 4, TAR[2], INK)
@@ -293,14 +438,7 @@ def thing(ch, seed):
         for k in range(5):
             a.pen.ellipse((x + 8 + k * 3, y + 9 - k * 9, x + 20 + k * 4, y + 17 - k * 9), (196, 194, 198, 46))
     elif ch == "h":                             # traps on their nails
-        ground(16, 28, 13, 4)
-        a.box(x + 13, y - 20, 6, 48, TAR[4], INK); a.box(x + 14, y - 19, 1, 46, TAR[7])
-        a.box(x - 5, y - 15, 42, 6, TAR[3], INK); a.box(x - 4, y - 14, 40, 1, TAR[6])
-        for i in (-1, 8, 23, 32):
-            a.dot(x + i, y - 12, IRON[8]); a.line(x + i, y - 11, x + i, y - 6, c=IRON[5])
-            a.oval(x + i, y, 5, 6, None, INK); a.oval(x + i, y, 4, 5, None, IRON[5])
-            for k in range(-3, 4, 2):
-                a.line(x + i + k, y - 4, x + i + k, y - 2, c=IRON[7]); a.line(x + i + k, y + 2, x + i + k, y + 4, c=IRON[6])
+        tarred_post(a)
     elif ch == "i":                             # nets on their poles
         for i in (-10, 16, 42):
             ground(i, 28, 5, 2)

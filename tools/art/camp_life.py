@@ -127,6 +127,187 @@ def shaft():
     return a
 
 
+def pole(a, x, y, foot, bottom, tone=5):
+    """A peeled stake with a bright edge and a split down its side."""
+    for dx, colour in enumerate((INK, WOOD[tone], WOOD[tone + 2], WOOD[tone - 1], WOOD[2], INK), -2):
+        a.line(x + dx, y, foot + dx, bottom, c=colour)
+    a.oval(x, y, 3, 1, WOOD[8], INK)
+    a.line(foot - 2, bottom, foot + 3, bottom, c=INK)
+    for j in range(y + 5, bottom - 2, 8):
+        i = x + round((j - y) * (foot - x) / (bottom - y))
+        a.line(i, j - 1, i + 1, j + 1, c=WOOD[tone - 2])
+        a.dot(i + 1, j + 2, WOOD[tone + 1])
+
+
+def rack(a):
+    """The shafts rest on the back rail. A buckler hangs over the front."""
+    shadow(a, 33, 56, 28, 5)
+    for x in (10, 52):
+        a.plank(x - 6, 51, 13, 7)
+        pole(a, x, 20, x, 56)
+    a.plank(5, 23, 53, 8)
+    a.plank(5, 46, 53, 8)
+    # Leaf spear and broad axe, with a binding below each socket.
+    for x, y, foot in ((12, 14, 20), (43, 9, 38)):
+        a.line(x, y, foot, 47, c=INK, t=5)
+        a.line(x, y, foot, 46, c=WOOD[4], t=3)
+        a.line(x - 1, y + 1, foot - 1, 45, c=WOOD[7])
+        for j in range(17, 22, 2):
+            i = x + round((foot - x) * (j - y) / (47 - y))
+            a.line(i - 2, j, i + 2, j + 1, c=RED[5], t=2)
+            a.dot(i - 1, j, RED[7])
+    a.poly([(10, 2), (17, 12), (14, 17), (8, 13)], IRON[4], INK)
+    a.poly([(10, 5), (12, 14), (9, 12)], IRON[7])
+    a.line(11, 6, 13, 14, c=IRON[5])
+    a.poly([(39, 8), (46, 9), (54, 6), (57, 14), (54, 22), (49, 18),
+            (46, 15), (39, 14)], IRON[3], INK)
+    a.poly([(40, 9), (46, 10), (53, 8), (54, 12), (40, 11)], IRON[5])
+    a.line(53, 8, 55, 14, 53, 19, c=IRON[7], t=2)
+    a.line(42, 9, 41, 12, c=IRON[7])
+    a.dot(48, 12, IRON[6])
+    a.line(50, 11, 51, 10, c=IRON[6])
+    a.line(48, 15, 52, 16, c=IRON[2])
+    # Blade down, pommel and guard clear of the rack.
+    a.poly([(22, 18), (32, 18), (31, 41), (28, 49), (24, 42)], IRON[4], INK)
+    a.poly([(23, 21), (26, 22), (28, 45), (25, 41)], IRON[7])
+    a.line(30, 21, 30, 40, c=IRON[6])
+    a.box(24, 7, 6, 12, RED[3], INK)
+    for y in (10, 13, 16):
+        a.line(25, y, 28, y - 1, c=RED[6])
+    a.oval(26, 7, 3, 3, GOLD[3], INK)
+    a.box(25, 5, 3, 2, GOLD[6])
+    a.poly([(18, 19), (27, 16), (36, 19), (36, 22), (27, 20), (18, 22)], GOLD[3], INK)
+    a.line(19, 20, 27, 17, 34, 19, c=GOLD[6])
+    a.plank(5, 32, 54, 7, 5)
+    for x in (10, 52):
+        for y in (27, 35, 50):
+            a.oval(x, y, 2, 2, IRON[3], INK)
+            a.dot(x - 1, y - 1, IRON[7])
+    a.oval(45, 45, 13, 14, IRON[4], INK)
+    a.pen.arc((33, 32, 57, 58), 167, 290, IRON[7], 2)
+    a.oval(45, 45, 10, 11, RED[3], INK)
+    a.poly([(36, 45), (38, 39), (44, 35), (51, 38), (44, 46), (39, 51)], RED[5])
+    for i, j in ((45, 37), (38, 45), (52, 45), (45, 53)):
+        a.box(i - 1, j - 1, 2, 2, GOLD[5])
+    a.oval(45, 45, 5, 5, IRON[3], INK)
+    a.oval(44, 44, 3, 3, IRON[5])
+    a.line(42, 44, 44, 42, c=IRON[7])
+
+
+def trough(a):
+    shadow(a, 33, 55, 28, 6)
+    for x in (10, 43):
+        a.box(x, 50, 8, 9, WOOD[3], INK)
+        a.line(x + 1, 53, x + 1, 56, c=WOOD[6])
+        a.line(x + 5, 53, x + 5, 57, c=WOOD[2])
+    # Far rim, dark interior, then the reflected sky broken into ripples.
+    a.poly([(3, 35), (12, 22), (60, 22), (54, 38), (4, 38)], WOOD[7], INK)
+    a.poly([(7, 35), (14, 25), (55, 25), (51, 35)], WOOD[2], WOOD[4])
+    a.poly([(8, 35), (13, 28), (54, 28), (51, 35)], BLUE[4], BLUE[2])
+    for x, y, w, tone in ((13, 29, 12, 6), (19, 30, 8, 7), (15, 32, 6, 8),
+                          (25, 33, 13, 5), (32, 29, 12, 3), (40, 31, 9, 6), (37, 32, 6, 8)):
+        a.line(x, y, x + w, y, c=BLUE[tone])
+    a.line(13, 23, 44, 23, c=WOOD[8])
+    a.line(5, 34, 12, 24, c=WOOD[8])
+    # The end is in shade, the lower plank tapers in towards the feet.
+    a.poly([(53, 35), (60, 22), (59, 42), (50, 53)], WOOD[3], INK)
+    a.line(54, 42, 59, 33, c=WOOD[1])
+    a.line(53, 45, 58, 36, c=WOOD[5])
+    a.poly([(3, 35), (54, 35), (51, 53), (7, 53)], WOOD[3], INK)
+    for x, y, w, tone in ((5, 36, 48, 5), (7, 44, 44, 4)):
+        a.box(x, y, w, 8, WOOD[tone], WOOD[1])
+        a.line(x + 1, y + 1, x + w - 2, y + 1, c=WOOD[tone + 2])
+        a.line(x + 2, y + 1, x + 12, y + 1, c=WOOD[tone + 3])
+        a.line(x + 9, y + 5, x + 20, y + 4, c=WOOD[tone - 2])
+        a.oval(x + (21 if y == 36 else 28), y + 4, 3, 1, WOOD[tone - 2], WOOD[tone + 1])
+    a.line(28, 42, 38, 41, c=WOOD[4])
+    a.line(19, 47, 21, 48, 24, 48, c=WOOD[3])
+    a.line(19, 50, 27, 50, c=WOOD[5])
+    for x in (11, 42):
+        a.box(x, 35, 6, 18, IRON[3], IRON[0])
+        a.line(x + 1, 37, x + 1, 51, c=IRON[5])
+        a.line(x + 1, 36, x + 4, 36, c=IRON[6])
+        for y in (40, 48):
+            a.oval(x + 3, y, 1, 1, IRON[2])
+            a.dot(x + 3, y - 1, IRON[7])
+
+
+def washing(a):
+    """A shift, a red rag and a pair of breeches, blowing to the right."""
+    shadow(a, 33, 55, 28, 4, 70)
+    for x, foot in ((5, 7), (58, 57)):
+        shadow(a, foot, 58, 4, 2)
+        pole(a, x, 10, foot, 58)
+        for y in (15, 17, 19):
+            a.line(x - 2, y, x + 3, y - 1, c=LINEN[3], t=2)
+            a.line(x - 2, y, x, y, c=LINEN[6])
+    curve = (5, 17, 18, 20, 32, 22, 45, 20, 57, 17)
+    a.line(*curve, c=WOOD[1], t=3)
+    a.line(*curve, c=LINEN[5])
+    a.poly([(13, 19), (25, 21), (31, 32), (27, 34), (24, 30), (28, 44),
+            (21, 42), (13, 45), (14, 29), (12, 34), (8, 32)], LINEN[4], INK)
+    a.poly([(14, 20), (24, 22), (28, 30), (23, 27), (24, 38), (17, 41),
+            (15, 35), (15, 26), (10, 31)], LINEN[6])
+    a.line(15, 21, 14, 26, c=LINEN[8], t=2)
+    a.poly([(17, 23), (20, 39), (16, 41)], LINEN[7])
+    a.line(21, 24, 19, 31, 22, 40, c=LINEN[4])
+    a.line(15, 41, 21, 39, 26, 41, c=RED[4])
+    a.poly([(17, 20), (22, 21), (20, 25)], LINEN[2])
+    a.poly([(30, 22), (39, 21), (43, 36), (36, 34), (32, 37)], RED[4], INK)
+    a.poly([(31, 23), (37, 22), (34, 27), (35, 33), (32, 31)], RED[6])
+    a.line(38, 23, 37, 30, 40, 34, c=RED[2])
+    a.poly([(41, 20), (52, 18), (53, 27), (55, 43), (50, 45), (48, 34),
+            (49, 47), (42, 48), (43, 31)], BLUE[3], INK)
+    a.poly([(42, 21), (51, 19), (51, 24), (45, 26), (46, 38), (43, 44), (44, 30)], BLUE[5])
+    a.line(43, 22, 49, 21, c=BLUE[7])
+    a.line(48, 24, 48, 29, 53, 41, c=BLUE[5], t=2)
+    a.line(44, 29, 45, 35, c=BLUE[7])
+    a.line(43, 45, 47, 44, c=BLUE[6])
+    a.line(51, 42, 54, 41, c=BLUE[6])
+    for x, y in ((14, 19), (24, 21), (31, 22), (38, 21), (42, 20), (51, 18)):
+        a.box(x - 1, y - 3, 3, 6, WOOD[7], WOOD[2])
+
+
+def pot(a):
+    """The fire is drawn separately. Leave space beneath the cauldron."""
+    for foot in (10, 53):
+        shadow(a, foot, 56, 7, 2)
+    pole(a, 31, 8, 38, 43, 3)
+    pole(a, 36, 5, 10, 56)
+    pole(a, 28, 5, 53, 56, 4)
+    for y in (11, 13, 15):
+        a.line(27, y + 1, 37, y - 1, c=LINEN[2], t=2)
+        a.line(28, y, 33, y - 1, c=LINEN[5])
+    # Hook, iron bail and the ladle at the back of the bowl.
+    a.oval(32, 18, 2, 3, None, IRON[1])
+    a.line(31, 16, 31, 18, c=IRON[7])
+    for colour, width in ((IRON[0], 3), (IRON[5], 1)):
+        a.line(18, 33, 29, 20, 35, 20, 46, 33, c=colour, t=width)
+    a.oval(32, 35, 15, 9, IRON[2], INK)
+    a.oval(30, 33, 12, 9, IRON[3])
+    a.oval(26, 35, 6, 6, IRON[4])
+    a.line(20, 36, 22, 39, 25, 40, c=IRON[6], t=2)
+    a.line(23, 41, 30, 43, 36, 43, 41, 41, c=RED[5], t=2)
+    a.line(29, 43, 34, 43, c=GOLD[5])
+    a.line(35, 41, 40, 40, c=RED[3])
+    a.line(23, 37, 25, 38, c=IRON[5])
+    a.oval(32, 30, 15, 6, IRON[5], IRON[1])
+    a.oval(32, 30, 12, 4, WOOD[3], INK)
+    a.oval(32, 31, 10, 2, GOLD[3])
+    for x, y, colour in ((25, 30, RED[6]), (29, 31, GOLD[6]), (34, 29, GREEN[6]), (36, 31, RED[7])):
+        a.box(x, y, 3, 2, colour)
+    a.line(39, 31, 48, 19, c=INK, t=4)
+    a.line(39, 31, 48, 19, c=WOOD[7], t=2)
+    a.line(19, 31, 24, 34, 29, 35, c=IRON[7])
+    for x in (18, 46):
+        a.oval(x, 33, 2, 2, IRON[4], INK)
+        a.dot(x - 1, 32, IRON[7])
+    steam = Art(64, 64)
+    steam.line(27, 29, 24, 25, 26, 21, 25, 18, c=LINEN[7][:3] + (110,), t=2)
+    steam.line(34, 28, 36, 24, 34, 21, c=LINEN[8][:3] + (120,))
+    a.paste(steam, 0, 0)
+
+
 def life(what):
     a = Art(64, 64, 3)
     if what == "sack":                        # over the shoulder of whoever has it
@@ -160,21 +341,7 @@ def life(what):
         for i, j in ((29, 27), (37, 35), (31, 38)):
             a.line(i, j, i - 11, j - 5, c=INK, t=3); a.line(i, j, i - 11, j - 5, c=WOOD[7]); a.line(i - 9, j - 7, i - 13, j - 6, i - 11, j - 2, c=LINEN[8])
     elif what == "rack":
-        shadow(a, 32, 59, 24, 4)
-        for i, tip in ((14, 0), (23, 1), (32, 2), (41, 1), (50, 3)):
-            a.line(i, 57, i, 14, c=INK, t=4); a.line(i, 57, i, 14, c=WOOD[6], t=2)
-            if tip == 0:
-                a.poly([(i - 3, 14), (i, 3), (i + 3, 14)], IRON[7], INK)
-            elif tip == 1:
-                a.line(i, 40, i, 8, c=INK, t=5); a.line(i, 40, i, 8, c=IRON[7], t=3); a.line(i - 5, 40, i + 5, 40, c=GOLD[4], t=3)
-            elif tip == 2:
-                a.poly([(i, 8), (i + 9, 5), (i + 10, 18), (i, 16)], IRON[6], INK)
-            else:
-                a.oval(i, 12, 5, 5, IRON[5], INK); a.dot(i + 1, 10, IRON[8])
-        for j in (26, 47):
-            a.box(6, j, 52, 5, WOOD[5], INK); a.box(7, j + 1, 50, 1, WOOD[8])
-        for i in (6, 53):
-            a.box(i, 20, 5, 40, WOOD[4], INK); a.box(i + 1, 21, 1, 38, WOOD[7])
+        rack(a)
     elif what == "hay":
         shadow(a, 32, 58, 26, 5)
         rng = np.random.default_rng(9)
@@ -183,22 +350,11 @@ def life(what):
         a.image.paste(Image.fromarray(ink(t, THATCH["fresh"]), "RGBA"), (4, 25), m); a.pen = ImageDraw.Draw(a.image)
         a.line(44, 40, 54, 12, c=INK, t=4); a.line(44, 40, 54, 12, c=WOOD[7], t=2)
     elif what == "trough":
-        shadow(a, 32, 58, 28, 5)
-        for i in (8, 48):
-            a.box(i, 50, 7, 10, WOOD[3], INK)
-        a.box(3, 36, 58, 17, WOOD[4], INK); a.box(4, 41, 56, 1, WOOD[7]); a.box(4, 47, 56, 1, WOOD[2])
-        a.box(5, 35, 54, 5, BLUE[3], INK); a.box(10, 36, 15, 1, BLUE[7]); a.box(36, 38, 12, 1, BLUE[6])
+        trough(a)
     elif what == "washing":
-        for i in (3, 57):
-            a.box(i, 14, 4, 46, WOOD[4], INK); a.box(i + 1, 15, 1, 44, WOOD[7])
-        a.line(5, 18, 32, 22, 59, 18, c=LINEN[6])
-        for i, w, h, c in ((10, 13, 22, LINEN), (26, 10, 16, RED), (39, 14, 24, BLUE)):
-            a.poly([(i, 20), (i + w, 20), (i + w - 1, 20 + h), (i + w * .5, 18 + h), (i + 1, 21 + h)], c[5], INK); a.line(i + 3, 23, i + 3, 17 + h, c=c[7]); a.line(i + w - 4, 23, i + w - 4, 17 + h, c=c[3])
-    elif what == "pot":                       # goes over a fire
-        for i in (12, 52):
-            a.line(i, 56, 32, 10, c=INK, t=4); a.line(i, 56, 32, 10, c=WOOD[5], t=2)
-        a.line(32, 10, 32, 27, c=IRON[6])
-        a.oval(32, 35, 12, 9, IRON[3], INK); a.oval(32, 29, 11, 4, "#7a4a22", INK); a.line(23, 35, 26, 40, c=IRON[6], t=2); a.oval(29, 29, 2, 1, GOLD[5])
+        washing(a)
+    elif what == "pot":
+        pot(a)
     return a
 
 

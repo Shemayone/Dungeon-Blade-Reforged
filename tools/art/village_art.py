@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "godot/art/village"
 T = 32
+PROPS = "bLlWYqveX"
 INK = "#120d14"
 
 
@@ -652,6 +653,45 @@ def opened(name, w, h, door, span, rows, seed):
 PW, PH = 64, 72                               # as the frames of surface/growth.png
 
 
+def split_logs(a):
+    """Split faces at the front of the stack, bark uppermost on each billet.
+
+    The village also places these in blocks of four. Keep the faces inside
+    the middle 32 pixels so neighbouring stacks can stand side by side.
+    """
+    a.oval(32, 65, 17, 4, (17, 12, 21, 120))
+    a.oval(32, 65, 14, 3, (17, 12, 21, 167))
+    for x, y, w, h, reach, tone in (
+        (16, 59, 8, 8, 8, 5), (24, 58, 9, 9, 9, 6), (33, 59, 8, 7, 7, 4),
+        (16, 52, 7, 7, 8, 6), (23, 52, 8, 6, 8, 5), (31, 51, 9, 8, 8, 6),
+        (19, 45, 9, 7, 7, 5), (28, 44, 9, 8, 8, 6), (24, 39, 8, 6, 7, 5),
+    ):
+        # The gap separates the long grain from the split face below.
+        a.poly([(x, y + 2), (x + reach, y + 2 - reach), (x + w + reach - 3, y - reach),
+                (x + w + reach - 1, y + 3 - reach), (x + w + reach - 2, y + h - reach),
+                (x + w - 2, y + h)], WOOD[2], INK)
+        for i in range(1, w - 2):
+            c = WOOD[a.r.choice((tone - 2, tone - 1, tone))] if i > 2 else WOOD[tone + 1]
+            a.line(x + i, y + 1, x + i + reach, y + 1 - reach, c=c)
+        a.line(x + w, y + 2, x + w + reach - 2, y + 4 - reach, c=WOOD[tone - 2])
+        a.line(x + w + 1, y + 2, x + w + 4, y - 1, c=WOOD[tone - 1])
+        a.line(x + w + 2, y + 3, x + w + 4, y + 1, c=WOOD[tone - 2])
+        a.line(x + w + 4, y - 2, x + w + 5, y - 3, c=WOOD[tone])
+        a.line(x + 4, y - 1, x + 7, y - 4, c=WOOD[tone + 1])
+        a.line(x + 7, y - 2, x + 9, y - 4, c=WOOD[tone - 2])
+        a.dot(x + 7, y - 5, DAUB[5])
+        a.dot(x + w + 2, y, WOOD[2])
+        peak = x + a.r.randrange(2, w - 2)
+        a.poly([(x, y + 2), (x + 2, y), (x + w - 2, y), (x + w, y + 3),
+                (peak + 1, y + h), (x + 1, y + h - 2)], WOOD[tone + 1], WOOD[1])
+        a.line(x + 1, y + 2, x + 3, y + 1, x + w - 2, y + 1, c=DAUB[6])
+        a.line(peak, y + h - 1, peak - 1, y + 3, c=WOOD[tone - 2])
+        a.line(x + 1, y + 4, x + 2, y + 3, c=WOOD[8])
+        a.line(peak + 1, y + h - 2, peak, y + h - 3, c=WOOD[8])
+        a.dot(x + w - 2, y + 4, WOOD[5])
+        a.dot(x + 2, y + 2, DAUB[7])
+
+
 def prop(ch, seed=1):
     """One thing on its tile: the tile is the middle of the bottom."""
     a = Art(PW, PH, seed)
@@ -702,12 +742,7 @@ def prop(ch, seed=1):
         a.line(31, 11, 31, 20, c=WOOD[2], t=3); a.line(31, 11, 31, 19, c=WOOD[7])
         a.line(17, 30, 31, 20, 45, 30, c=WOOD[3]); a.line(20, 40, 31, 24, 42, 40, c=WOOD[2])
     elif ch == "q":
-        ground(16, 27, 17, 5)
-        for j in range(3):
-            for i in range(4 - j % 2):
-                p, q = x + 1 + (j % 2) * 4 + i * 8, y + 21 - j * 7
-                a.oval(p + 4, q + 3, 4, 4, WOOD[6], INK); a.oval(p + 4, q + 3, 2, 2, WOOD[8]); a.dot(p + 4, q + 3, WOOD[3])
-        a.line(x + 1, y + 4, x + 30, y + 4, c=WOOD[2], t=2)
+        split_logs(a)
     elif ch == "v":
         ground(16, 27, 17, 5)
         a.box(x - 1, y + 13, 34, 14, STONE[4], INK); a.box(x - 1, y + 9, 34, 8, STONE[6], INK); a.box(x, y + 10, 32, 1, STONE[8])
@@ -936,7 +971,7 @@ def main():
                 a.image.alpha_composite(sign, (door * T + 72, h * T - 47))
             pair += [a, opened(name, w, h, door, span, rows, seed)]
         strip(pair).save(OUT / f"{name}.png")
-    sheet = strip([prop(ch, n + 1) for n, ch in enumerate("bLlWYqveX")])
+    sheet = strip([prop(ch, n + 1) for n, ch in enumerate(PROPS)])
     sheet.save(OUT / "props.png")
     cart().image.save(OUT / "cart.png")
     strip([fence(m) for m in range(16)]).save(OUT / "fences.png")

@@ -18,9 +18,10 @@ from random import Random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+import camp_props
 import moor
 from camp_life import shadow, wheel
-from village_art import BLUE, EARTH, GREEN, INK, IRON, LINEN, RED, ROOT, STONE, THATCH, WOOD, Art, ink, ramp, smooth, strip
+from village_art import BLUE, EARTH, INK, IRON, LINEN, RED, ROOT, STONE, THATCH, WOOD, Art, ink, ramp, smooth, strip
 
 OUT = ROOT / "godot/art/camp"
 CLUTTER = ("stump", "logs", "wheel", "bucket", "planks", "boulder", "barrow", "spades", "heap", "ashes", "thorn", "bundle", "poles", "grindstone")
@@ -42,17 +43,9 @@ def log(a, x, y, w, r=5, tone=5):
 def clutter(what):
     a = Art(64, 64, 5)
     if what == "stump":
-        shadow(a, 32, 56, 19, 5)
-        a.poly([(18, 38), (46, 38), (48, 52), (55, 57), (43, 56), (34, 59), (24, 56), (9, 57), (17, 51)], WOOD[4], INK)
-        for i, t in ((21, 6), (26, 3), (31, 5), (37, 3), (42, 2)):
-            a.line(i, 41, i - 1, 54, c=WOOD[t], t=2)
-        a.oval(32, 37, 14, 6, WOOD[7], INK); a.oval(32, 37, 10, 4, None, WOOD[5]); a.oval(32, 37, 5, 2, None, WOOD[5]); a.line(33, 36, 44, 35, c=WOOD[4])
-        a.line(24, 33, 13, 15, c=INK, t=5); a.line(24, 33, 13, 15, c=WOOD[7], t=3); a.poly([(24, 28), (33, 31), (28, 38), (21, 35)], IRON[6], INK); a.line(26, 30, 31, 32, c=IRON[8])
+        camp_props.stump(a)
     elif what == "logs":
-        shadow(a, 32, 56, 27, 5)
-        for x, y in ((12, 50), (24, 50), (36, 50), (48, 50), (18, 40), (30, 40), (42, 40), (25, 30), (37, 30)):
-            a.oval(x, y, 7, 6, WOOD[4], INK); a.oval(x, y, 5, 4, WOOD[7]); a.oval(x, y, 3, 2, None, WOOD[5]); a.line(x, y, x + 4, y - 2, c=WOOD[4])
-        a.line(5, 57, 6, 30, c=INK, t=4); a.line(5, 57, 6, 30, c=WOOD[5], t=2); a.line(56, 57, 55, 30, c=INK, t=4); a.line(56, 57, 55, 30, c=WOOD[5], t=2)
+        camp_props.logs(a)
     elif what == "wheel":
         shadow(a, 31, 57, 22, 4); wheel(a, 30, 38, 20, .35)
         a.line(46, 57, 40, 24, c=INK, t=5); a.line(46, 57, 40, 24, c=WOOD[6], t=3)
@@ -66,40 +59,17 @@ def clutter(what):
         a.pen.arc((16, 20, 38, 46), 180, 360, INK, 3); a.pen.arc((17, 21, 37, 45), 180, 360, IRON[7], 1)
         a.oval(47, 52, 8, 6, LINEN[4], INK); a.line(42, 51, 50, 49, c=LINEN[7])
     elif what == "planks":
-        shadow(a, 32, 55, 29, 5)
-        for k, (x, y, w) in enumerate(((4, 48, 54), (6, 42, 52), (3, 36, 50), (9, 30, 48))):
-            a.box(x, y, w, 7, WOOD[4], INK); a.box(x + 1, y + 1, w - 2, 2, WOOD[7 - k % 2]); a.line(x + 9, y + 4, x + 24, y + 4, c=WOOD[3])
-        a.poly([(20, 28), (38, 20), (41, 24), (24, 31)], IRON[6], INK); a.box(37, 18, 9, 6, RED[4], INK)
+        camp_props.planks(a)
     elif what == "boulder":
-        shadow(a, 32, 55, 25, 5)
-        a.poly([(8, 53), (12, 37), (24, 27), (41, 29), (53, 41), (56, 54), (42, 58), (18, 58)], STONE[3], INK)
-        a.poly([(13, 40), (24, 29), (40, 31), (35, 39), (22, 42)], STONE[6]); a.poly([(24, 29), (40, 31), (36, 34), (23, 33)], STONE[7]); a.line(35, 39, 39, 50, 36, 57, c=STONE[1], t=2)
-        for i, j in ((45, 50), (17, 51), (28, 47)):
-            a.oval(i, j, 4, 2, GREEN[4])
+        camp_props.boulder(a)
     elif what == "barrow":
-        shadow(a, 31, 57, 26, 4); wheel(a, 48, 47, 10, .3)
-        a.line(3, 36, 46, 46, c=INK, t=5); a.line(3, 36, 46, 46, c=WOOD[6], t=3); a.line(17, 44, 14, 58, c=INK, t=5); a.line(17, 44, 14, 58, c=WOOD[5], t=3)
-        a.poly([(13, 24), (45, 28), (40, 43), (18, 41)], WOOD[5], INK); a.line(14, 26, 44, 30, c=WOOD[8]); a.line(17, 34, 42, 37, c=WOOD[3])
-        a.poly([(16, 24), (24, 15), (33, 18), (42, 27)], EARTH[4], INK); a.line(22, 18, 30, 20, c=EARTH[7], t=2)
+        camp_props.barrow(a)
     elif what == "spades":
-        a.poly([(6, 57), (18, 46), (34, 42), (50, 48), (58, 57), (44, 60), (18, 60)], EARTH[3], INK); a.line(18, 48, 34, 44, 47, 49, c=EARTH[6], t=2)
-        for i, j, t in ((24, 6, -4), (40, 10, 5)):
-            a.line(i, j, i - t, 47, c=INK, t=5); a.line(i, j, i - t, 47, c=WOOD[7], t=3)
-        a.line(18, 6, 30, 6, c=INK, t=5); a.line(19, 6, 29, 6, c=WOOD[6], t=3); a.poly([(28, 12), (40, 7), (53, 15), (40, 12)], IRON[6], INK)
-        a.poly([(22, 40), (33, 40), (31, 50), (24, 50)], IRON[6], INK)
+        camp_props.spades(a)
     elif what == "heap":
-        shadow(a, 32, 56, 27, 5)
-        a.poly([(5, 57), (13, 44), (26, 35), (39, 36), (52, 46), (59, 57), (32, 60)], EARTH[2], INK)
-        for i, j, c in ((17, 49, EARTH[5]), (40, 44, EARTH[5]), (30, 52, EARTH[1]), (48, 54, GREEN[4])):
-            a.oval(i, j, 6, 3, c)
-        a.line(20, 45, 33, 40, c=INK, t=5); a.line(20, 45, 33, 40, c=LINEN[7], t=3); a.oval(20, 46, 3, 3, LINEN[7], INK); a.oval(34, 40, 3, 3, LINEN[7], INK)
-        a.poly([(40, 47), (51, 44), (50, 53), (42, 54)], RED[4], INK); a.line(42, 48, 49, 46, c=RED[6]); a.oval(28, 53, 5, 3, STONE[6], INK)
+        camp_props.heap(a)
     elif what == "ashes":
-        a.oval(32, 47, 23, 11, EARTH[1])
-        for k in range(10):
-            t = k * math.tau / 10
-            a.oval(32 + 21 * math.cos(t), 47 + 10 * math.sin(t), 5, 4, STONE[3 + k % 3], INK)
-        a.oval(32, 47, 14, 6, STONE[4]); a.oval(30, 46, 8, 3, STONE[6]); a.line(20, 50, 41, 43, c=INK, t=5); a.line(21, 50, 40, 43, c=WOOD[1], t=3)
+        camp_props.ashes(a)
     elif what == "thorn":
         shadow(a, 32, 56, 25, 5)
         for x, y, r in ((18, 46, 12), (45, 46, 13), (31, 38, 15), (24, 50, 10), (39, 51, 10)):
@@ -112,22 +82,11 @@ def clutter(what):
         for i, j in ((21, 41), (36, 33), (48, 45), (30, 49)):
             a.dot(i, j, RED[6])
     elif what == "bundle":
-        shadow(a, 32, 56, 27, 4)
-        a.poly([(5, 47), (9, 40), (53, 36), (59, 43), (56, 54), (11, 57)], LINEN[4], INK); a.line(10, 43, 53, 39, c=LINEN[6], t=2); a.line(9, 52, 55, 49, c=LINEN[2], t=2)
-        for i in (20, 41):
-            a.line(i, 40, i + 3, 55, c=RED[3], t=3)
-        a.oval(57, 47, 4, 7, LINEN[6], INK); a.oval(57, 47, 1, 3, LINEN[3])
-    elif what == "poles":                    # a tent that is going up
-        shadow(a, 32, 57, 28, 4)
-        for i in (8, 52):
-            a.line(i, 57, 32 + (i - 30) * .7, 13, c=INK, t=4); a.line(i, 57, 32 + (i - 30) * .7, 13, c=WOOD[6], t=2); a.line(i + 9 * (1 if i < 30 else -1), 57, 32 + (i - 30) * .7, 13, c=INK, t=4); a.line(i + 9 * (1 if i < 30 else -1), 57, 32 + (i - 30) * .7, 13, c=WOOD[5], t=2)
-        a.line(12, 14, 53, 14, c=INK, t=5); a.line(12, 14, 53, 14, c=WOOD[7], t=3)
-        a.poly([(18, 14), (38, 14), (41, 47), (33, 52), (25, 46), (13, 50)], LINEN[5], INK); a.line(22, 18, 19, 44, c=LINEN[7], t=2); a.line(33, 18, 35, 46, c=LINEN[3], t=2)
+        camp_props.bundle(a)
+    elif what == "poles":
+        camp_props.poles(a)
     elif what == "grindstone":
-        shadow(a, 32, 57, 22, 4)
-        for i in (12, 48):
-            a.line(i, 58, 32 + (i - 30) * .5, 34, c=INK, t=5); a.line(i, 58, 32 + (i - 30) * .5, 34, c=WOOD[6], t=3)
-        a.oval(32, 32, 16, 16, STONE[5], INK); a.oval(32, 32, 13, 13, None, STONE[7]); a.oval(32, 32, 3, 3, IRON[4], INK); a.line(32, 32, 50, 38, 50, 46, c=IRON[7], t=2); a.box(16, 47, 33, 6, WOOD[5], INK)
+        camp_props.grindstone(a)
     return a
 
 
@@ -224,12 +183,7 @@ def works(what):
         for k, (x, y, w) in enumerate(rows):
             log(a, x, y, w - 2, 5, 5 + (k % 2))
     elif what == "trestle":
-        shadow(a, 32, 57, 28, 4)
-        for i in (14, 46):
-            a.line(i - 8, 58, i + 6, 36, c=INK, t=5); a.line(i - 8, 58, i + 6, 36, c=WOOD[5], t=3); a.line(i + 8, 58, i - 6, 36, c=INK, t=5); a.line(i + 8, 58, i - 6, 36, c=WOOD[6], t=3)
-        log(a, 4, 36, 44, 5, 6); a.poly([(47, 31), (62, 36), (47, 41)], WOOD[8], INK)
-        for i, j in ((50, 56), (56, 58), (44, 59), (53, 52)):
-            a.line(i, j, i + 4, j - 2, c=WOOD[8], t=2)
+        camp_props.trestle(a)
     elif what == "trench":
         a.poly([(0, 34), (64, 34), (64, 50), (0, 50)], EARTH[1]); a.line(0, 34, 63, 34, c=INK, t=2); a.line(0, 37, 63, 37, c=EARTH[0], t=3); a.line(0, 50, 63, 50, c=EARTH[5], t=2)
         for i in range(-2, 64, 9):
