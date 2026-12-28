@@ -2090,6 +2090,33 @@ mod every_kind_has_a_picture {
     }
 
     #[test]
+    fn country_and_story_speakers_keep_both_portrait_sizes() {
+        let check = |name: &str| {
+            let face = format!("portraits/{name}");
+            assert_eq!(size(&face), Some((96, 96)), "{face}");
+            assert_eq!(size(&format!("heroic/{face}")), Some((48, 48)), "{face}");
+        };
+        for home in dungeon_core::homes::Home::ALL {
+            check(&format!("home_{}", crate::homes::sheet_of(home)));
+        }
+        for name in [
+            "farrier",
+            "alewife",
+            "hob",
+            "jenet",
+            "corm",
+            "sele",
+            "tam",
+            "nan",
+            "odrun",
+            "vergevil",
+            "chamberlain",
+        ] {
+            check(name);
+        }
+    }
+
+    #[test]
     fn riding_keeps_the_whole_item_in_either_hand() {
         for layer in ["held_longbow", "off_shield", "off_lamp", "held_lamp_unlit"] {
             assert_eq!(super::seated_height(layer), 1.);

@@ -5,11 +5,24 @@ import unittest
 from PIL import Image
 
 import heroic_portraits
+import heroic_speakers
 import player_portraits
 from sculpt import RAMPS
 
 
 class PortraitTest(unittest.TestCase):
+    def test_household_village_and_story_faces(self):
+        faces = heroic_speakers.build()
+        self.assertEqual(len(faces), 17)
+        self.assertEqual(len({face.tobytes() for face in faces.values()}), len(faces))
+        for name, face in faces.items():
+            path = heroic_portraits.OUT / f"{name}.png"
+            with self.subTest(name=name), Image.open(path) as stored:
+                self.assertEqual(stored.size, (48, 48))
+                self.assertEqual(face.size, (48, 48))
+                self.assertEqual(set(face.getchannel("A").tobytes()), {0, 255})
+                self.assertEqual(stored.convert("RGBA").tobytes(), face.tobytes())
+
     def test_camp_faces(self):
         faces = heroic_portraits.build()
         self.assertEqual(len(faces), 11)
