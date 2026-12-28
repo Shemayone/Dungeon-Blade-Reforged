@@ -280,3 +280,9 @@ test("lines that the rules look up by name cannot be deleted", () => {
     }
     assert.deepEqual([...named].sort(), [...Vocabulary.fixed].sort());
 });
+
+// Keep the single CI entry point, including coverage and save regressions.
+require("./books.test.js");
+require("./rules.test.js");
+require("./trial.test.js");
+require("./files.test.js");

@@ -24,11 +24,12 @@ const Branches = (() => {
     const node = id => T.find(items(), id);
     const mine = () => T.nodesOf(items()).filter(n => n.who === who);
     const roots = () => mine().filter(n => n.root);
+    const addLine = options => T.add(items(), {...options, saved: tree.first});
     const issues = () => T.problems(tree, words);
 
     function fill(text) {
         return text.replace(/\[(\w+)\]/g, (all, key) => words.terms?.get(key) ?? all)
-            .replace(/\{(\w+)\}/g, (all, slot) => V.slots[slot] ?? all);
+            .replace(/\{(\w+)\}/g, (all, slot) => Object.hasOwn(V.slots, slot) ? V.slots[slot] : all);
     }
     const heading = n => fill(n.ask) || (T.nodesOf(items()).some(o => o.check?.fail === n.id) ? "(the check fails)" : "(nothing written yet)");
     const short = (text, most) => text.length > most ? text.slice(0, most - 1).trimEnd() + "…" : text;
@@ -65,7 +66,7 @@ const Branches = (() => {
     }
 
     function reply(parent) {
-        const made = T.add(items(), {parent});
+        const made = addLine({parent});
         commit(made.items);
         born(made.id);
     }
@@ -81,17 +82,18 @@ const Branches = (() => {
     // A line that no save has heard of yet takes its name from its words.
     function christen(id) {
         const n = node(id);
-        if (!n?.fresh || !automatic.has(id) || !n.ask.trim()) return;
+        if (!T.canRename(n, tree.first) || !automatic.has(id) || !n.ask.trim()) return;
         const parent = T.nodesOf(items()).find(o => T.leads(o).includes(id));
         const start = parent ? T.prefix(parent.id) : who.toLowerCase();
         const wish = start + "_" + n.ask.replace(/[[\]{}'’]/g, "").split(/\s+/).slice(0, 4).join("_");
-        const name = T.freshId(items().filter(o => o.id !== id), wish);
+        const name = T.freshId(items().filter(o => o.id !== id), wish, tree.first);
         if (name === id) return;
-        tree.items = T.rename(items(), id, name); // Part of the typing, not a step of its own.
+        tree.items = T.rename(items(), id, name, tree.first); // Part of the typing, not a step of its own.
         automatic.delete(id);
         automatic.add(name);
         if (chosen === id) chosen = name;
         if (topic === id) topic = name;
+        return name;
     }
 
     // ---- the list of people ----------------------------------------------------
@@ -128,7 +130,7 @@ const Branches = (() => {
             entry(null, "Everything");
             for (const r of roots()) entry(r.id, short(heading(r), 60));
             list.append(button("+ New topic", () => {
-                const made = T.add(items(), {who});
+                const made = addLine({who});
                 commit(made.items);
                 topic = made.id;
                 born(made.id);
@@ -146,6 +148,15 @@ const Branches = (() => {
         show("edit");
         draw();
         reveal(id);
+    }
+
+    // Called after opening Branches from a quest.
+    function focusLine(id) {
+        if (!tree || !id || !node(id)) return false;
+        $("#find").value = "";
+        jump(id);
+        $('#people .person[aria-current="true"]')?.scrollIntoView({block: "nearest"});
+        return true;
     }
 
     // ---- the map ---------------------------------------------------------------
@@ -367,9 +378,14 @@ const Branches = (() => {
         // Clicking a button elsewhere must still find that button in place.
         input.onblur = () => { hold = ""; };
         input.onchange = () => {
-            const before = n.id;
-            christen(before);
-            if (chosen !== before) setTimeout(draw);
+            if (step !== "ask") return;
+            const name = christen(n.id);
+            if (!name) return;
+            // Keep the answer field mounted and focused when tabbing into it.
+            n.id = name;
+            $("#edit .id").value = name;
+            $("#edit").dataset.id = name;
+            setTimeout(() => { if (input.isConnected) { drawMap(); drawState(); } });
         };
         tally();
         return [el("div", {className: "bar"}, el("label", {textContent: label}), count), input];
@@ -430,7 +446,8 @@ const Branches = (() => {
     }
 
     function drawEdit() {
-        const box = $("#edit"), n = chosen && node(chosen);
+        // This form shares one draft ID. Changing it must never mutate undo history.
+        const box = $("#edit"), n = chosen && {...node(chosen)};
         const scroll = box.dataset.id === chosen ? $("#side").scrollTop : 0;
         box.dataset.id = chosen ?? "";
         box.replaceChildren();
@@ -450,22 +467,22 @@ const Branches = (() => {
         const fixed = V.fixed.includes(n.id);
         const failure = T.nodesOf(items()).some(o => o.check?.fail === n.id);
 
-        const name = el("input", {value: n.id, readOnly: !n.fresh, className: "id", onchange: () => {
+        const name = el("input", {value: n.id, readOnly: !T.canRename(n, tree.first), className: "id", onchange: () => {
             const to = name.value.trim();
-            if (!/^\w+$/.test(to) || to !== n.id && T.freshId(items(), to) !== to) {
+            if (!/^\w+$/.test(to) || to !== n.id && T.freshId(items(), to, tree.first) !== to) {
                 name.value = n.id;
                 return tell("That name is taken, or has something in it besides small letters, digits and _.", true);
             }
             automatic.delete(n.id);
             chosen = to;
             if (topic === n.id) topic = to;
-            change(T.rename(items(), n.id, to));
+            change(T.rename(items(), n.id, to, tree.first));
         }});
         name.setAttribute("aria-label", "Name of the line");
-        name.title = n.fresh ? "The game’s name for this line. It is fixed once saved." : "The game’s name for this line. Saved games know it by this, so it stays.";
+        name.title = name.readOnly ? "Saved games know this line by its name, so it stays." : "The game’s name for this line. It is fixed once saved.";
         box.append(el("div", {className: "bar"}, name,
             button("Duplicate", () => {
-                const made = T.add(items(), {like: n});
+                const made = addLine({like: node(n.id)});
                 const next = parents.reduce((all, p) => p.then.includes(n.id) ? T.link(all, p.id, made.id) : all, made.items);
                 commit(next);
                 born(made.id);
@@ -527,7 +544,7 @@ const Branches = (() => {
         // The dice.
         box.append(el("h4", {textContent: "Skill check"}), tick("Saying this rolls the dice, once", !!n.check, on => {
             if (!on) return set({check: null});
-            const made = T.add(items(), {parent: n.id, named: n.id + "_fails"});
+            const made = addLine({parent: n.id, named: n.id + "_fails"});
             change(T.update(T.unlink(made.items, n.id, made.id), n.id, {check: {skill: "Empathy", difficulty: "Standard", fail: made.id}}));
             tell("The answer above is for success. The new line on the map is what is said when the check fails.");
         }));
@@ -580,7 +597,7 @@ const Branches = (() => {
     // ---- a trial ---------------------------------------------------------------
 
     let trial, page, hidden = false, note = "";
-    function restart() { trial = T.start(); page = null; note = ""; }
+    function restart() { trial = T.start(words.regard); page = null; note = ""; }
 
     function greeting() {
         const text = words.greetings?.get(who + "/" + T.fact(trial, "Stage"));
@@ -600,17 +617,11 @@ const Branches = (() => {
         const replies = el("ol");
         const go = (o, failed) => {
             const before = trial.regard[who];
-            T.hear(trial, o);
-            let to = o;
-            if (failed) {
-                trial.regard[who] = before;
-                to = node(o.check.fail);
-                if (to) T.hear(trial, to);
-            }
+            const {to, journal} = T.reply(items(), trial, o, failed);
             page = to?.id ?? null;
             const moved = trial.regard[who] - before;
             note = [to?.does && "In the game: " + V.deeds[to.does][0].toLowerCase().replace(/^radnar|^varashi|^vergevil|^ysveth|^hild|^maelis/, s => s[0].toUpperCase() + s.slice(1)) + ".",
-                moved && "Regard " + (moved > 0 ? "+" : "−") + Math.abs(moved) + ".", to?.page && "A page in the journal: " + fill(to.page.title) + "."].filter(Boolean).join(" ");
+                moved && "Regard " + (moved > 0 ? "+" : "−") + Math.abs(moved) + ".", journal && "A page in the journal: " + fill(journal) + "."].filter(Boolean).join(" ");
             chosen = page;
             drawMap();
             if (page) reveal(page);
@@ -650,9 +661,10 @@ const Branches = (() => {
             const kind = V.conditions[q.is];
             const set = v => { trial.facts[q.name] = v; again(); };
             if (q.type === "list") {
-                const sister = q.name === "Sister";
-                facts.append(el("div", {className: "bar"}, el("span", {textContent: sister ? "Ysveth" : kind.label}), select(sister ?
-                    ["SisterLoose", "SisterDead", "SisterCrowned"].map(k => [k, V.conditions[k].label]) : entries(kind.of), T.fact(trial, q.name), set, q.name)));
+                const label = q.name === "Sister" ? person("Sorceress") : q.name === "WyrmEnd" ? person("Wyrm") : kind.label;
+                const choices = q.name === "Sister" ? ["SisterLoose", "SisterDead", "SisterCrowned"].map(k => [k, V.conditions[k].label]) :
+                    entries(q.name === "WyrmEnd" ? q.name : kind.of);
+                facts.append(el("div", {className: "bar"}, el("span", {textContent: label}), select(choices, T.fact(trial, q.name), set, q.name)));
             } else if (q.type === "number") {
                 facts.append(el("div", {className: "bar"}, el("span", {textContent: kind.label.replace(/, (exactly|at least)$| is at least$/, "")}), number(trial.facts[q.name] ?? 0, 0, kind.max, set, q.name)));
             } else {
@@ -708,12 +720,13 @@ const Branches = (() => {
 
     function open(next, more, onchange) {
         const same = tree && next === tree;
+        const newRegard = Object.keys(V.who).some(k => words.regard?.[k] !== more.regard?.[k]);
         tree = next;
         words = more;
         tell = onchange;
         if (!same) { past = []; future = []; automatic.clear(); }
         if (!who || !mine().length) { who = Object.keys(V.who).find(k => T.nodesOf(items()).some(n => n.who === k)); topic = roots()[0]?.id ?? null; }
-        if (!trial) restart();
+        if (!same || newRegard) restart();
         show("edit");
         draw();
         fit();
@@ -734,7 +747,7 @@ const Branches = (() => {
     $("#fit").onclick = fit;
     $("#find").oninput = () => drawPeople();
     $("#problems").onclick = () => { $("#trouble").hidden = !$("#trouble").hidden; };
-    $("#tab-edit").onclick = () => show("edit");
+    $("#tab-edit").onclick = () => { show("edit"); drawEdit(); };
     $("#tab-play").onclick = () => { drawPlay(); show("play"); };
     $("#map").addEventListener("wheel", e => {
         if (!e.ctrlKey && !e.metaKey) return;
@@ -759,5 +772,5 @@ const Branches = (() => {
         k === "y" || e.shiftKey ? back(future, past) : back(past, future);
     });
 
-    return {open, saved, stops: t => T.problems(t, words).filter(p => p.stops).length};
+    return {open, saved, focusLine, stops: (t, context = words) => T.problems(t, context).filter(p => p.stops).length};
 })();

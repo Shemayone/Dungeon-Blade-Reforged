@@ -127,23 +127,23 @@ const DialogueTree = (() => {
         return items.map(r => r === n ? other : r === other ? n : r);
     }
 
-    function freshId(items, wish) {
+    function freshId(items, wish, saved = []) {
         const base = wish.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 28).replace(/_+$/, "") || "talk";
-        const taken = new Set(items.map(n => n.id));
-        // Two ids may not share a hash either, as the save knows them by it.
-        const keys = new Set(nodesOf(items).map(n => key(n.id)));
+        // A deleted line may still be known to a save. Do not silently give
+        // its key to a new line in the same editing session.
+        const keys = new Set(nodesOf([...items, ...saved]).map(n => key(n.id)));
         for (let i = 1; ; i++) {
             const id = i === 1 ? base : base + "_" + i;
-            if (!taken.has(id) && !keys.has(key(id))) return id;
+            if (!keys.has(key(id)) && !V.fixed.includes(id)) return id;
         }
     }
     const prefix = id => id.includes("_") ? id.slice(0, id.indexOf("_")) : id;
 
     // A new reply, after `parent` in the file, or on the first page of `who`.
-    function add(items, {who, parent, like, named}) {
+    function add(items, {who, parent, like, named, saved}) {
         const from = parent && find(items, parent);
         const speaker = from?.who ?? who;
-        const id = freshId(items, named ?? (from ? prefix(from.id) : speaker) + "_new");
+        const id = freshId(items, named ?? (from ? prefix(from.id) : speaker) + "_new", saved);
         const n = like ? {...structuredClone(plain(like)), id, fresh: true} : {
             id, who: speaker, root: !from, when: [], needs: null, check: null, marks: false, feels: 0,
             page: null, does: null, ask: "", answer: "", then: [], fresh: true,
@@ -157,8 +157,10 @@ const DialogueTree = (() => {
     const mapIds = (c, f) => c.is === "Any" ? {...c, of: c.of.map(x => mapIds(x, f))} :
         ["node", "riddle"].includes(V.conditions[c.is]?.takes) ? {...c, of: f(c.of)} : c;
 
-    // Only for a node the game has never seen: saves know the others by id.
-    function rename(items, id, to) {
+    // Undo can return a fresh draft of a line that has since been saved.
+    const canRename = (n, saved = []) => !!n?.fresh && !V.fixed.includes(n.id) && !find(saved, n.id);
+    function rename(items, id, to, saved = []) {
+        if (!canRename(find(items, id), saved) || V.fixed.includes(to) || find(saved, to) || find(items, to)) return items;
         const f = x => x === id ? to : x;
         return items.map(n => {
             if (!isNode(n)) return n;
@@ -197,7 +199,15 @@ const DialogueTree = (() => {
         return seen;
     }
 
-    // `stops`: the game would not take the file. The rest are warnings.
+    // talk_reply and talk_page fill different slots. Neither is used for
+    // journal entries. deep_words only looks up the field with a hand.
+    function fills(n, text, slot, field) {
+        if (field === "ask" && slot === "price") return V.priced.includes(n.does);
+        if (field === "answer" && (slot === "hand" || slot === "field" && text.includes("{hand}"))) return true;
+        return (field === "ask" || field === "answer") && (slot === "thing" || slot === "left");
+    }
+
+    // Blocking issues include invalid references and unfilled text slots.
     function problems(tree, {terms, beats} = {}) {
         const {items} = tree, nodes = nodesOf(items), out = [];
         const say = (n, stops, text) => out.push({id: n?.id, who: n?.who, stops, text});
@@ -238,16 +248,20 @@ const DialogueTree = (() => {
             if (n.when.some(c => c.is === "Any" && !c.of.length)) say(n, false, "“One of these” is empty, so this is never offered.");
             if (n.when.some(a => n.when.some(b => opposite(a, b)))) say(n, false, "Two of its conditions rule each other out, so this is never offered.");
 
-            const spoken = [["What the looter says", n.ask, !n.root && !offered.has(n.id)], ["The answer", n.answer, false]];
-            if (n.page) spoken.push(["The journal title", n.page.title, false], ["The journal page", n.page.text, false]);
-            for (const [what, text, mayBeEmpty] of spoken) {
+            const spoken = [["What the looter says", "ask", n.ask, !n.root && !offered.has(n.id)], ["The answer", "answer", n.answer]];
+            if (n.page) spoken.push(["The journal title", "title", n.page.title], ["The journal page", "text", n.page.text]);
+            for (const [what, field, text, mayBeEmpty] of spoken) {
                 if (!text.trim()) { if (!mayBeEmpty) say(n, true, what + " is empty."); continue; }
                 if (/[\x00-\x09\x0b-\x1f\uD800-\uDFFF]/u.test(text)) say(n, true, what + " has a character the game cannot show.");
                 const rest = text.replace(/\[(\w+)\]/g, (all, name) => {
                     if (terms && !terms.has(name)) say(n, true, what + " uses [" + name + "], which is not in names.ron.");
                     return "";
                 }).replace(/\{(\w+)\}/g, (all, slot) => {
-                    if (!(slot in V.slots)) say(n, true, what + " uses {" + slot + "}, which the game does not fill in.");
+                    if (!fills(n, text, slot, field)) {
+                        const help = slot === "price" ? " Use it in a question with a cost or payment." :
+                            slot === "field" ? " Use it alongside {hand} in an answer." : "";
+                        say(n, true, what + " uses {" + slot + "}, which the game does not fill in here." + help);
+                    }
                     return "";
                 });
                 if (/[[\]{}]/.test(rest)) say(n, true, what + " has a bracket that is not closed.");
@@ -315,16 +329,30 @@ const DialogueTree = (() => {
 
     // What a trial conversation takes for granted. `said` holds the visit on
     // which a node was heard.
-    const start = () => ({said: new Map(), visit: 1, regard: {...V.regard}, facts: {}, skilled: true});
-    const listed = {Stage: "Unasked", Elven: "Unseen", Blade: "Unfound", People: "Unmet", Gate: "Open", At: "Hall", Class: "Warrior", Sister: "SisterLoose",
+    const start = (regard = V.regard) => ({said: new Map(), visit: 1, regard: {...V.regard, ...regard}, facts: {}, skilled: true});
+    const listed = {Stage: "Unasked", Elven: "Unseen", Blade: "Unfound", People: "Unmet", Gate: "Open", At: "Hall", Class: "Warrior", Sister: "SisterLoose", WyrmEnd: "Alive",
         Glove: "Unasked", Hand: "Unasked", Water: "Unasked", Ham: "Unasked", Corm: "Unasked", Hallams: "Unasked", Regarded: "Stranger",
         Master: "Unasked"};
     const fact = (s, name) => s.facts[name] ?? listed[name];
     const beatKey = c => "After:" + c.of;
 
+    // gate_condition derives these from the clues, the story and the letter.
+    // Use the same controls for the same facts, even across different topics.
+    const clues = Object.keys(V.lists.Clue).map(of => ({is: "Clue", of}));
+    function requires(c) {
+        switch (c.is) {
+            case "KnowsWho": return clues;
+            case "Unveiled": return [{is: "After", of: "buyer_unveils"}];
+            case "Proof": return [...clues, {is: "After", of: "buyer_unveils"},
+                {is: "Any", of: [{is: "Holds", of: "GateLetter"}, {is: "Heard", of: "threlk_letter"}]}];
+        }
+    }
+
     function holds(items, s, who, c) {
         const kind = V.conditions[c.is];
         if (kind?.not) return !holds(items, s, who, {is: kind.not, of: c.of});
+        const all = requires(c);
+        if (all) return all.every(x => holds(items, s, who, x));
         const answered = id => find(items, id)?.then.some(a => s.said.has(a)) ?? false;
         switch (c.is) {
             case "Heard": return s.said.has(c.of);
@@ -335,11 +363,14 @@ const DialogueTree = (() => {
             case "Skins": return (s.facts.Skins ?? 0) === c.of;
             case "Pieces": case "Trusted": return (s.facts[c.is] ?? 0) >= c.of;
             case "SisterLoose": case "SisterDead": case "SisterCrowned": return fact(s, "Sister") === c.is;
-            case "WyrmLives": return !s.facts.WyrmGone;
+            // Bound and Held count as neither living nor ended (ways.rs).
+            case "WyrmLives": return fact(s, "WyrmEnd") === "Alive";
+            case "WyrmGone": return ["Slain", "Buried", "Unbound"].includes(fact(s, "WyrmEnd"));
             case "Honest": return !s.facts.Cheated;
             case "Owed": {
                 const count = deeds => nodesOf(items).filter(n => s.said.has(n.id) && deeds.includes(n.does)).length;
-                return count(["Right"]) > count(["Tell", "TellNails"]);
+                return count(["Right"]) > count(["Tell", "TellNails"]) &&
+                    !!find(items, "wy_owe")?.then.some(id => !s.said.has(id) && (id !== "wy_t_hands" || s.facts.HandsLeft));
             }
             case "After": return !!s.facts[beatKey(c)];
         }
@@ -360,6 +391,11 @@ const DialogueTree = (() => {
         if (holds(items, s, who, c) === wanted) return;
         const kind = V.conditions[c.is];
         if (kind.not) return arrange(items, s, who, {is: kind.not, of: c.of}, !wanted);
+        const all = requires(c);
+        if (all) {
+            for (const x of wanted ? all : all.slice(0, 1)) arrange(items, s, who, x, wanted);
+            return;
+        }
         const set = (name, yes, no) => { s.facts[name] = wanted ? yes : no; };
         switch (c.is) {
             case "Heard": wanted ? s.said.set(c.of, s.visit) : s.said.delete(c.of); return;
@@ -376,7 +412,8 @@ const DialogueTree = (() => {
             case "Pieces": case "Trusted": return set(c.is, c.of, Math.max(0, c.of - 1));
             case "SisterLoose": case "SisterDead": case "SisterCrowned":
                 return set("Sister", c.is, c.is === "SisterLoose" ? "SisterDead" : "SisterLoose");
-            case "WyrmLives": return set("WyrmGone", false, true);
+            case "WyrmLives": return set("WyrmEnd", "Alive", "Slain");
+            case "WyrmGone": return set("WyrmEnd", "Slain", "Alive");
             case "Honest": return set("Cheated", false, true);
             case "Owed": {
                 const right = nodesOf(items).find(n => n.does === "Right" && !s.said.has(n.id));
@@ -392,29 +429,43 @@ const DialogueTree = (() => {
     }
 
     // Says a node: remembers it and moves the regard, once.
-    function hear(s, n) {
+    function hear(s, n, failure = false) {
         const first = !s.said.has(n.id);
-        if (acts(n)) s.said.set(n.id, s.visit);
+        if (acts(n) || failure) s.said.set(n.id, s.visit);
         if (first) s.regard[n.who] = Math.min(10, Math.max(0, s.regard[n.who] + n.feels));
+    }
+
+    // A failed check spends the attempt, but only its failure line grants
+    // a journal page or changes regard. Even a plain failure is recorded.
+    function reply(items, s, n, failed = false) {
+        if (failed) s.said.set(n.id, s.visit);
+        const to = failed ? find(items, n.check.fail) : n;
+        const journal = to?.page && !s.said.has(to.id) ? to.page.title : null;
+        if (to) hear(s, to, failed);
+        return {to, journal};
     }
 
     // Quiet conditions to choose from: everything a speaker's talk asks about.
     function questions(items, who) {
         const out = new Map();
-        for (const c of nodesOf(items).filter(n => n.who === who).flatMap(n => n.when.flatMap(parts))) {
+        function inputs(c) {
             const base = V.conditions[c.is]?.not ? {is: V.conditions[c.is].not, of: c.of} : c;
+            return requires(base)?.flatMap(parts) ?? [base];
+        }
+        for (const base of nodesOf(items).filter(n => n.who === who).flatMap(n => n.when.flatMap(parts).flatMap(inputs))) {
             if (["Heard", "Away", "Answered", "AtLeast", "Owed"].includes(base.is)) continue;
             const kind = V.conditions[base.is];
-            const name = /^Sister/.test(base.is) ? "Sister" : base.is === "WyrmLives" ? "WyrmGone" :
+            if (!kind) continue;
+            const name = /^Sister/.test(base.is) ? "Sister" : ["WyrmLives", "WyrmGone"].includes(base.is) ? "WyrmEnd" :
                 base.is === "Honest" ? "Cheated" : base.is === "After" ? beatKey(base) :
                 base.is + (kind?.takes === "one" ? ":" + base.of : "");
             out.set(name, {name, is: name.split(":")[0], of: base.of,
-                type: name === "Sister" || kind.takes === "many" ? "list" : kind.takes === "number" ? "number" : "flag"});
+                type: name === "Sister" || name === "WyrmEnd" || kind.takes === "many" ? "list" : kind.takes === "number" ? "number" : "flag"});
         }
         return [...out.values()];
     }
 
     return {open, changed, splice, writeNode, nodesOf, isNode, find, edited, update, link, unlink, reorder, moveRoot,
-        add, rename, remove, freshId, prefix, key, acts, leads, reached, problems, layout, start, fact, holds, offers, arrange, hear, questions};
+        add, canRename, rename, remove, freshId, prefix, key, acts, leads, reached, problems, layout, start, fact, holds, offers, arrange, hear, reply, questions};
 })();
 if (typeof module !== "undefined") module.exports = DialogueTree;
