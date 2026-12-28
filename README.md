@@ -1,6 +1,6 @@
 # Dungeon Blade Reforged
 
-A top-down, turn-based roguelike about robbing barrows. You are a looter in a camp of looters at the edge of a moor full of burial mounds. Every trip out is a choice of where to dig, how much light to carry and when to turn back; every barrow is generated, every rule is a roll of two dice you can read in the log, and the dead do not always stay down. Underneath the mounds lies a maze of the old builders' halls, and under that, something that should not be woken.
+A top-down, turn-based roguelike about robbing barrows. From a tent camp at the edge of a haunted moor, choose where to dig, how much light to carry and when to turn back. Each barrow is generated afresh for your world. You can read the dice rolls in the log. Beneath the mounds lies a maze of the old builders’ halls, and under that, something that should not be woken.
 
 A remake of [Dungeon Blade](https://github.com/Shemayone/Dungeon-Blade-old-GML-project), first prototyped in GameMaker Studio 2, now written in Rust on Godot 4.
 
@@ -8,17 +8,22 @@ A remake of [Dungeon Blade](https://github.com/Shemayone/Dungeon-Blade-old-GML-p
 
 ## Playing
 
-Read [what’s new in 0.83](tools/release/notes/v0.83.md), including what happens to older saves.
+**[What’s new in 0.84](tools/release/notes/v0.84.md)** — Ride to camp with Radnar, meet the adventurers working the first cairn field and find your way home from any mound.
 
-Download the latest build from [Releases](https://github.com/Shemayone/Dungeon-Blade-Reforged/releases). Choose the ZIP ending in `-windows.zip` or `-linux.zip`. Unzip it anywhere and start `DungeonBlade.exe` (Windows) or `DungeonBlade.x86_64` (Linux). Nothing needs installing. `PLAYING.txt` in the zip says the same, with the first steps and where saves are kept.
+Download the latest build from [Releases](https://github.com/Shemayone/Dungeon-Blade-Reforged/releases). Extract the whole ZIP and start `DungeonBlade.exe` on Windows or `./DungeonBlade.x86_64` on Linux. Keep the other files beside it. The archive includes `PLAYING.txt` with the first steps and save locations.
 
-Windows may warn that the program comes from an unknown publisher, since the build is not signed: choose **More info**, then **Run anyway**.
+The Windows build is unsigned, so Windows may show an unknown publisher warning.
 
 The game starts fullscreen on first launch. Choose a window size under **Options** to keep it for later launches. When reporting a bug, include the version and short Git hash shown below the title.
 
-Saves and settings are kept in `%APPDATA%\Godot\app_userdata\Dungeon Blade\` on Windows and `~/.local/share/godot/app_userdata/Dungeon Blade/` on Linux. The game saves when you go to the menu or quit, and there is one living looter at a time.
+**Upgrading? Back up the entire save folder first.** Version 0.84 loads saves from format 48 onward. It writes format **94** to remember the new country map lesson. Older builds cannot read the updated save. **Continue** resumes your living looter without replaying the cart ride.
 
-The source build writes save version **93** and loads saves from version 48 onward.
+The game saves as you play, when you open the menu and when you quit. You have one living looter at a time. Saves and settings share a folder.
+
+| Platform | Save folder |
+| --- | --- |
+| Windows | `%APPDATA%\Godot\app_userdata\Dungeon Blade\` |
+| Linux | `~/.local/share/godot/app_userdata/Dungeon Blade/` |
 
 ## Starting a looter
 
@@ -26,27 +31,25 @@ The [crowned lich](docs/play/lich.png) fades into darkness before [The King's Au
 
 Choose **New looter** and click a portrait or use ↑ and ↓ to pick one of nine backgrounds. **Blank slate** leaves all 40 points to spend. Use − and + to trade ratings, hover over a skill to see what it does, and check the effect on your chances of forcing a door. **Reset** restores the selected background's ratings.
 
-![Barbarian, starting kit, ratings and animated preview in character creation](docs/creation.webp)
+Open **Appearance** to change your looter’s build, face, hair and colours. With the **New** art style, the portrait follows those choices and the gear you wear. Compare the [nine backgrounds and blank slate](docs/play/player-portraits-heroic.png) or meet [eleven familiar faces from camp](docs/play/camp-portraits-heroic.png). Choose **Old** under **Options → Art style** for the original portraits.
+
+![A knight in a green surcoat beside the matching portrait on the Appearance screen](docs/play/player-portrait-picker.png)
 
 Type a name or choose **Reroll**. Press Enter or click **Begin** to [set out for the barrows](docs/loading.webp). If points remain or a living looter would be replaced, choose **Confirm** to proceed. **Back** returns to the menu with your save intact.
 
-![Looter portraits and the blank slate, shown at twice their pixel size](docs/looters.png)
-
-![Familiar faces in camp, from Garrow Pell to the veiled buyer](docs/camp-folk.png)
-
 ## A trip to the barrows
 
-You share [the dawn cart to the Grubstake](docs/play/cart-ride.png) with **Radnar the Redhair**, Wren Softstep and Noll Pick. Press **Enter** to hear all three lessons, pick a reply by number or click it. **Esc** takes you straight to camp. The ride costs no time or silver.
+Start a new world with a custom looter or **Quick start**. You share [the dawn cart to the Grubstake](docs/play/cart-ride.png) with **Radnar the Redhair**, Wren Softstep and Noll Pick. Press **Enter** for the first reply on each page to hear all three lessons, or choose another reply by number or mouse. **Esc** takes you straight to camp. The ride costs no time or silver.
 
-1. **Camp orientation** covers your tent, the market, who buys your finds and what to pack.
-2. **Country map travel** shows where the nearest graves lie, how to follow a route and when to turn back.
-3. **Cairns** covers choosing an entrance, light, traps, grave goods and getting home.
+1. **Camp orientation** — Find your tent, meet the buyers and pack for your first dig.
+2. **Country map travel** — Locate the nearest graves, follow a route and leave enough daylight to walk home.
+3. **Cairns** — Choose an entrance, light a torch, check for traps and get home with your finds.
 
-Radnar [walks up to your tent](docs/play/radnar-approach.png) and offers to guide your first trip for 10 silver. Hire him and he’ll point things out as you go, including [the route on your country map](docs/play/cart-country.png). Press **F4** to review the lessons you’ve reached, even after you part. If you go alone, **F4** lets you pick any of the three lessons from the cart.
+In camp Radnar [walks up to your tent](docs/play/radnar-approach.png) and offers to guide your first trip for **10 silver**. If you hire him, he’ll point things out as you go, including [the route on your country map](docs/play/cart-country.png). Press **F4** to review the lessons you’ve reached, even after you part. If you go alone, **F4** lets you pick any of the three lessons from the cart. You can also review them while stopped on the country map.
 
-For free advice, find Radnar beside the alehouse after you decline or finish the trip. Ask about learning rites, the price of magic or who can help you in camp. During a lesson, click him in camp to ask the same questions.
+For free advice, find Radnar beside the alehouse after you decline or finish the trip. Ask about learning rites, the price of magic or who can help you in camp. Ask **Who should I meet in camp?** to find his cart lessons again.
 
-Loading an older save? If you’re out in the field, he’ll wait until you get back. The game keeps paid lessons and recorded refusals. Some older saves recorded a refusal the same way as an invitation you never got. In that case he may ask once more.
+If you load an older save with Radnar’s offer still open, he’ll wait until you return to camp. The game keeps paid lessons and recorded refusals. Some early saves treated a refusal like an invitation you never got. In that case he may ask once more.
 
 **[Read the clock](docs/play/clock-midday.png)** at the top of the screen. Each day starts in early morning and ends just before dawn. The sun and moon show how far the day or night has gone. At dusk the light fades. By evening the moor is dark. Trail times are shown in hours and minutes.
 
@@ -60,7 +63,9 @@ Buy a beer in a wooden mug and press **B** to drink it. Keep the mug for a cheap
 
 Passing burglars stop for a drink, fill their skins and turn in at their own tents after dark. **Drink and dice** takes an hour. You can leave the table and keep playing. Take a bed or a place by the fire for the night at the bar, or sleep in your own tent.
 
-The camp is a tent town in half a circle below a bog: the smith, the outfitter, the fence, the bonesetter, the witch, the old diggers who sell the way to new fields, the hiring post and the alehouse. A painted sign hangs by every trade. Walk into a tent to trade. The signpost at the south gate opens the map of the country, or walk out over the moor in any direction.
+The camp lies in a half circle below a bog. Follow the painted signs to the smith, outfitter, fence, bonesetter, witch, hiring post and alehouse. Walk into a tent to trade. The old diggers sell directions to new fields.
+
+Press **M** anywhere in camp to preview the country map. To set out, use **X** beside the signpost at the south gate. **Tab** cycles through known fields. Press **Enter** to walk the route and **Enter** again on arrival to go in. You can also leave camp on foot in any direction.
 
 Carts bring goods up the east road, fighters practise in the ring, and from the third day a palisade goes up. Aldith Crane at the timber pays a silver for a shift of four hours and a little for every stake you bring.
 
@@ -98,9 +103,9 @@ When you first meet someone, you can ask an extra question about them. At a stal
 
 Watch for passing burglars on the camp roads, by the trailhead and among the mounds. On the field map (**M**), teal hoods mark those in sight. Some call out to you. You can also click one nearby or use **X** and choose **Talk to**. Friendly travellers will share a tip. Press **Esc** to carry on walking. In the barrows, a crew may hail you first. Walk up to a peaceful crew or click a nearby member to speak. You can ask for news or ask them to let you pass. Attacks remain available on the right-click menu.
 
-On the first cairn field you can meet up to **ten named adventurers**. Watch for a probing rod before the shovel goes in. A pair opening a cairn may offer you blue glass beads for ten turns of hauling spoil. Their work and yours count toward the same entrance.
+On the first cairn field you can meet up to **ten named adventurers**. Watch for [a probing rod](docs/play/cairn-probe.png) before the shovel goes in. A pair opening a cairn may [offer you blue glass beads](docs/play/cairn-help.png) for ten turns of hauling spoil. Their work and yours count toward the same entrance. If you turn them down, you can still ask about the job while they’re digging.
 
-Carry at least 50 silver worth of ordinary grave goods in your pack and someone may demand a piece. The choice names the item. Hand it over or stand your ground (**Esc**) and risk dread. Coins and equipped gear stay out of the reckoning. You can still ask a pair about work after closing their offer.
+Carry at least 50 silver worth of ordinary grave goods in your pack and someone may [demand a piece](docs/play/cairn-demand.png). Hand over the named item or stand your ground. **Esc** means you stand firm. You keep the item, but a failed **Guts** check can raise your dread. Coins and equipped gear stay out of the reckoning.
 
 Passing burglars and crews at truce or on friendly terms offer three more replies.
 
@@ -148,7 +153,7 @@ A stone coffin with a single silver coin and no bones can be a [decoy](docs/play
 
 Open the local map with **M** and zoom in with **+**. Look for the same cairns and standing stones you passed on foot. An empty doorway marks an open passage, a slab marks a closed one, a broken post marks a robbed mound and a cross marks a collapse.
 
-**Heading home?** Anywhere on the surface of the first cairn field, click **Country map** below the minimap or press `<`. You can also right-click your character and choose **Back to the map of the country**. Lose any pursuers and lighten your pack if you can’t move. The map opens with camp selected. Press **Enter** to start the walk home. On later fields, use the signpost at the trailhead.
+**Heading home?** The first cairn field has no signpost. Anywhere on its surface, click [**Country map** below the minimap](docs/play/cairn-country-button.png) or press `<`. You can also right-click your character and choose **Back to the map of the country**. Lose any pursuers and lighten your pack if you can’t move. The [map opens with camp selected](docs/play/cairn-country-map.png). Press **Enter** to walk home and **Enter** again when you arrive to enter camp. On later fields, use the signpost at the trailhead.
 
 ![The explored moor with several burial hills and their entrances](docs/play/moor.webp)
 
@@ -188,11 +193,11 @@ Deer, rabbits, foxes and boar live in the woods and on the land beside them. The
 
 ![The map of a meadow with the river through it](docs/play/open-country-map.webp)
 
-**Options** on the menu sets the text size, high contrast colours, the window, four volumes, hints and every key. **Forgiving**, on the screen where the first looter of a world is made, makes that world forgive: a looter who goes down wakes in their tent at the next dawn with one wound dressed, and what they carried lies where they fell. F1 lists the keys; F2 opens the encyclopedia: combat, magic, cairns, creatures, skills, items and the rest of the rules.
+Use **Options** to change text size, contrast, display mode, sound levels, hints, art style and action keys. Choose **Forgiving world** when making your first looter to wake in your tent at dawn if you fall. One wound will be dressed and your gear will lie where you fell. **F1** lists your keys. **F2** opens the encyclopedia.
 
 In a fight, the red square marks your chosen foe. A gold chevron at someone's feet shows who is striking. Watch for the arrow, the flash where a blow lands and the word beside the target. A wound names the part struck. Replies play in order. You can act again at once to skip the rest of the exchange. The log keeps the rolls.
 
-Before you set out, **Appearance** on the creation screen gives your looter a body, a head, hair and colors of their own. Clothes and armor go on in layers and show on the figure: a shirt under a coat, a cloak or surcoat over it, bracers, trousers and boots. More armor stops more, and is heavier, louder or stiffer. The text under the pack says what each piece does.
+Clothes and armour go on in layers. You can wear a shirt under a coat and a cloak or surcoat over it. Add bracers, trousers and boots. Heavier armour can be louder or stiffer. The text under the pack says what each piece does.
 
 Vials and potion flasks from the graves have no label. The same liquid is the same potion for the whole of a game, but which is which changes with every new game: drink one, smell and taste it, throw it at somebody, or pay the witch to name it. Once you know a potion, every vial of it is named, and most can then be brewed. A flask holds three draughts.
 
@@ -234,26 +239,27 @@ See the [twelve rites and recipes](docs/magic/rites.md) for all three schools.
 
 ## Controls
 
-Every key can be changed under **Options**. These are the defaults.
+These are the default controls. Change action keys under **Options**.
 
 | Input | Action |
 | --- | --- |
-| Numpad 1-9, arrow keys | Step; into a creature, strike it; into an obstacle, set to work on it |
+| Numpad 1–9, arrow keys | Step, strike a creature or work on an obstacle in that direction |
 | Shift + direction | Step back with your guard up, without giving a free strike |
 | 5 or . | Wait a turn |
 | 1, 2 | Use or draw what hangs at the belt |
 | S / J / V | Sneak / run / pace (careful, usual, hasty) |
 | `>` / `<` | Descend / climb stairs. On the first field’s surface or the open moor, `<` returns to the country map |
 | N | Mount, get down, or whistle for a horse or mule that stands off |
-| M | Open the local map and click to walk. In camp, open the country map |
-| G | On the map of the country: look for herbs on the hexagon you stand on |
+| M | Open the local map and click to walk. In camp, preview the country map |
+| Tab on the country map | Cycle through known burial fields |
+| G on the country map | Look for herbs on the hexagon you stand on |
 | Enter | On the country map, travel to the selected hexagon or enter the one you stand on |
 | Tab, F, H, G | Choose a target, strike or shoot, heavy blow, guard |
 | 3, 4 | The two moves of the weapon in your hand |
 | Y | Yield to a gang |
 | P | Push a failed roll for 3 stamina |
 | T | Treat a wound, or take an antidote |
-| X | Use what is in reach, talk to who is in reach; with several choices pick one by number |
+| X | Use a nearby object or talk to someone in reach. Pick by number if you have several choices. |
 | , | Pick up what lies at your feet |
 | L | Light or put out a torch or lamp |
 | K | Chalk a mark |
@@ -263,7 +269,7 @@ Every key can be changed under **Options**. These are the defaults.
 | Z | Cast or study, manage undead, fill, pour or throw amphoras |
 | B | Gather, brew and make, and read testaments |
 | U / C / I | Leads and journal (Tab turns the page) / character sheet / pack |
-| A | Your condition: every icon beside the bars and what it does. Point at an icon to read just that one. |
+| A | Check your condition and the meaning of each icon beside the bars. Point at an icon to read just that one. |
 | Click / right click | Use or walk / menu of everything you can do there. Right-click yourself for what you carry, a pool or the well to fill a skin, or the belt and hands in the corner. |
 | + / - | Zoom |
 | F1 or ? | The list of keys |

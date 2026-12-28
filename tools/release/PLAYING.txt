@@ -1,17 +1,20 @@
-DUNGEON BLADE REFORGED, version 0.83
+DUNGEON BLADE REFORGED, version 0.84
 ====================================
 
-A turn-based game of robbing the old barrows on a haunted moor. You are
-a looter: walk out from the camp, break into the mounds, take what the
-dead were buried with, and come home alive to sell it. What you leave
-behind stays where it lies, and so do you if you fall.
+A turn-based game of robbing the old barrows on a haunted moor. Walk
+out from camp, break into the mounds, take what the dead were buried
+with and come home alive to sell it.
+
+Upgrading? Back up the entire save folder before you start. See Saves
+below for its location.
 
 Starting
 --------
-Windows: unzip the folder anywhere and run DungeonBlade.exe. Keep the
-         other files beside it (DungeonBlade.pck, dungeon_godot.dll).
-Linux:   unzip, then run ./DungeonBlade.x86_64 (mark it executable if
-         your unzip tool did not). Use DungeonBlade.png for a launcher.
+Extract the whole ZIP. Keep the other files beside the game.
+On Windows, run DungeonBlade.exe. Windows may warn that the publisher
+is unknown because the build is unsigned.
+On Linux, run ./DungeonBlade.x86_64. Mark it executable if needed.
+Use DungeonBlade.png for a launcher.
 
 The game needs a graphics card that supports OpenGL 3.3 or Vulkan.
 The first launch uses full screen. Choose a window under Options to
@@ -24,64 +27,78 @@ Press Esc, Enter or Space, or click, to skip the lich animation.
 Choose Prologue on the main menu to watch The Hollowmoor or replay the
 opening film, The King's Audience. Press Esc to skip either film.
 
-Choose New looter to build a character or use Quick start on that
-screen to pick one for you. On the cart, Radnar and your fellow
-travellers explain the camp, the country map and the cairns. Press
-Enter to hear all three lessons, click a reply or press Esc to skip.
-In camp Radnar offers to guide your first trip for 10 silver. Press
-F4 to review the lessons. Choose a forgiving world when you start to
-wake up in camp if you fall.
+Choose New looter to make a character or use Quick start to pick one
+for you. Under Appearance, watch your portrait change as you choose a
+face and colours. To wake up in camp if you fall, turn on Forgiving
+world before you begin.
+
+Your first looter rides to camp with Radnar, Wren and Noll. Press
+Enter on each page for three free lessons on camp, the country map and
+the cairns. Click a reply or press its number to ask a question. Esc
+takes you straight to camp.
+
+Radnar offers to guide your first trip for 10 silver. If you hire him,
+F4 reviews the lessons you have reached. If you go alone, F4 opens the
+three cart lessons. F4 works while stopped on the country map too.
 
 Out in the country
 ------------------
-The signpost south of the camp opens the map of the country. Walk it a
-stretch at a time, or press Enter to go down onto the ground of the
-hexagon you stand on. The village of Ashlode has a smith who sells
-horses and mules. Make a fire before you spend a night outdoors.
+Press M to preview the country map in camp. To leave, press X beside
+the signpost at the south gate. Tab cycles through known fields. Press
+Enter to walk the route and Enter again on arrival to go in.
 
-On the surface of the first cairn field, click Country map under the
-minimap or press <, then press Enter to walk home.
+Up to ten named adventurers work the first cairn field. A pair may
+offer blue glass beads for help digging. If someone demands a find,
+Esc means you stand your ground. You keep the item but risk dread.
 
-Tiles that glow red are about to be struck, by a foe or by a trap: step
-off them. Press 3 and 4 for the moves of the weapon in your hand.
-Ratings are raised by trainers, for silver. Press U for your leads.
+The first field has no signpost. On the surface, click Country map
+under the minimap or press <. Camp is already selected. Press Enter to
+walk home and Enter again when you arrive. Later fields still have
+signposts. M opens the local map in the field.
+
+The smith in the village of Ashlode sells horses and mules. Make a fire
+before you spend a night outdoors.
+
+Step off tiles that glow red. A foe or a trap is about to strike them.
+Press 3 and 4 for the moves of the weapon in your hand.
+Pay trainers to raise your ratings. Press U for your leads.
 
 Unknown potions lie in the graves. Drink one, taste it, throw it, or pay
 the witch to name it. Which is which changes with every new game.
 
-Returning from an older version
--------------------------------
-Choose Continue to load your old game. Make a copy of the save folder
-first if you may want to go back: the new game writes save format 93,
-which older versions cannot read.
-
-The camp has a new layout: look for the painted signs. Burial fields
-you have visited keep their layout. The others are made the new way.
-Coming from 0.8 or 0.81, unspent development points become 100 silver
-each, held by the fence.
-
 Keys
 ----
-F1 or ? in the game lists every key. F2 opens the encyclopedia.
-Escape or F10 opens the menu, where Options rebinds the keys and sets
-text size, contrast, display mode, volumes and hints.
+The keys above are defaults. F1 or ? shows your keys. F2 opens the
+encyclopedia. Esc or F10 opens the menu during play. Use Options to
+change action keys, text size, contrast, display mode, volumes, hints
+and art style. Choose Old for the original portraits.
 
 Saves
 -----
-The game saves as you play. Saves and settings are kept in your user
-folder:
-  Windows: %APPDATA%\Godot\app_userdata\Dungeon Blade\
-  Linux:   ~/.local/share/godot/app_userdata/Dungeon Blade/
+The game saves as you play, when you open the menu and when you quit.
+Copy this whole folder before upgrading, including any field saves.
+
+  Windows  %APPDATA%\Godot\app_userdata\Dungeon Blade\
+  Linux    ~/.local/share/godot/app_userdata/Dungeon Blade/
+
+Choose Continue to resume a living looter without replaying the ride.
+Version 0.84 loads saves from 0.8 through 0.83 and writes format 94 to
+remember the new country map lesson. Older builds cannot read the
+updated save. Use your backup if you want to go back.
+
+Coming from 0.8 or 0.81, unspent development points become 100 silver
+each, held by the fence.
 
 Licence
 -------
-PolyForm Noncommercial 1.0.0: see LICENSE.txt. You may play, change and
-share the game for any noncommercial purpose. The fonts are under the
-SIL Open Font License, with their texts in fonts/.
+See LICENSE.txt for PolyForm Noncommercial 1.0.0. You may play, change
+and share the game for any noncommercial purpose. The fonts are under
+the SIL Open Font License, with their texts in fonts/.
 
 The opening adapts the Godot icon by Andrea Calabró and the Godot
 contributors into pixel art and animates it under CC BY 4.0.
 https://godotengine.org/press/
 https://creativecommons.org/licenses/by/4.0/
 
-Source: https://github.com/Shemayone/Dungeon-Blade-Reforged
+Source code
+https://github.com/Shemayone/Dungeon-Blade-Reforged

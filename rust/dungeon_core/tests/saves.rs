@@ -18,6 +18,7 @@ const RELEASES: &[(&str, u32)] = &[
     ("v0.81", 66),
     ("v0.82", 89),
     ("v0.83", 93),
+    ("v0.84", 94),
 ];
 
 fn folder(name: &str) -> PathBuf {
