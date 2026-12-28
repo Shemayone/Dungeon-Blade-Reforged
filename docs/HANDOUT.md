@@ -2232,3 +2232,9 @@ Vaults have floor traps. Alternating halls have one or two narrow stone bridges.
 - Redrew [twenty shared props](play/outdoor-props.png) in the Grubstake, homesteads and Ashlode. Angled tools, broken earth, split timber, cloth folds and highlights on iron help distinguish the materials at playing size.
 - Reduced the axes, handsaw, shovel and pick after comparing them [beside the looter](play/outdoor-props-camp.png). Yard props draw at twice the scale of camp clutter, so the farm hatchet needs a smaller head and a shorter handle on its sheet.
 - Kept the shared strips, frame order and anchor points so both styles pick up the drawings without changing the map, collision, saves or replay. The pot still sits over the separate fire and the village stacks still fit next to one another. Generator tests cover the five strips and the edges of the redrawn frames. No rule changes or migrations are due.
+
+### Preparing 0.85, 28 December 2026 (save version 94, unchanged)
+
+- Bring together the first field’s lower cairns, seventeen portraits and twenty outdoor props. The workspace version is 0.85.0, the game shows 0.85 and the Windows export uses 0.85.0.0. The [release notes](../tools/release/notes/v0.85.md) and packaged guide explain how to try a fresh world and keep an existing one.
+- Keep format 94 because the save already holds the full set of levels, stairs and camp location. Keep a second format 94 fixture so the save tests can compare two generations of seed 7. The 0.84 world keeps its original camp and crypts. The 0.85 world has another floor and a return stair under each new way down. No old fixture changes.
+- We still need feedback on how much light a first expedition has left after exploring the lower halls.

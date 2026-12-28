@@ -6,8 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use dungeon_core::save;
-use dungeon_core::{Action, Background, Trader, World};
+use dungeon_core::{save, validate, Action, Background, Tile, Trader, World};
 
 /// The saves of the released builds: the folder, and the save version
 /// it was written at.
@@ -19,6 +18,7 @@ const RELEASES: &[(&str, u32)] = &[
     ("v0.82", 89),
     ("v0.83", 93),
     ("v0.84", 94),
+    ("v0.85", 94),
 ];
 
 fn folder(name: &str) -> PathBuf {
@@ -61,6 +61,27 @@ fn every_released_save_loads_and_plays_on() {
         let turn = w.turn();
         w.perform(Action::Wait);
         assert!(w.turn() > turn, "{name} plays on");
+    }
+}
+
+// Both releases used seed 7 and format 94. Only the newer world was
+// generated with lower cairns. Loading must preserve both layouts.
+#[test]
+fn lower_cairns_keep_their_stairs_without_rebuilding_older_fields() {
+    let old = save::load(&folder("v0.84")).unwrap();
+    assert!(old.at_camp());
+    assert_eq!(old.camp().level, Some(2));
+    assert!(!old.is_lower_cairn_level(2));
+    assert!(validate::ways_down(&old).is_empty());
+
+    let new = save::load(&folder("v0.85")).unwrap();
+    assert!(new.at_camp());
+    assert_eq!(new.camp().level, Some(3));
+    assert!(new.is_lower_cairn_level(2));
+    let stairs = validate::ways_down(&new);
+    assert!((3..=5).contains(&stairs.len()));
+    for (x, y) in stairs {
+        assert_eq!(new.levels[2].tile(x, y), Tile::StairsUp);
     }
 }
 
