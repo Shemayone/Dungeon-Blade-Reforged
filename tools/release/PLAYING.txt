@@ -1,20 +1,26 @@
-DUNGEON BLADE REFORGED, version 0.85
+DUNGEON BLADE REFORGED, version 0.86
 ====================================
 
 A turn-based game of robbing the old barrows on a haunted moor. Walk
 out from camp, break into the mounds, take what the dead were buried
 with and come home alive to sell it.
 
-Upgrading? Quit and back up your entire game data folder first. See
-Saves below for its location and how to try a fresh world.
+Upgrading from 0.85 or earlier? Choose New looter for a fresh world.
+Your earlier world stays in its own folder. You keep your settings.
 
-New in 0.85
+New in 0.86
 -----------
-In a new world, some cairns on the first field have a second stair
-leading to trapped vaults and narrow stone bridges. The New art style
-adds 17 portraits to match your looter. Both styles share 20 redrawn
-outdoor props in camp, at homesteads and in Ashlode.
-https://github.com/Shemayone/Dungeon-Blade-Reforged/releases/tag/v0.85
+After your first trip home, look for a rival crew leaving camp. Follow
+their lantern to a cairn and choose Talk about this dig. Buy the claim
+or work together. Stand beside the same lid to help. Your share is 40%
+of the ordinary finds. Bargain once for 60% and risk settling for 25%.
+Pick up your share at the grave. Press U to see who remembers you.
+
+Check how a find would affect your pace before picking it up. Save a
+point of stamina to back away under guard with Shift and a direction.
+If you fall, the report tells you where to look for your gear. On that
+level, press M to open the map and Tab to cycle through marks.
+https://github.com/Shemayone/Dungeon-Blade-Reforged/releases/tag/v0.86
 
 Starting
 --------
@@ -93,29 +99,25 @@ and art style. Choose Old for the original portraits.
 Saves
 -----
 The game saves as you play, when you open the menu and when you quit.
-With the game closed, copy this whole folder to a safe place before
-upgrading. It contains your settings and the save folder for your world.
+To back up your worlds and settings, quit and copy this whole folder
+to a safe place.
 
   Windows  %APPDATA%\Godot\app_userdata\Dungeon Blade\
   Linux    ~/.local/share/godot/app_userdata/Dungeon Blade/
 
+From 0.86 onward, your world lives in save-v0.86. To revisit an older
+world in the save folder, launch the version you played before.
+
 Choose Continue to resume a living looter without replaying the ride.
-Version 0.85 loads saves from 0.8 through 0.84 and keeps 0.84's save
-format (94). Use your backup if you go back to 0.83 or earlier.
+In a Forgiving world, Continue can also finish a rescue.
 
-Existing maps keep their layouts. After a death, a new looter inherits
-the same world. To try the new stairs in a fresh world, back up first.
+After a death, a new looter inherits the same world. To keep it and
+start another, make a backup first.
 
-1. Quit the game. Inside Dungeon Blade, rename the save folder to an
-   unused name such as save-original.
-2. Launch 0.85 and choose New looter. Click Quick start or make a
-   character and click Begin.
-3. To return to your original world, quit, rename the new save folder
-   to save-0.85 and rename save-original back to save. Keep the two
-   folders separate.
-
-Coming from 0.8 or 0.81, unspent development points become 100 silver
-each, held by the fence.
+1. Quit and rename save-v0.86 to an unused name such as first-world.
+2. Launch the game and choose New looter.
+3. To switch back, quit and rename the new save-v0.86 to another unused
+   name. Rename first-world back to save-v0.86.
 
 Licence
 -------

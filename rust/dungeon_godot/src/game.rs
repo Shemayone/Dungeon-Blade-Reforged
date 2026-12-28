@@ -329,9 +329,10 @@ impl INode2D for Game {
             .find_map(|a| a.to_string().strip_prefix("--seed=")?.parse().ok())
             .unwrap_or(seed);
         self.seed = seed;
-        // `-- --save=<folder>` keeps the save somewhere else, for tests.
+        // Keep this folder across releases from 0.86 onward. Earlier worlds
+        // stay in user://save. Tests can still pass `-- --save=<folder>`.
         let user_dir = godot::classes::ProjectSettings::singleton()
-            .globalize_path("user://save")
+            .globalize_path("user://save-v0.86")
             .to_string();
         self.save_dir = godot::classes::Os::singleton()
             .get_cmdline_user_args()

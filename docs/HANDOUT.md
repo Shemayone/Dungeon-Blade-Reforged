@@ -2258,3 +2258,9 @@ Vaults have floor traps. Alternating halls have one or two narrow stone bridges.
 - A campaign run lost 79 of 300 expeditions. A crew leaving through the same gate could demand money or attack when bumped on the trail. Start these departures at truce, or as friends for a trusted leader. Keep the usual opening if the leader holds a grudge or the combined reaction is negative. Test both outcomes and keep the original campaign limits.
 - With a truce but shared departures on every trip, the near-ring median fell to 148 silver. Let a crew leave on the first return and rotate through the available crews on alternate returns. This gives solo diggers some time between parties. Keep the original campaign bot, loot rolls, prices and test thresholds.
 - Older saves and replays gain a crew record at the end of the world. Match old camp leaders to live parties without spending play rolls. Independent outsiders can still appear. The five studies include trial plans. Player recognition, travel pacing, the buyout bounds and the split still need human playtesting.
+
+### Preparing 0.86, 28 December 2026 (save version 95)
+
+- Release the expedition changes from #223 and the rival crews from #224 together. Keep the 0.86 camp save with the release fixtures to check that play can resume in a format 95 world.
+- Start everyone in a fresh world at the owner's request. Keep `user://save-v0.86` as the default from here on so later releases can continue that world. Leave the old `user://save` folder for the previous game and share `user://settings.cfg` so players keep their preferences. This changes where the game looks for a world, leaving the save format and existing readers alone.
+- Ship Windows and Linux builds. The crew balance questions above remain open for players.
