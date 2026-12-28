@@ -913,7 +913,10 @@ pub fn settle_home(world: &mut World, shelf: &mut dyn Shelf) -> Result<bool, Str
     }
     let at = world.player().pos;
     change_ground(world, None, shelf, &mut |_| {})?;
-    world.player_mut().pos = at;
+    // The camp has the same streets everywhere, but the field on the
+    // shelf can have an extra floor between the surface and its camp.
+    let level = world.camp.level.expect("the active field has a camp");
+    world.player_mut().pos = GridPos { level, ..at };
     world.country.walked = 0;
     world.refresh_sight();
     Ok(true)
@@ -1357,6 +1360,7 @@ pub(crate) mod tests {
         w.player_mut().pos = gate;
         assert!(settle_home(&mut w, &mut shelf).unwrap());
         assert!(w.at_camp() && w.in_the_wild().is_none());
+        assert_eq!(w.player().pos, w.camp.gate.unwrap());
         assert!(!w.mounds().is_empty(), "the field in hand is back");
     }
 }

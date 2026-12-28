@@ -16,7 +16,7 @@ Mounds(
             tiers: (1, 2),
             may_lead_down: 0,
             lair_chance: 0,
-            examine: "A heap of stones as high as your chest, grown over with turf. One small chamber under it, and one household's dead.",
+            examine: "A heap of stones as high as your chest, grown over with turf. Most cover a single chamber and one household's dead.",
         ),
         MoundSize(
             id: "barrow",

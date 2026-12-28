@@ -2205,6 +2205,12 @@ The zoom is not kept from one game to the next.
 - F4 recalls the free topics for a solo looter and the latest field lesson for a guided one. The cart is also in Radnar’s free advice about people. Continue, succession and single-field practice skip the ride. Saving on arrival before showing it keeps the player’s new character safe.
 - The ride is a dialogue with no simulation action. The guided map lesson uses the existing lesson list and a recorded action. New enum values follow the old ones, so existing saves and replays keep their meaning. A guide who has already reached the field stays on that trip’s old lesson order. The menu films are unchanged. The pace of the three lessons still needs feedback from first-time players.
 
+### Lower cairns, 28 December 2026 (save version 94, unchanged)
+
+The first region field rolls for a second stair in 14% of eligible cairns, aiming for three to five. Most remain quick visits. The generator skips shafts, Bronze Age graves, occupied tiles and any stair that would cut off the upper chamber. A separate random stream draws eleven original plans of four to seven rooms, with branches and loops, on the second floor. Each complex has one way up and keeps its mound’s burial signs, danger and disturbance. See [three examples from world seed 7](play/first-field-lower-cairns.png).
+
+Vaults have floor traps. Alternating halls have one or two narrow stone bridges. Sneaking gives a safe crossing. Stone keeps the way back intact even for a loaded looter. The generator checks both ends of each stair, separation between mounds and reachability. Existing saves keep their maps and camp indices. No new fields or variants are saved. The remaining balance question is how often a first expedition can afford the extra torch time.
+
 ### Preparing 0.84, 28 December 2026 (save version 94)
 
 - Bring together the sprite portraits, ten first-field adventurers, direct return to the country map and Radnar’s cart ride. The workspace is 0.84.0, the game shows 0.84 and the Windows export uses 0.84.0.0. The release includes updated first steps and [upgrade notes](../tools/release/notes/v0.84.md).

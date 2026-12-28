@@ -1,4 +1,4 @@
-//! The surface gate and first underground level share a building style.
+//! The surface gate and all floors of its crypt share a building style.
 //! Only observed terrain is painted. The carved room stays aligned to its
 //! nine-cell stamp, even when it straddles the boundary of a ground chunk.
 use dungeon_core::picture::{ChamberArt, Picture};
@@ -50,7 +50,7 @@ impl Style {
 // Real field zones are numbered from one, in mound order. The old
 // practice level has neither zones nor mound records.
 fn mound(world: &World, pos: GridPos) -> Option<(usize, &MoundInfo)> {
-    if pos.level != 1 {
+    if !world.is_crypt_level(pos.level) {
         return None;
     }
     let i = usize::from(world.zone_at(pos)).checked_sub(1)?;
@@ -97,7 +97,7 @@ pub(crate) fn furnishing(
     hot: bool,
     at: Vector2,
 ) -> bool {
-    if st.pos.level != 1 {
+    if !world.is_crypt_level(st.pos.level) {
         return false;
     }
     let open = st.state == OpenState::Open;
@@ -187,12 +187,12 @@ pub(crate) struct Crypts<'a> {
 }
 
 impl<'a> Crypts<'a> {
-    pub fn in_chunk(world: &'a World, chunk: Rect2i) -> Self {
+    pub fn in_chunk(world: &'a World, level: usize, chunk: Rect2i) -> Self {
         let octagons = world
             .pictures()
             .iter()
             .filter(|p| {
-                p.level == 1
+                usize::from(p.level) == level
                     && matches!(
                         p.art,
                         ChamberArt::Octagon | ChamberArt::OctagonPassage | ChamberArt::OctagonOpen
@@ -206,7 +206,7 @@ impl<'a> Crypts<'a> {
             .filter_map(|room| {
                 let (x, y, w, h) = room.rect;
                 let (cx, cy) = (x + w / 2, y + h / 2);
-                (room.level == 1
+                (usize::from(room.level) == level
                     && !room.lair
                     && w >= 5
                     && h >= 5
@@ -255,8 +255,7 @@ impl<'a> Crypts<'a> {
         let neighbours = |dx, dy| {
             let p = pos.offset(dx, dy);
             if world.is_remembered(p) {
-                world
-                    .current_level()
+                world.levels[pos.level]
                     .cell(p.x, p.y)
                     .map_or(Tile::Void, |cell| visible_tile(world, cell))
             } else {

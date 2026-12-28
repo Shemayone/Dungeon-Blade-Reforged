@@ -9,9 +9,6 @@ use godot::prelude::*;
 
 use crate::art::Art;
 
-/// The level under the turf, where the mounds have their crypts.
-const CRYPTS: usize = 1;
-
 /// Which pair of the sheet a grave is, if it is one of them.
 pub(crate) fn frame(world: &World, id: StructureId) -> Option<u32> {
     let st = world.structure(id);
@@ -27,7 +24,7 @@ pub(crate) fn frame(world: &World, id: StructureId) -> Option<u32> {
     if !open {
         return None;
     }
-    let size = (st.pos.level == CRYPTS).then(|| {
+    let size = world.is_crypt_level(st.pos.level).then(|| {
         world
             .zone_at(st.pos)
             .checked_sub(1)
@@ -70,7 +67,7 @@ mod tests {
             let graves: Vec<_> = w
                 .structures()
                 .filter(|(_, s)| {
-                    s.pos.level == CRYPTS
+                    w.is_crypt_level(s.pos.level)
                         && matches!(
                             s.kind,
                             StructureKind::Sarcophagus

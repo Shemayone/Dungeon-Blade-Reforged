@@ -1,7 +1,8 @@
 //! Falling, and the ways narrow enough to fall from.
 //!
 //! A [`Tile::Chasm`] has no floor: whoever goes into it comes down on the
-//! first level below that has one at the same place. The way over it is a
+//! first level below that has one at the same place. In a lower cairn
+//! it is a pit beside the bridge, with a way back onto it. The crossing is a
 //! [`Tile::Span`], one tile wide, of stone or of planks. Creeping along it
 //! asks for nothing but time. Walking out onto it asks for one check of
 //! Dodge, running for a harder one; a load, a wound and the dark all count.
@@ -82,7 +83,11 @@ impl World {
         if !self.is_chasm(at) {
             return None;
         }
-        let floors = self.floor_under(at)?.level - at.level;
+        let floors = if self.is_lower_cairn_level(at.level) {
+            1
+        } else {
+            self.floor_under(at)?.level - at.level
+        };
         let (one, more) = &words().edge;
         Some(Event::Message(if floors == 1 {
             one.clone()
@@ -203,21 +208,57 @@ impl World {
         self.fall(events);
     }
 
-    /// The looter goes down from where they are to the first floor below.
+    /// Keep the looter under the bridge at the same map coordinates. Mark
+    /// the hole beside it, so crossing again doesn't trigger a floor trap.
+    fn cairn_pit(&mut self, from: GridPos) -> Option<usize> {
+        let can_climb = crate::geom::Dir8::ALL.into_iter().any(|d| {
+            let (dx, dy) = d.delta();
+            let p = from.offset(dx, dy);
+            self.is_passable(p) && self.actor_at(p).is_none()
+        });
+        if !can_climb {
+            return None;
+        }
+        let pit = crate::stamp::DIR4
+            .into_iter()
+            .map(|(dx, dy)| from.offset(dx, dy))
+            .find(|&p| self.is_chasm(p))?;
+        let id = self
+            .traps
+            .iter()
+            .position(|t| t.pos == pit && t.is_open_pit())
+            .unwrap_or_else(|| self.add_trap(TrapKind::Pit, pit, self.tier_at(pit)));
+        self.traps[id].sprung = true;
+        self.traps[id].found = true;
+        Some(id)
+    }
+
+    /// The looter goes down to the first floor below or into the pit.
     pub(crate) fn fall(&mut self, events: &mut Vec<Event>) {
         let from = self.player().pos;
-        let Some(to) = self.landing(from) else {
+        let (to, floors) = if self.is_lower_cairn_level(from.level) && self.is_span(from) {
+            self.in_pit = self.cairn_pit(from);
+            if !self.in_pit() {
+                // Both ends are occupied. Scramble back up the same way
+                // at the usual cost instead of requiring an impossible step.
+                self.player_mut().next_time += crate::trap::PIT_CLIMB_TURNS as u64 * TURN;
+            }
+            (from, 1)
+        } else if let Some(to) = self.landing(from) {
+            (to, to.level - from.level)
+        } else {
             return;
         };
-        let floors = to.level - from.level;
         let wet = self
             .floor_under(from)
             .is_some_and(|p| self.tile_at(p) == Tile::Water { deep: true });
         for a in &mut self.actors {
             a.grabbing = false;
         }
-        self.player_mut().pos = to;
-        events.push(Event::LevelChanged { down: true });
+        if to != from {
+            self.player_mut().pos = to;
+            events.push(Event::LevelChanged { down: true });
+        }
         let t = words();
         let far = if floors == 1 {
             t.storey.clone()
@@ -250,6 +291,10 @@ impl World {
             );
             self.last_harm = "a fall".into();
         }
+        if to == from {
+            // The landing itself cannot knock the looter off the bridge again.
+            self.engines.rocked.retain(|&id| id != ActorId::PLAYER);
+        }
         if self.over.is_none() {
             self.add_dread(rules().fall.dread * floors as i32, events);
         }
@@ -258,25 +303,34 @@ impl World {
     /// A creature goes down the same way.
     pub(crate) fn creature_falls(&mut self, id: ActorId, looters: bool, events: &mut Vec<Event>) {
         let from = self.actor(id).pos;
-        let Some(to) = self.landing(from) else {
+        let (to, floors) = if self.is_lower_cairn_level(from.level) {
+            // A survivor spends its turn getting back onto the same ledge.
+            (from, 1)
+        } else if let Some(to) = self.landing(from) {
+            (to, (to.level - from.level) as u32)
+        } else {
             return;
         };
         if !looters && self.is_visible(from) {
             let name = self.actor(id).kind.name();
             say(events, &words().creature_falls.replace("{name}", name));
         }
-        let floors = (to.level - from.level) as u32;
         let actor = &mut self.actors[id.0 as usize];
-        actor.pos = to;
         actor.grabbing = false;
         actor.next_time += TURN;
-        events.push(Event::ActorMoved {
-            actor: id,
-            from,
-            to,
-        });
+        if to != from {
+            actor.pos = to;
+            events.push(Event::ActorMoved {
+                actor: id,
+                from,
+                to,
+            });
+        }
         self.make_noise(to, 7, Sound::BodyFall, id, false, events);
         self.hurt_by(id, rules().fall.hits * floors, looters, events);
+        if to == from {
+            self.engines.rocked.retain(|&other| other != id);
+        }
     }
 
     /// A shove with nothing behind it. True if it went over.
@@ -286,12 +340,15 @@ impl World {
         beyond: GridPos,
         events: &mut Vec<Event>,
     ) -> bool {
-        if !self.is_chasm(beyond) || self.landing(beyond).is_none() {
+        let pit = self.is_lower_cairn_level(beyond.level);
+        if !self.is_chasm(beyond) || (!pit && self.landing(beyond).is_none()) {
             return false;
         }
         let name = self.actor(target).kind.name();
         say(events, &words().creature_shoved.replace("{name}", name));
-        self.actors[target.0 as usize].pos = beyond;
+        if !pit {
+            self.actors[target.0 as usize].pos = beyond;
+        }
         self.creature_falls(target, true, events);
         true
     }
@@ -316,7 +373,7 @@ impl World {
                 return;
             }
             if id == ActorId::PLAYER {
-                if self.is_span(self.player().pos) {
+                if !self.in_pit() && self.is_span(self.player().pos) {
                     say(events, &words().knocked);
                     self.keep_footing(Difficulty::Standard, events);
                 }
@@ -411,6 +468,102 @@ mod tests {
         w.player_mut().pos = at(5, 2);
         w.refresh_sight();
         w
+    }
+
+    fn lower_gap() -> World {
+        let mut w = gap(2, false);
+        w.setting.hex = Some(crate::country::map().field(0));
+        w.camp.level = Some(3);
+        for x in 6..9 {
+            w.levels[2].set_tile(x, 2, Tile::Span { plank: false });
+        }
+        for x in 9..14 {
+            for y in 1..4 {
+                w.levels[2].set_tile(x, y, Tile::EarthFloor);
+            }
+        }
+        w.player_mut().pos = GridPos::new(2, 6, 2);
+        w.refresh_sight();
+        w
+    }
+
+    #[test]
+    fn lower_cairn_falls_leave_a_climb_back_and_the_bridge_can_be_crossed_again() {
+        let mut w = lower_gap();
+        let span = w.player().pos;
+        let bank = span.offset(-1, 0);
+        assert_eq!(w.floor_under(span), None);
+        assert!(w.at_the_edge(span.offset(0, -1)).is_some());
+        w.hand(
+            crate::loot::Find::plain(crate::entity::ItemKind::Rope),
+            &mut Vec::new(),
+        )
+        .unwrap();
+        let mut events = Vec::new();
+        w.fall(&mut events);
+        assert!(told(&events).contains(&words().falls.0));
+        assert!(!events
+            .iter()
+            .any(|e| matches!(e, Event::LevelChanged { .. })));
+        assert_eq!(w.player().pos, span);
+        assert!(w.is_passable(span) && w.is_span(span));
+        let pit = w.in_pit.unwrap();
+        assert!(w.traps[pit].is_open_pit() && w.is_chasm(w.traps[pit].pos));
+        assert!(!w.engines.rocked.contains(&ActorId::PLAYER));
+        w.player_mut().stamina = 12;
+        assert_eq!(w.climb_out(Dir8::N, &mut events), 0);
+        assert!(w.in_pit());
+        assert!(w.climb_out(Dir8::W, &mut events) > 0);
+        assert!(!w.in_pit());
+        assert_eq!(w.player().pos, bank);
+        assert!(w.is_passable(bank) && !w.is_span(bank));
+
+        w.player_mut().pos = span;
+        w.tread(bank, false, &mut events);
+        assert!(!w.in_pit(), "the pit is beside the bridge");
+        let count = w.traps.len();
+        for seed in 0..100 {
+            w.play_rng = crate::rng::Rng::new(seed);
+            w.step_out(bank, Footing::Run, &mut events);
+            if w.in_pit() {
+                break;
+            }
+        }
+        assert_eq!(w.in_pit, Some(pit));
+        assert_eq!(w.traps.len(), count);
+        assert!(w.is_span(span));
+    }
+
+    #[test]
+    fn a_blocked_lower_bridge_never_requires_an_impossible_climb() {
+        let mut w = lower_gap();
+        let middle = GridPos::new(2, 7, 2);
+        w.player_mut().pos = middle;
+        for dx in [-1, 1] {
+            w.spawn_actor(ActorKind::Shambler, middle.offset(dx, 0))
+                .unwrap();
+        }
+        let before = w.player().next_time;
+        let mut events = Vec::new();
+        w.fall(&mut events);
+        assert!(told(&events).contains(&words().falls.0));
+        assert!(w.player().next_time > before);
+        assert_eq!(w.player().pos, middle);
+        assert!(!w.in_pit());
+        assert!(w.is_passable(middle) && w.is_span(middle));
+    }
+
+    #[test]
+    fn creatures_shoved_into_lower_pits_take_the_fall_on_their_own_level() {
+        let mut w = lower_gap();
+        let at = GridPos::new(2, 7, 2);
+        let id = w.spawn_actor(ActorKind::Shambler, at).unwrap();
+        w.actors[id.0 as usize].extra_hits += rules().fall.hits;
+        assert!(w.shoved_over(id, at.offset(0, 1), &mut Vec::new()));
+        assert_eq!(w.actor(id).pos, at);
+        assert_eq!(w.actor(id).hits_taken, rules().fall.hits);
+        assert!(w.actor(id).alive && w.is_passable(at));
+        assert!(!w.engines.rocked.contains(&id));
     }
 
     #[test]

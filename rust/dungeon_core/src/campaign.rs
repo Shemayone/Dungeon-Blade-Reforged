@@ -1662,7 +1662,14 @@ impl Bot {
         self.recover(w);
         self.out_of_pit(w);
         self.leave_dark_vault(w);
-        self.act(w, Action::TakeStair);
+        // A return leaves us standing on the down stair. The nearby-stair
+        // shortcut can also pick it, sending the looter straight back down.
+        let tile_up =
+            |w: &World, p: GridPos| w.levels[p.level].tile(p.x, p.y) == crate::tile::Tile::StairsUp;
+        let can_take = |w: &World| !w.is_lower_cairn_level(level + 1) || tile_up(w, w.player().pos);
+        if can_take(w) {
+            self.act(w, Action::TakeStair);
+        }
         if w.player().pos.level != level {
             return;
         }
@@ -1682,8 +1689,6 @@ impl Bot {
             }
         }
         // The nearest stair up on this level, however far.
-        let tile_up =
-            |w: &World, p: GridPos| w.levels[p.level].tile(p.x, p.y) == crate::tile::Tile::StairsUp;
         for _ in 0..3 {
             let mut way = self.route(w, |p| tile_up(w, p));
             if way.is_none() {
@@ -1701,7 +1706,9 @@ impl Bot {
             if w.player().pos.level != level {
                 return;
             }
-            self.act(w, Action::TakeStair);
+            if can_take(w) {
+                self.act(w, Action::TakeStair);
+            }
             if w.player().pos.level != level {
                 return;
             }

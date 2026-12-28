@@ -6,6 +6,7 @@
 //! to act for itself, and when the count is full somebody gets up.
 use crate::burials::Kind as Custom;
 use crate::check::{self, Difficulty};
+#[cfg(test)]
 use crate::field::CRYPTS;
 use crate::rules::Skill;
 use crate::trap::TrapKind;
@@ -149,7 +150,7 @@ fn words() -> &'static Words {
 impl World {
     fn occupied_cairn(&self) -> Option<u16> {
         let here = self.player().pos;
-        if here.level != CRYPTS || self.at_camp() {
+        if !self.is_crypt_level(here.level) || self.at_camp() {
             return None;
         }
         let zone = self.zone_at(here);
@@ -175,7 +176,7 @@ impl World {
     }
 
     fn stir_cairn(&mut self, at: GridPos, amount: u32, events: &mut Vec<Event>) {
-        if amount == 0 || at.level != CRYPTS {
+        if amount == 0 || !self.is_crypt_level(at.level) {
             return;
         }
         let Some(zone) = self.occupied_cairn() else {
@@ -213,7 +214,8 @@ impl World {
     }
 
     pub(crate) fn cairn_tier(&self, zone: u16) -> u8 {
-        self.mound_info(zone as usize - 1)
+        zone.checked_sub(1)
+            .and_then(|n| self.mound_info(n as usize))
             .map_or(1, |m| m.tier.clamp(1, 5))
     }
 
@@ -221,7 +223,7 @@ impl World {
     /// wandering encounter in a starter crypt, without changing maze tables.
     pub(crate) fn crypt_ghost(&mut self, at: GridPos) -> ActorKind {
         let zone = self.zone_at(at);
-        if at.level == CRYPTS
+        if self.is_crypt_level(at.level)
             && zone != 0
             && u32::from(self.cairn_tier(zone)) < ActorKind::MourningShade.stats().unwrap().tier
             && !self.play_rng.percent(rules().starter_shade)
@@ -269,7 +271,7 @@ impl World {
             .filter(|(id, s)| {
                 s.hidden
                     && !s.gone
-                    && s.pos.level == CRYPTS
+                    && s.pos.level == here.level
                     && self.zone_at(s.pos) == zone
                     && matches!(
                         s.kind,
@@ -386,7 +388,7 @@ impl World {
                     continue;
                 }
                 frontier.push(q);
-                let cell = self.levels[CRYPTS].cell(q.x, q.y).unwrap();
+                let cell = self.levels[q.level].cell(q.x, q.y).unwrap();
                 if matches!(cell.tile, Tile::EarthFloor | Tile::StoneFloor { .. })
                     && cell.structures.is_empty()
                     && self.actor_at(q).is_none()
@@ -412,7 +414,7 @@ impl World {
             .actors
             .iter()
             .rev()
-            .filter(|a| a.pos.level == CRYPTS)
+            .filter(|a| a.pos.level == self.player().pos.level)
             .take(3)
             .map(|a| a.kind)
             .collect();
@@ -437,7 +439,10 @@ impl World {
         let graves: Vec<GridPos> = self
             .structures()
             .filter(|(_, s)| {
-                s.kind.is_burial() && !s.gone && s.state == OpenState::Open && s.pos.level == CRYPTS
+                s.kind.is_burial()
+                    && !s.gone
+                    && s.state == OpenState::Open
+                    && s.pos.level == self.player().pos.level
             })
             .map(|(_, s)| s.pos)
             .collect();
