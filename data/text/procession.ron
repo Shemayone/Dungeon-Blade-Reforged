@@ -1,0 +1,13 @@
+// {place} is a bearing from the trail. The same lines appear in the crew notes.
+(
+    depart: "{leader} leads {gang} off the trail towards {place}.",
+    going: "{gang} are bound for {place}.",
+    muster: "{gang} set down their packs at {place}.",
+    below: "{gang} have gone down into {place}.",
+    working: "{gang} are prying up a lid under {place}.",
+    back: "{gang} are heading back from {place}.",
+    risen: "{leader} brings the lantern back up through the mouth of {place}.",
+    home: "{gang} have taken the trail back to camp.",
+    blocked: "{gang} turn back without a haul from {place}.",
+    lost: "Nobody from {gang} came back from {place}.",
+)

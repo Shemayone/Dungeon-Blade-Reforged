@@ -1181,6 +1181,9 @@ impl World {
             return;
         }
         self.wanderers.opened.insert(lane.mound, now);
+        for (n, _) in self.hands_at(lane, Trade::Open) {
+            self.regular_dug(self.route_of(n));
+        }
         if self.task.as_ref().is_some_and(|t| t.target == Some(id)) {
             self.task = None;
         }
@@ -1216,6 +1219,7 @@ impl World {
         if let Some(lane) = found {
             let took = self.skim_burial(lane.mound).unwrap_or(0);
             self.wanderers.took.insert(lane.n, took * 10);
+            self.regular_dug(self.route_of(lane.n));
         }
     }
 

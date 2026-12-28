@@ -153,6 +153,11 @@ impl World {
         rules().outcome(self.play_rng.below_incl(99))
     }
 
+    pub(crate) fn record_joint_raid(&mut self, line: String) {
+        self.expeditions.digs += 1;
+        remember(&mut self.raids.afield, line);
+    }
+
     pub(crate) fn record_live_raid(&mut self, g: usize, at: GridPos, outcome: Outcome) {
         if outcome != Outcome::Fail {
             self.expeditions.digs += 1;

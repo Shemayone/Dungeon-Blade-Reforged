@@ -1,0 +1,11 @@
+// The looter's part of the finds. The crew gets the rest, rounded down
+// to whole silver because the crew carries its haul in silver pieces.
+(
+    share: 40,
+    bargain: Standard,
+    won: 60,
+    lost: 25,
+    extra_work: 1,
+    kept: 1,
+    broken: -1,
+)

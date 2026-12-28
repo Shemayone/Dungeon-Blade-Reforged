@@ -374,6 +374,7 @@ pub struct World<
     Diggers = crate::wanderers::Wanderers,
     Appearance = crate::look::Looks,
     Draughts = crate::potions::Potions,
+    Companies = crate::crews::Crews,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -695,6 +696,8 @@ pub struct World<
     /// What the looter knows of potions, and what is at work in them
     /// (`potions.rs`). It goes with them.
     pub(crate) potions: Draughts,
+    /// Persistent rivals, their current expedition and terms on this field.
+    pub(crate) crews: Companies,
 }
 
 impl World {
@@ -852,6 +855,7 @@ impl World {
             wanderers: Default::default(),
             looks: Default::default(),
             potions: crate::potions::Potions::default(),
+            crews: Default::default(),
         }
     }
 

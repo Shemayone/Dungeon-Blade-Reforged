@@ -272,6 +272,7 @@ impl World {
                     .saturating_add(RULES.work)
                     .min(seal.work_total - 1);
                 self.toiling = true;
+                self.crew_hauling(route);
                 (
                     words.paid.replace("{reward}", RULES.reward.name()),
                     RULES.turns * crate::action::cost::STEP,

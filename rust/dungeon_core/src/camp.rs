@@ -1697,6 +1697,7 @@ impl World {
         self.hired_travel(false, &[], events);
         self.plan_raids(events);
         self.start_expeditions(events);
+        self.set_out_together(events);
         self.bogwalkers_turn();
         self.wanderers_turn(self.turn(), events);
         events.push(Event::Travelled { to_camp: false });

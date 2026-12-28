@@ -257,7 +257,7 @@ impl World {
                 return cost::STEP;
             }
         }
-        self.kindle_at(at, events);
+        self.kindle_by_player(at, &mut Vec::new(), events);
         cost::STEP
     }
 
@@ -555,7 +555,11 @@ impl World {
         events.push(Event::Message(
             word("open").replace("{count}", &targets.len().to_string()),
         ));
+        let mut noticed = Vec::new();
         for id in targets {
+            if self.structure(id).kind.is_burial() {
+                self.spell_lifts_lid(id, &mut noticed, events);
+            }
             self.uncover_structure(id);
             let st = &mut self.structures[id.0 as usize];
             let (at, kind) = (st.pos, st.kind);

@@ -151,6 +151,10 @@ pub enum Approach {
     KeepOne,
     /// Speak the old words of rest over one of the dead.
     WordsOfRest,
+    BuyClaim(usize, StructureId),
+    ContestClaim(usize, StructureId),
+    Compact(usize, StructureId),
+    BargainCompact(usize, StructureId),
 }
 
 /// Who a band of the living under the earth are.
@@ -348,12 +352,9 @@ impl World {
         let home = self.actor(leader).pos;
         self.actors[leader.0 as usize].kind = ActorKind::GangLeader;
         // One of the camp's own gangs, where one is not out already.
-        let named = match rival {
-            Some(r) => Some((self.rivals[r].name.clone(), self.rivals[r].leader.clone())),
-            None => self.rival_afield(),
-        };
+        let named = rival.or_else(|| self.rival_afield(members.len()));
         let (name, leader_name) = match named {
-            Some(known) => known,
+            Some(r) => (self.rivals[r].name.clone(), self.rivals[r].leader.clone()),
             None => {
                 let leader_name = self.living_name();
                 let name =
@@ -403,13 +404,21 @@ impl World {
             pouch: None,
             stolen: None,
         });
-        Some(self.gangs.len() - 1)
+        let g = self.gangs.len() - 1;
+        if named.is_some() {
+            self.bind_crew(g, named);
+        }
+        Some(g)
     }
 
     /// Sets a gang of `size` down at and around a place.
     pub fn spawn_gang(&mut self, at: GridPos, size: u32) -> Option<usize> {
         let mut members = Vec::new();
-        self.muster(at, size as usize, ActorKind::RivalLooter, &mut members);
+        let want = (size as usize).min(self.open_crew_places());
+        if want == 0 {
+            return None;
+        }
+        self.muster(at, want, ActorKind::RivalLooter, &mut members);
         self.form_gang(&members)
     }
 
@@ -548,7 +557,7 @@ impl World {
             Some(mood) => mood,
             None if self.gangs[g].band == Band::Cult => self.cult_mood(),
             None => {
-                let roll = self.play_rng.range(1, 100) + self.repute * REPUTE_SHIFT;
+                let roll = self.play_rng.range(1, 100) + self.crew_reaction(g) * REPUTE_SHIFT;
                 Mood::from_roll(roll.clamp(1, 100))
             }
         };
@@ -657,6 +666,7 @@ impl World {
         match self.standing(g) {
             Standing::Foes => {}
             Standing::Truce | Standing::Friends => {
+                self.crew_betrayal(g, target, events);
                 self.say(g, &self.voice(g).betrayed, events);
                 self.blade_minds(-2, "minds_betrayed", events);
                 self.shift_regard(g, -2);
@@ -664,10 +674,12 @@ impl World {
             }
             Standing::Routed => {
                 // Cutting down people who are leaving is remembered too.
+                self.crew_assault(g, target, events);
                 self.shift_regard(g, -1);
                 self.make_foes(g, events);
             }
             Standing::Unmet | Standing::Parley => {
+                self.crew_assault(g, target, events);
                 if self.gangs[g].mood.is_some() {
                     self.say(g, &self.voice(g).struck, events);
                 }
@@ -690,6 +702,9 @@ impl World {
         let Some(g) = self.gang_of(id) else {
             return false;
         };
+        if fell {
+            self.crew_death(g, id, looters, events);
+        }
         if self.standing(g) == Standing::Routed {
             return true;
         }
@@ -739,7 +754,7 @@ impl World {
             self.send_off(g);
         } else if leader_down {
             // Somebody takes the lantern up.
-            if self.expedition_member(id) {
+            if self.expedition_member(id) || self.crew_slot(g).is_some() {
                 self.pass_lantern(g, alive[0]);
             } else {
                 self.gangs[g].leader = alive[0];
@@ -817,6 +832,7 @@ impl World {
                 // Out of sight and well away, they are gone up.
                 if !same || (far > 12 && !self.is_visible(here)) {
                     self.expedition_escape(g);
+                    self.procession_escape(g);
                     self.actors[id.0 as usize].alive = false;
                     if self.gang_alive(g).is_empty() && same {
                         let voice = self.voice(g);
@@ -887,6 +903,9 @@ impl World {
 
     /// The gang's own business: to its tomb, the lid off, and out.
     fn gang_work(&mut self, id: ActorId, g: usize, events: &mut Vec<Event>) -> u32 {
+        if let Some(spent) = self.procession_step(g, id, events) {
+            return spent;
+        }
         if let Some(spent) = self.expedition_step(g, id, events) {
             return spent;
         }
@@ -1012,12 +1031,13 @@ impl World {
             }
             return spent;
         }
-        self.gangs[g].work += 1;
+        let hands = self.compact_help(g, goal);
+        self.gangs[g].work += 1 + hands;
         let work = self.gangs[g].work;
         let seen = self.is_visible(here);
-        if work % 8 == 1 {
+        if (1..=1 + hands).any(|n| (work - n).is_multiple_of(8)) {
             self.make_noise(here, 5, Sound::CrowbarPry, id, false, events);
-            if !seen && work == 1 && here.level == self.player().pos.level {
+            if !seen && work == 1 + hands && here.level == self.player().pos.level {
                 let voice = self.voice(g);
                 let line = pick(&mut self.play_rng, &voice.at_work);
                 let dir = self.dir_from_player(at);
@@ -1032,7 +1052,10 @@ impl World {
 
     /// Resolve a single attempt after the last turn at the lid. A failed
     /// crew cannot come back for another roll at the same burial.
-    fn plunder(&mut self, g: usize, tomb: StructureId, events: &mut Vec<Event>) {
+    pub(crate) fn plunder(&mut self, g: usize, tomb: StructureId, events: &mut Vec<Event>) {
+        if self.compact_plunder(g, tomb, events) {
+            return;
+        }
         let at = self.structure(tomb).pos;
         let Some(burial) = self.structure(tomb).burial else {
             return;
@@ -1053,10 +1076,12 @@ impl World {
                     ..Find::plain(ItemKind::Spikes)
                 };
                 self.put(spike, crate::entity::ItemLocation::Ground(here));
-                if let Some(next) = self.tomb_for(here) {
-                    self.gangs[g].goal = Some(next);
-                } else {
-                    self.send_off(g);
+                if !self.procession_member(leader) {
+                    if let Some(next) = self.tomb_for(here) {
+                        self.gangs[g].goal = Some(next);
+                    } else {
+                        self.send_off(g);
+                    }
                 }
                 Sound::CrowbarPry
             }
@@ -1156,9 +1181,16 @@ impl World {
             "{} of them, with a light of their own. {mood}{standing}",
             alive.len()
         );
-        if let Some(destination) = self.expedition_destination(g) {
+        if let Some(destination) = self
+            .expedition_destination(g)
+            .or_else(|| self.procession_destination(g))
+        {
             about.push(' ');
             about.push_str(&destination);
+        }
+        if let Some(line) = self.compact_caption(g).or_else(|| self.claim_caption(g)) {
+            about.push(' ');
+            about.push_str(&line);
         }
         Some(ParleyView {
             gang: g,
@@ -1298,6 +1330,10 @@ impl World {
             ],
             (Standing::Truce | Standing::Friends, _) => {
                 let mut rows = vec![news];
+                if gang.band == Band::Looters {
+                    rows.extend(self.claim_offers(view.gang));
+                    rows.extend(self.compact_offers(view.gang));
+                }
                 if gang.band == Band::Cult {
                     rows.extend(self.cult_trade(view.gang));
                 }
@@ -1373,8 +1409,14 @@ impl World {
         let here = self.player().pos;
         // A word for a word: the leader's against the looter's, kinder
         // to those the gangs speak well of.
-        let target = LEADER_TARGET - self.regard(g);
+        let target = LEADER_TARGET - self.crew_reaction(g);
         match approach {
+            Approach::BuyClaim(..) | Approach::ContestClaim(..) => {
+                return self.negotiate_claim(g, approach, events);
+            }
+            Approach::Compact(..) | Approach::BargainCompact(..) => {
+                self.make_compact(g, matches!(approach, Approach::BargainCompact(..)), events);
+            }
             Approach::Talk => {
                 let result = check::check(
                     &mut self.play_rng,
@@ -1409,6 +1451,7 @@ impl World {
                 self.gangs[g].haul += sum / 10;
                 self.gangs[g].standing = Standing::Truce;
                 self.shift_regard(g, 1);
+                self.crew_paid(g, events);
                 self.say(g, &p.paid, events);
                 events.push(Event::Paid);
             }
@@ -1448,6 +1491,7 @@ impl World {
                 let won = result.success;
                 events.push(Event::Check(result));
                 self.shift_regard(g, -1);
+                self.crew_threatened(g, events);
                 if won {
                     self.say(g, &p.threatened_off, events);
                     self.send_off(g);
@@ -1466,6 +1510,7 @@ impl World {
                 );
                 let won = result.success;
                 events.push(Event::Check(result));
+                self.crew_healed(g, won, events);
                 if won {
                     self.say(g, &p.helped, events);
                     self.gangs[g].standing = Standing::Friends;

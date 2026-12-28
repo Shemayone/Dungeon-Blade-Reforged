@@ -170,13 +170,16 @@ impl World {
     }
 
     pub fn walker_description(&self, w: crate::CampWalker) -> String {
+        let member = self.crew_walker_line(w.route);
         let line = match w.activity {
             Activity::Walking => {
                 let caption = crate::text::text()
                     .camp
                     .passer_by
                     .replace("{trade}", w.background.name());
-                return if let Some(name) = self.cairn_regular(w.route) {
+                return if let Some(line) = member {
+                    format!("{line} · {caption}")
+                } else if let Some(name) = self.cairn_regular(w.route) {
                     format!("{name} · {caption}")
                 } else {
                     caption
@@ -188,8 +191,10 @@ impl World {
                 None => &book().customers[&other].0,
             },
         };
-        line.replace("{trade}", w.background.name())
-            .replace("{name}", &self.walker_name(w.route))
+        line.replace("{trade}", w.background.name()).replace(
+            "{name}",
+            &member.unwrap_or_else(|| self.walker_name(w.route)),
+        )
     }
 
     pub(crate) fn walker_manner(
@@ -602,15 +607,37 @@ impl World {
         events.push(Event::Dialogue(Topic::Crew(g, line)));
     }
 
+    pub(crate) fn dig_page(&self, g: usize) -> Option<Dialogue> {
+        self.crew_dialogue(g, &crate::crews::WORDS.dig, true)
+    }
+
     pub(crate) fn crew_page(&self, g: usize, line: &str) -> Option<Dialogue> {
+        self.crew_dialogue(g, line, false)
+    }
+
+    fn crew_dialogue(&self, g: usize, line: &str, dig: bool) -> Option<Dialogue> {
         let gang = self.gangs.get(g)?;
         if self.talking_dead.is_some() || self.talking != Some(g) || gang.band != Band::Looters {
             return None;
         }
         let view = self.parley()?;
-        let mut replies: Vec<_> = self
-            .parley_offers()
+        let offers = self.parley_offers();
+        let excavation = |o: &crate::ParleyOffer| {
+            matches!(
+                o.approach,
+                Approach::BuyClaim(..)
+                    | Approach::ContestClaim(..)
+                    | Approach::Compact(..)
+                    | Approach::BargainCompact(..)
+            )
+        };
+        let has_terms = offers.iter().any(excavation);
+        if dig && !has_terms {
+            return None;
+        }
+        let mut replies: Vec<_> = offers
             .into_iter()
+            .filter(|o| excavation(o) == dig)
             .map(|offer| {
                 let words = match offer.approach {
                     Approach::News => book().news.clone(),
@@ -629,15 +656,32 @@ impl World {
                 }
             })
             .collect();
-        if matches!(gang.standing, Standing::Friends | Standing::Truce) {
+        if dig {
+            replies.push(plain(
+                &crate::crews::WORDS.leave_work,
+                Next::Page(Topic::Crew(
+                    g,
+                    self.basic_temper(&gang.leader_name).hail.clone(),
+                )),
+            ));
+        } else if matches!(gang.standing, Standing::Friends | Standing::Truce) {
             // Keep News first and the existing step-aside action last.
             replies.splice(1..1, crate::burglars::Partner::Crew(g).invitations());
+            if has_terms {
+                replies.insert(
+                    replies.len() - 1,
+                    plain(
+                        &crate::crews::WORDS.work_menu,
+                        Next::Page(Topic::DigTerms(g)),
+                    ),
+                );
+            }
         }
         Some(Dialogue {
             name: gang.leader_name.clone(),
             place: gang.name.clone(),
-            portrait: Portrait::Looter(Some(Background::ALL[g % Background::ALL.len()])),
-            line: line.into(),
+            portrait: Portrait::Looter(Some(self.crew_face(g))),
+            line: self.crew_greeting(g, line),
             replies,
             detail: format!("{}\n{}", view.about, view.means),
         })

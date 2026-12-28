@@ -64,7 +64,7 @@ struct Trip {
 
 /// Plan each there-and-back trip once on the permanent ground plan.
 /// Enter only the destination tent, using its flap even on the way home.
-fn trip_path(from: (i32, i32), to: (i32, i32)) -> Vec<GridPos> {
+pub(crate) fn trip_path(from: (i32, i32), to: (i32, i32)) -> Vec<GridPos> {
     let map = &crate::data::data().camp;
     let start = GridPos::new(0, from.0, from.1);
     let end = GridPos::new(0, to.0, to.1);
@@ -342,6 +342,7 @@ impl World {
             occupied.push(walker.pos);
             crowd.push(walker);
         }
+        self.show_departure(&mut crowd);
         crowd
     }
 }

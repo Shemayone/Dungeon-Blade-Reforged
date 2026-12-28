@@ -1006,6 +1006,7 @@ impl World {
     /// The lid is off for the first time: what was in there all along.
     /// `tell` is false when it is carried off or broken unopened.
     pub(crate) fn unseal(&mut self, id: StructureId, events: &mut Vec<Event>, tell: bool) {
+        let first_item = self.items.len();
         if tell {
             if let Some(clue) = self.decoy_clue(id) {
                 events.push(Event::Message(clue));
@@ -1130,6 +1131,9 @@ impl World {
             }
         }
         self.dead_unsealed(id, dead, up);
+        if tell {
+            self.compact_opened(id, first_item, events);
+        }
     }
 
     /// A creature that was not there a moment ago, already after the
